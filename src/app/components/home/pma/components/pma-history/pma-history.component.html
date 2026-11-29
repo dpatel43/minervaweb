@@ -83,6 +83,17 @@
 
   <div class="card results-card with-charts">
     <div *ngIf="dataSource" class="card-header results-toolbar table-toolbar">
+      <nav *ngIf="drillLevels.length > 1" aria-label="Drill-down" class="drill-breadcrumb">
+        <ol class="breadcrumb mb-0">
+          <li *ngFor="let level of drillLevels; let i = index; let last = last" [attr.aria-current]="last ? 'page' : null"
+              [class.active]="last" class="breadcrumb-item">
+            <button (click)="goToLevel(i)" *ngIf="!last; else current" [disabled]="loading" class="btn btn-link btn-sm p-0"
+                    type="button">{{ level.label }}</button>
+            <ng-template #current>{{ level.label }}</ng-template>
+          </li>
+        </ol>
+      </nav>
+      <span *ngIf="drillLevels.length > 1" aria-hidden="true" class="toolbar-divider"></span>
       <span class="text-body-secondary">
         <ng-container *ngIf="hasFilters; else allRows">{{ visibleRows }} of {{ totalRows }} rows</ng-container>
         <ng-template #allRows>{{ totalRows }} rows</ng-template>
@@ -177,6 +188,20 @@
                        [class.bi-chevron-right]="!treeControl.isExpanded(data)" class="bi"></i>
                   </button>
                   <span [title]="data.name" class="text-truncate">{{ data.name }}</span>
+                  <div *ngIf="data.drillTo" class="dropdown row-actions">
+                    <button [attr.aria-label]="'Actions for ' + data.name" [disabled]="loading"
+                            class="row-actions-btn" data-bs-popper-config='{"strategy":"fixed"}'
+                            data-bs-toggle="dropdown" title="Row actions" type="button">
+                      <i aria-hidden="true" class="bi bi-three-dots-vertical"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                      <li>
+                        <button (click)="drill(data); $event.stopPropagation()" class="dropdown-item" type="button">
+                          <i aria-hidden="true" class="bi bi-zoom-in me-2"></i>{{ drillLabel(data) }}
+                        </button>
+                      </li>
+                    </ul>
+                  </div>
                 </div>
               </td>
             </ng-container>
