@@ -162,6 +162,11 @@ export class IborGridComponent implements OnChanges, OnDestroy {
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['selection']) {
       this.pageIndex = 0;
+      // Opened for a security from another screen: show it in the filter box and apply it
+      if (this.selection?.securityText !== undefined) {
+        clearTimeout(this.typingTimer);
+        this.securityText = this.appliedSecurityText = this.selection.securityText;
+      }
       this.stale = !!this.selection;
       this.totalsStale = this.stale;
       if (!this.selection) {

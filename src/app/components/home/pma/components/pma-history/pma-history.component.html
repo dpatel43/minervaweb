@@ -188,16 +188,21 @@
                        [class.bi-chevron-right]="!treeControl.isExpanded(data)" class="bi"></i>
                   </button>
                   <span [title]="data.name" class="text-truncate">{{ data.name }}</span>
-                  <div *ngIf="data.drillTo" class="dropdown row-actions">
+                  <div *ngIf="data.pmaExportRow" class="dropdown row-actions">
                     <button [attr.aria-label]="'Actions for ' + data.name" [disabled]="loading"
                             class="row-actions-btn" data-bs-popper-config='{"strategy":"fixed"}'
                             data-bs-toggle="dropdown" title="Row actions" type="button">
                       <i aria-hidden="true" class="bi bi-three-dots-vertical"></i>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end">
-                      <li>
+                      <li *ngIf="data.drillTo">
                         <button (click)="drill(data); $event.stopPropagation()" class="dropdown-item" type="button">
                           <i aria-hidden="true" class="bi bi-zoom-in me-2"></i>{{ drillLabel(data) }}
+                        </button>
+                      </li>
+                      <li>
+                        <button (click)="openInIbor(data); $event.stopPropagation()" class="dropdown-item" type="button">
+                          <i aria-hidden="true" class="bi bi-journal-text me-2"></i>Open in IBOR Workspace
                         </button>
                       </li>
                     </ul>

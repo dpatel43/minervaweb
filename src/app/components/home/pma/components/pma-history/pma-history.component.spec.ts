@@ -10,6 +10,7 @@ import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {of} from 'rxjs';
 import {PmaExportService} from '../../services/pmaexport/pma-export.service';
 import {drillPeriod, PmaHistoryComponent} from './pma-history.component';
+import {IborLinkService} from '../../../../../services/ibor-link.service';
 import {provideRouter} from '@angular/router';
 import {provideNoopAnimations} from '@angular/platform-browser/animations';
 import {MineraCommonModule} from '../../../../common/minera-common.module';
@@ -399,11 +400,31 @@ describe('PmaHistoryComponent', () => {
       expect(component.drillLevels.length).toBe(1);
     });
 
-    it('offers no drill-down on a single day', () => {
+    it('opens IBOR Workspace for a row\'s account and dates, with the security on a security row', () => {
+      const open = spyOn(TestBed.inject(IborLinkService), 'open');
+      component.exportForm.patchValue({account: {id: 999, displayValue: 'Edited'}});
+      component.openInIbor(flatNode('Y_2025-01-01_2025-12-31|1'));
+      expect(open).toHaveBeenCalledWith(
+        {accountId: 100010, accountName: undefined, startDate: '2025-01-01', endDate: '2025-12-31', securityId: undefined});
+
+      spy.and.returnValue(of({exportRows: {'M_2025-01-01_2025-01-31': [
+          row(0, -1, 'Total', 'ACCOUNT=TOTAL', '2025-01-01', '2025-01-31'),
+          {...row(1, 0, 'Apple Inc', 'ACCOUNT=TOTAL/SECURITY=1001:L', '2025-01-01', '2025-01-31'), securityId: 1001, longShortCode: 'L'}]}} as any));
+      component.drill(flatNode('Y_2025-01-01_2025-12-31|0'));
+      component.openInIbor(flatNode('M_2025-01-01_2025-01-31|1'));
+      expect(open.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining(
+        {accountId: 100010, startDate: '2025-01-01', endDate: '2025-01-31', securityId: 1001}));
+    });
+
+    it('offers no drill-down on a single day, but still opens IBOR Workspace', () => {
       spy.and.returnValue(of({exportRows: {'D_2026-03-02_2026-03-02': yearTree('2026-03-02', '2026-03-02')}} as any));
       component.exportForm.patchValue({period: 'D'});
       component.onSubmit();
       expect(flatNode('D_2026-03-02_2026-03-02|1').drillTo).toBeNull();
+      fixture.detectChanges();
+      const items = [...fixture.nativeElement.querySelectorAll('tr.mat-mdc-row')][1]
+        .querySelectorAll('.dropdown-item');
+      expect([...items].map((i: HTMLElement) => i.textContent.trim())).toEqual(['Open in IBOR Workspace']);
     });
   });
 });
