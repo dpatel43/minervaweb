@@ -16,6 +16,9 @@ import {IborService} from '../../services/ibor.service';
 import {IborGridComponent, IborRow} from '../ibor-grid/ibor-grid.component';
 import {Page} from '../../../../../models/page';
 import {IborWorkspaceComponent} from './ibor-workspace.component';
+import {IBOR_WORKSPACE_URL, IborLinkService} from '../../../../../services/ibor-link.service';
+import {TabService} from '../../../../../services/tabs/tab.service';
+import {provideRouter} from '@angular/router';
 
 describe('IborWorkspaceComponent', () => {
   let component: IborWorkspaceComponent;
@@ -26,7 +29,7 @@ describe('IborWorkspaceComponent', () => {
     await TestBed.configureTestingModule({
       declarations: [IborWorkspaceComponent, IborGridComponent],
       imports: [MineraCommonModule, HomeModule, MatTabsModule],
-      providers: [...apiTestingProviders, provideNoopAnimations()]
+      providers: [...apiTestingProviders, provideNoopAnimations(), provideRouter([])]
     }).compileComponents();
 
     const service = TestBed.inject(IborService);
@@ -77,5 +80,39 @@ describe('IborWorkspaceComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(find.calls.allArgs().map(a => a[0])).toEqual(['positions', 'transactions']);
+  });
+
+  describe('opened from another screen', () => {
+    let tabOpen: jasmine.Spy;
+
+    beforeEach(() => {
+      tabOpen = spyOn(TestBed.inject(TabService), 'open');
+    });
+
+    it('fills the filter bar with the link, retrieves, and filters the grids by its security', async () => {
+      TestBed.inject(IborLinkService).open(
+        {accountId: 100010, accountName: 'Growth Equity', startDate: '2025-01-01', endDate: '2025-01-31', securityId: 1001});
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(tabOpen).toHaveBeenCalledWith(IBOR_WORKSPACE_URL, 'IBOR Workspace');
+      expect(component.form.value.account).toEqual({id: 100010, displayValue: 'Growth Equity'});
+      expect(component.form.value.start).toEqual(new Date(2025, 0, 1));
+      expect(component.form.value.end).toEqual(new Date(2025, 0, 31));
+      expect(component.selection).toEqual(jasmine.objectContaining(
+        {accountId: 100010, startDate: '2025-01-01', endDate: '2025-01-31', securityText: '1001'}));
+      expect(find.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({securityText: '1001'}));
+    });
+
+    it('takes a link only once, and a tab created after the link still gets it', () => {
+      const links = TestBed.inject(IborLinkService);
+      links.open({accountId: 100010, startDate: '2026-03-02', endDate: '2026-03-02'});
+      expect(component.selection?.securityText).toBeUndefined();
+      expect(component.form.value.account).toEqual({id: 100010, displayValue: '100010'});
+
+      links.open({accountId: 100009, startDate: '2026-03-02', endDate: '2026-03-02'});
+      const later = TestBed.createComponent(IborWorkspaceComponent).componentInstance;
+      expect(later.selection).toBeNull();
+    });
   });
 });

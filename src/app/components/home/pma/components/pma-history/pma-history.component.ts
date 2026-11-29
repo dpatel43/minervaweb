@@ -13,6 +13,7 @@ import {FormBuilder, FormGroup, UntypedFormControl, Validators} from '@angular/f
 import {FormCheck, FormValidators, today} from '../../../common/form-validation/form-validation';
 import {AssistantContextService} from '../../../../../services/ai/assistant-context.service';
 import {ActivatedRoute} from '@angular/router';
+import {IborLinkService} from '../../../../../services/ibor-link.service';
 
 import {PmaHistoryRequest} from '../../data/pma-history/pma-history-request';
 import {PmaExportService} from '../../services/pmaexport/pma-export.service';
@@ -391,7 +392,7 @@ export class PmaHistoryComponent {
 
   constructor(private pmaExportService: PmaExportService, private formBuilder: FormBuilder,
               @Inject(LOCALE_ID) private locale: string, private assistant: AssistantContextService, route: ActivatedRoute,
-              private host: ElementRef<HTMLElement>) {
+              private host: ElementRef<HTMLElement>, private iborLinks: IborLinkService) {
     this.tabUrl = AssistantContextService.tabUrlOf(route);
     this.exportForm = this.formBuilder.group({
       account: new UntypedFormControl(null, [Validators.required, FormValidators.picked]),
@@ -462,6 +463,25 @@ export class PmaHistoryComponent {
     }
     this.drillLevels = this.drillLevels.slice(0, index + 1);
     this.show(this.drillLevels[index]);
+  }
+
+  /**
+   * Opens IBOR Workspace for the row: the account from the last Retrieve and the row's own dates (a monthly row
+   * gives that month), plus the security on a security row. Category rows aren't narrowed to their securities.
+   */
+  openInIbor(node: ExampleFlatNode) {
+    const row = node.pmaExportRow;
+    const account = this.retrievedForm?.account;
+    if (!row || !account?.id) {
+      return;
+    }
+    this.iborLinks.open({
+      accountId: account.id,
+      accountName: account.displayValue,
+      startDate: String(row.startDate),
+      endDate: String(row.endDate),
+      securityId: row.securityId ?? undefined
+    });
   }
 
   /** "Drill into months" */

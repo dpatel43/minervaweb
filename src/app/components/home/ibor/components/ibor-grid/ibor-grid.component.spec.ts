@@ -146,6 +146,16 @@ describe('IborGridComponent', () => {
     expect(find.calls.mostRecent().args[1].securityText).toBeUndefined();
   }));
 
+  it('applies a security sent with the selection, and keeps the typed one on a plain Retrieve', () => {
+    select(true, {...selection, securityText: '1001'});
+    expect(component.securityText).toBe('1001');
+    expect(find.calls.mostRecent().args[1].securityText).toBe('1001');
+    expect(totals.calls.mostRecent().args[0].securityText).toBe('1001');
+
+    select(true, {...selection});
+    expect(find.calls.mostRecent().args[1].securityText).toBe('1001');
+  });
+
   it('a new Retrieve starts again from the first page', () => {
     select(true);
     component.onPage({pageIndex: 3, pageSize: 100, length: 356});

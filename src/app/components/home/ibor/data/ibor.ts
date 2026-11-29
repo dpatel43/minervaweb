@@ -72,6 +72,11 @@ export interface IborSelection {
   /** yyyy-MM-dd */
   startDate?: string;
   endDate?: string;
+  /**
+   * Set when another screen opened the workspace for a security (IborLinkService): the grids put it in their
+   * security filter. Left out on a plain Retrieve, so each grid keeps what the user typed.
+   */
+  securityText?: string;
 }
 
 /** The selection's account, for messages and exports */
