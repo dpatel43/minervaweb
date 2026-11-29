@@ -14,6 +14,7 @@ import {AlertService} from './alert.service';
 import {apiErrorMessage, ownErrorHandling} from './api-error';
 import {SessionService} from './session.service';
 import {clearSession, fakeJwt, storeSession} from '../testing/fake-jwt';
+import {TraceIdService} from './trace-id.service';
 
 describe('JwtInterceptor error alert', () => {
   let http: HttpClient;
@@ -149,5 +150,49 @@ describe('JwtInterceptor session', () => {
     call.flush(null, {status: 401, statusText: 'Unauthorized'});
     expect(session.expire).not.toHaveBeenCalled();
     expect(alerts.at(-1)?.type).toBe('error');
+  });
+});
+
+describe('JwtInterceptor trace id', () => {
+  let http: HttpClient;
+  let backend: HttpTestingController;
+  let latest: (string | null)[];
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClientTesting(),
+        {provide: HTTP_INTERCEPTORS, useClass: JwtInterceptor, multi: true}
+      ]
+    });
+    http = TestBed.inject(HttpClient);
+    backend = TestBed.inject(HttpTestingController);
+    latest = [];
+    TestBed.inject(TraceIdService).latest$.subscribe(id => latest.push(id));
+  });
+
+  afterEach(() => backend.verify());
+
+  it('records the trace id of a successful call', () => {
+    http.post('/api/pma/export/runPmaExport', {}).subscribe();
+    backend.expectOne('/api/pma/export/runPmaExport').flush({}, {headers: {'X-Trace-Id': 'aaa111'}});
+    expect(latest.at(-1)).toBe('aaa111');
+  });
+
+  it('records the trace id of a failed call', () => {
+    http.post('/api/pma/export/runPmaExport', {}).subscribe({error: () => {}});
+    backend.expectOne('/api/pma/export/runPmaExport')
+      .flush({message: 'Select a profile.'}, {status: 400, statusText: 'Bad Request', headers: {'X-Trace-Id': 'bbb222'}});
+    expect(latest.at(-1)).toBe('bbb222');
+  });
+
+  it('keeps the last trace id when a response has none', () => {
+    http.get('/api/a').subscribe();
+    backend.expectOne('/api/a').flush({}, {headers: {'X-Trace-Id': 'ccc333'}});
+    http.get('/assets/env.js').subscribe();
+    backend.expectOne('/assets/env.js').flush('');
+    expect(latest.at(-1)).toBe('ccc333');
   });
 });

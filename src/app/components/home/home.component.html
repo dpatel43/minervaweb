@@ -80,6 +80,12 @@
 <div class="main-content" role="tabpanel">
   <router-outlet></router-outlet>
 </div>
+<!-- The latest API call's trace id: a user quotes it when reporting a problem, and it finds the request's logs.
+     One click selects the whole id for copying (the clipboard API needs HTTPS, which the LAN names don't have). -->
+<footer *ngIf="traceId$ | async as traceId" class="app-footer">
+  <span>Trace ID</span>
+  <span class="app-footer-trace" title="Quote this when reporting a problem">{{ traceId }}</span>
+</footer>
 
 <!-- App-level AI assistant: follows the active tab; stays alive while closed so its answer is kept -->
 <aside [attr.aria-hidden]="!assistantOpen" [attr.inert]="assistantOpen ? null : ''" [class.open]="assistantOpen"

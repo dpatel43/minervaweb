@@ -111,3 +111,24 @@
 .dropdown-submenu:focus-within > .dropdown-menu {
   display: block;
 }
+
+/* Latest API call's trace id, quoted when reporting a problem: tiny and out of the way */
+.app-footer {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 4px;
+  padding: 1px 8px;
+  border-top: 1px solid var(--app-border);
+  background: var(--app-header-bg);
+  color: var(--app-muted);
+  font-size: 10px;
+  line-height: 14px;
+}
+
+.app-footer-trace {
+  font-family: var(--bs-font-monospace);
+  user-select: all;
+  cursor: text;
+}
