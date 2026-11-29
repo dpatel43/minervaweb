@@ -16,6 +16,7 @@ import {AppTab, TabService} from "../../services/tabs/tab.service";
 import {AssistantContextService, ScreenContext} from '../../services/ai/assistant-context.service';
 import {combineLatest, Observable} from 'rxjs';
 import {map} from 'rxjs/operators';
+import {TraceIdService} from '../../services/trace-id.service';
 
 @Component({
   selector: 'app-home',
@@ -48,6 +49,8 @@ export class HomeComponent implements OnInit {
   assistantOpen = false;
   readonly assistantContext$: Observable<ScreenContext | null>;
   readonly activeTitle$: Observable<string>;
+  /** The latest API call's trace id, for the footer */
+  readonly traceId$: Observable<string | null>;
   moduleGroups: ModuleGroupVO[];
   /** Top-level menus: the groups with no parent group */
   menuGroups: ModuleGroupVO[] = [];
@@ -65,9 +68,11 @@ export class HomeComponent implements OnInit {
     private authenticationService: AuthenticationService,
     private userService: UserService,
     public tabService: TabService,
-    private assistantContexts: AssistantContextService
+    private assistantContexts: AssistantContextService,
+    traceIds: TraceIdService
   ) {
     this.assistantContext$ = this.assistantContexts.active$;
+    this.traceId$ = traceIds.latest$;
     this.activeTitle$ = combineLatest([this.tabService.tabs$, this.tabService.activeUrl$]).pipe(
       map(([tabs, url]) => tabs.find(t => t.url === url)?.title ?? ''));
     this.authenticationService.isLoggedIn.subscribe(x => this.loggedIn = x);
