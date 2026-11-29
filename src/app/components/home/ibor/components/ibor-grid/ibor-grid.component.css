@@ -1,0 +1,36 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.ibor-card {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.row-count {
+  white-space: nowrap;
+}
+
+.ibor-total {
+  display: inline-flex;
+  gap: 4px;
+  align-items: baseline;
+  padding-left: 8px;
+  border-left: 1px solid var(--app-border);
+  white-space: nowrap;
+}
+
+.ibor-total-label {
+  font-weight: 600;
+}
+
+table.loading {
+  opacity: .6;
+}
+
+mat-paginator {
+  border-top: 1px solid var(--app-border);
+}

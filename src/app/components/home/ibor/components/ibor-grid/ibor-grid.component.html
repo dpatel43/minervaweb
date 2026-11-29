@@ -1,0 +1,64 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="card results-card ibor-card">
+  <div *ngIf="selection" class="card-header results-toolbar table-toolbar">
+    <div class="input-group input-group-sm table-filter">
+      <span class="input-group-text"><i aria-hidden="true" class="bi bi-search"></i></span>
+      <input (keydown.enter)="applySecurityText()" (ngModelChange)="onSecurityTextChange($event)" [ngModel]="securityText"
+             [attr.aria-label]="'Filter ' + title.toLowerCase() + ' by security'" class="form-control security-filter"
+             placeholder="Security name, ticker or ID" type="search">
+    </div>
+    <button (click)="clearSecurityText()" *ngIf="appliedSecurityText" class="btn btn-sm btn-link clear-filters" type="button">
+      Clear filter
+    </button>
+    <span class="text-body-secondary row-count">{{ pageRangeNote }}</span>
+    <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+    <span *ngFor="let t of totals" class="ibor-total" [title]="t.count + ' ' + t.label + ' transactions'">
+      <span class="ibor-total-label">{{ t.label }}</span>
+      <span class="text-body-secondary">{{ t.count }} ·</span>
+      <span [class.negative]="t.amount < 0" class="num">{{ t.amount | numberValue: '.2-2' }}</span>
+    </span>
+    <span *ngIf="exportError" class="text-danger" role="alert">{{ exportError }}</span>
+    <div class="table-toolbar-actions">
+      <app-table-export-menu (export)="onExport($event)" [busy]="exporting" [disabled]="!totalRows"
+                             [viewNote]="exportViewNote"></app-table-export-menu>
+    </div>
+  </div>
+  <div class="card-body">
+    <div *ngIf="!selection" class="results-empty">
+      Pick an account and dates, or leave any of them empty to include everything, then select Retrieve.
+    </div>
+    <div *ngIf="selection && loaded && !totalRows && !loading" class="results-empty">
+      {{ emptyNote }}
+    </div>
+    <table *ngIf="selection && totalRows" (matSortChange)="onSort($event)" [dataSource]="rows" [matSortActive]="sort.active"
+           [matSortDirection]="sort.direction" [style.minWidth.px]="totalWidth" [class.loading]="loading"
+           class="grid-lines resizable-table" mat-table matSort>
+      <colgroup>
+        <col *ngFor="let c of columns" [style.width.px]="c.width">
+      </colgroup>
+      <ng-container *ngFor="let c of columns" [matColumnDef]="c.key">
+        <th *matHeaderCellDef [class.num]="c.kind === 'number'" [disabled]="!c.sortable" mat-header-cell mat-sort-header>
+          {{ c.label }}
+        </th>
+        <td *matCellDef="let row" [class.negative]="isNegative(row, c)" [class.num]="c.kind === 'number'" mat-cell>
+          <ng-container [ngSwitch]="c.kind">
+            <ng-container *ngSwitchCase="'date'">{{ dateValue(row, c.key) | date: 'MM/dd/yyyy' }}</ng-container>
+            <ng-container *ngSwitchCase="'number'">{{ value(row, c.key) | numberValue: c.digits }}</ng-container>
+            <ng-container *ngSwitchDefault>{{ value(row, c.key) }}</ng-container>
+          </ng-container>
+        </td>
+      </ng-container>
+      <tr *matHeaderRowDef="displayedColumns; sticky: true" mat-header-row></tr>
+      <tr *matRowDef="let row; columns: displayedColumns" mat-row></tr>
+    </table>
+  </div>
+  <mat-paginator (page)="onPage($event)" *ngIf="selection && totalRows" [length]="totalRows" [pageIndex]="pageIndex"
+                 [pageSizeOptions]="pageSizeOptions" [pageSize]="pageSize" aria-label="Pages" showFirstLastButtons>
+  </mat-paginator>
+</div>

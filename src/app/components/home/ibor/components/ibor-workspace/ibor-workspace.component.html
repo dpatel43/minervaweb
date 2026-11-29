@@ -1,0 +1,55 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="report-page">
+  <form (ngSubmit)="onSubmit()" [formGroup]="form" class="card filter-bar">
+    <div class="card-body">
+      <div class="row g-2 align-items-start">
+        <div class="col-auto filter-field">
+          <label class="form-label" for="iborAccount">Account</label>
+          <app-minerva-auto-complete [cacheName]="'accountCache'" [invalid]="check.invalid('account')" formControlName="account"
+                                     inputId="iborAccount" placeholder="All accounts">
+          </app-minerva-auto-complete>
+          <div *ngIf="check.error('account') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
+        <div class="col-auto filter-field-sm">
+          <label class="form-label" for="iborStart">Start date</label>
+          <div class="input-group flex-nowrap date-input">
+            <input [class.is-invalid]="check.invalid('start')" [matDatepicker]="start" [max]="maxDate" class="form-control"
+                   formControlName="start" id="iborStart" placeholder="MM/DD/YYYY">
+            <mat-datepicker-toggle [for]="start"></mat-datepicker-toggle>
+            <mat-datepicker #start></mat-datepicker>
+          </div>
+          <div *ngIf="check.error('start') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
+        <div class="col-auto filter-field-sm">
+          <label class="form-label" for="iborEnd">End date</label>
+          <div class="input-group flex-nowrap date-input">
+            <input [class.is-invalid]="check.invalid('end')" [matDatepicker]="end" [max]="maxDate" [min]="form.value.start"
+                   class="form-control" formControlName="end" id="iborEnd" placeholder="MM/DD/YYYY">
+            <mat-datepicker-toggle [for]="end"></mat-datepicker-toggle>
+            <mat-datepicker #end></mat-datepicker>
+          </div>
+          <div *ngIf="check.error('end') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
+        <div class="col-auto">
+          <label aria-hidden="true" class="form-label invisible d-block">Retrieve</label>
+          <button class="btn btn-primary" type="submit">Retrieve</button>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <mat-tab-group (selectedIndexChange)="activeTab = $event" [preserveContent]="true" [selectedIndex]="activeTab"
+                 animationDuration="0ms" class="ibor-tabs" mat-stretch-tabs="false">
+    <mat-tab *ngFor="let tab of tabs; let i = index" [label]="tab.label">
+      <ng-template matTabContent>
+        <app-ibor-grid [active]="activeTab === i" [kind]="tab.kind" [selection]="selection"></app-ibor-grid>
+      </ng-template>
+    </mat-tab>
+  </mat-tab-group>
+</div>
