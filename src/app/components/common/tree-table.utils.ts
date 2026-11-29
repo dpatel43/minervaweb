@@ -140,6 +140,52 @@ export function sortTree<T extends TreeNode<T>>(nodes: T[], compare: (a: T, b: T
     .map(node => node.children?.length ? {...node, children: sortTree(node.children, compare)} : node);
 }
 
+/** Which kinds of rows the table hides; Total (the root) always shows. */
+export interface HiddenRowKinds {
+  categories: boolean;
+  securities: boolean;
+}
+
+/**
+ * Hides category and/or security rows below the roots. A hidden category's rows move up to its parent, so with
+ * categories hidden the securities sit directly under Total. Returns node copies; the source is never mutated.
+ */
+export function hideRowKinds<T extends TreeNode<T>>(roots: T[], hidden: HiddenRowKinds, isSecurity: (node: T) => boolean): T[] {
+  if (!hidden.categories && !hidden.securities) {
+    return roots;
+  }
+  const below = (nodes: T[]): T[] => {
+    const result: T[] = [];
+    for (const node of nodes ?? []) {
+      if (isSecurity(node)) {
+        if (!hidden.securities) {
+          result.push(node);
+        }
+        continue;
+      }
+      const children = below(node.children ?? []);
+      if (hidden.categories) {
+        result.push(...children);
+      } else {
+        result.push({...node, children});
+      }
+    }
+    return result;
+  };
+  return (roots ?? []).map(root => ({...root, children: below(root.children ?? [])}));
+}
+
+/** Whether the rows below the roots include any category rows and any security rows. */
+export function rowKindsPresent<T extends TreeNode<T>>(roots: T[], isSecurity: (node: T) => boolean): HiddenRowKinds {
+  const present = {categories: false, securities: false};
+  const visit = (nodes: T[]) => (nodes ?? []).forEach(node => {
+    present[isSecurity(node) ? 'securities' : 'categories'] = true;
+    visit(node.children ?? []);
+  });
+  (roots ?? []).forEach(root => visit(root.children ?? []));
+  return present;
+}
+
 /** Counts every node in a tree. */
 export function countTree<T extends TreeNode<T>>(nodes: T[]): number {
   return (nodes ?? []).reduce((sum, n) => sum + 1 + countTree(n.children ?? []), 0);

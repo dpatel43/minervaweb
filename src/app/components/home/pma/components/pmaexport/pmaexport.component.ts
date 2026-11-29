@@ -24,7 +24,9 @@ import {finalize} from "rxjs/operators";
 import {ColumnWidths} from "../../../../common/column-resize.directive";
 import {Sort} from "@angular/material/sort";
 import {findWithParent} from '../return-charts/pma-return-charts.component';
-import {buildRowFilter, compareValues, countTree, FilterContext, filterTreeMatches, sortTree} from "../../../../common/tree-table.utils";
+import {
+  buildRowFilter, compareValues, countTree, FilterContext, filterTreeMatches, HiddenRowKinds, hideRowKinds, rowKindsPresent, sortTree
+} from "../../../../common/tree-table.utils";
 import {
   buildExportFile, downloadBlob, ExportColumn, exportFileName, ExportRequest, exportValues, flattenForExport, isoDate,
   TableExport
@@ -310,6 +312,7 @@ export class PMAExportComponent implements OnInit {
 
     this.sourceTree = rootTreeView ? [rootTreeView] : [];
     this.totalRows = countTree(this.sourceTree);
+    this.rowsPresent = rowKindsPresent(this.sourceTree, this.isSecurityRow);
     this.collapsedIds.clear();
     this.selectRowById(this.sourceTree[0]?.pmaExportRow?.id ?? null);
     this.applyView();
@@ -334,6 +337,20 @@ export class PMAExportComponent implements OnInit {
     } else {
       this.collapsedIds.add(node.id);
     }
+  }
+
+  /** Row kinds hidden in the table (a display choice on the loaded rows; no new request) */
+  hiddenRows: HiddenRowKinds = {categories: false, securities: false};
+  /** Row kinds the loaded data has; a toggle with nothing to show is disabled */
+  rowsPresent: HiddenRowKinds = {categories: false, securities: false};
+
+  get hidingRows(): boolean {
+    return (this.hiddenRows.categories && this.rowsPresent.categories) || (this.hiddenRows.securities && this.rowsPresent.securities);
+  }
+
+  toggleRowKind(kind: keyof HiddenRowKinds) {
+    this.hiddenRows = {...this.hiddenRows, [kind]: !this.hiddenRows[kind]};
+    this.applyView();
   }
 
   onSortChange(sort: Sort) {
@@ -373,12 +390,15 @@ export class PMAExportComponent implements OnInit {
     }
   }
 
+  /** Security rows carry a security id; Total and the categories don't */
+  private readonly isSecurityRow = (n: PmaExportRowView) => (n.pmaExportRow?.securityId ?? 0) > 0;
+
   /** Rebuilds the visible tree from the source using the current filter and sort. */
   private applyView() {
     if (!this.dataSource) {
       return;
     }
-    let tree = this.sourceTree;
+    let tree = hideRowKinds(this.sourceTree, this.hiddenRows, this.isSecurityRow);
 
     const rowFilter = buildRowFilter<PmaExportRowView>(this.columnFilters, (n, c) => this.cell(n, c));
     const filter = !!rowFilter;
@@ -405,7 +425,7 @@ export class PMAExportComponent implements OnInit {
 
   /** Note under "Current view" in the export menu */
   get exportViewNote(): string {
-    return this.hasFilters ? `${this.visibleRows} of ${this.totalRows} rows, sorted as shown` : '';
+    return this.hasFilters || this.hidingRows ? `${this.visibleRows} of ${this.totalRows} rows, sorted as shown` : '';
   }
 
   async onExport(request: ExportRequest) {

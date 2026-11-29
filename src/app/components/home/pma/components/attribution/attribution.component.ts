@@ -16,7 +16,9 @@ import {finalize} from 'rxjs/operators';
 import {formatValue} from '../../../../common/pipes/number-format';
 import {fixedDigits, loadDecimals, saveDecimals} from '../../../../common/decimals-control/decimals-control.component';
 import {ColumnWidths} from '../../../../common/column-resize.directive';
-import {buildRowFilter, compareValues, countTree, FilterContext, filterTreeMatches, sortTree} from '../../../../common/tree-table.utils';
+import {
+  buildRowFilter, compareValues, countTree, FilterContext, filterTreeMatches, HiddenRowKinds, hideRowKinds, rowKindsPresent, sortTree
+} from '../../../../common/tree-table.utils';
 import {
   buildExportFile, downloadBlob, ExportColumn, exportFileName, ExportRequest, exportValues, flattenForExport, isoDate,
   TableExport
@@ -268,6 +270,7 @@ export class AttributionComponent {
     }
     this.sourceTree = roots;
     this.totalRows = countTree(roots);
+    this.rowsPresent = rowKindsPresent(roots, this.isSecurityRow);
     this.nodesByKey.clear();
     const index = (node: AttributionRowView, parent: AttributionRowView | null) => {
       this.nodesByKey.set(node.key, {node, parent});
@@ -328,6 +331,20 @@ export class AttributionComponent {
     } else {
       this.collapsedKeys.add(node.key);
     }
+  }
+
+  /** Row kinds hidden in the table (a display choice on the loaded rows; no new request) */
+  hiddenRows: HiddenRowKinds = {categories: false, securities: false};
+  /** Row kinds the loaded data has; a toggle with nothing to show is disabled */
+  rowsPresent: HiddenRowKinds = {categories: false, securities: false};
+
+  get hidingRows(): boolean {
+    return (this.hiddenRows.categories && this.rowsPresent.categories) || (this.hiddenRows.securities && this.rowsPresent.securities);
+  }
+
+  toggleRowKind(kind: keyof HiddenRowKinds) {
+    this.hiddenRows = {...this.hiddenRows, [kind]: !this.hiddenRows[kind]};
+    this.applyView();
   }
 
   onSortChange(sort: Sort) {
@@ -392,11 +409,14 @@ export class AttributionComponent {
     }
   }
 
+  /** Security rows carry a security id; Total and the categories don't */
+  private readonly isSecurityRow = (n: AttributionRowView) => (n.row?.securityId ?? 0) > 0;
+
   private applyView() {
     if (!this.dataSource) {
       return;
     }
-    let tree = this.sourceTree;
+    let tree = hideRowKinds(this.sourceTree, this.hiddenRows, this.isSecurityRow);
     const rowFilter = buildRowFilter<AttributionRowView>(this.columnFilters, (n, c) => this.cell(n, c));
     if (rowFilter) {
       tree = filterTreeMatches(tree, rowFilter);
@@ -416,7 +436,7 @@ export class AttributionComponent {
   }
 
   get exportViewNote(): string {
-    return this.hasFilters ? `${this.visibleRows} of ${this.totalRows} rows, sorted as shown` : '';
+    return this.hasFilters || this.hidingRows ? `${this.visibleRows} of ${this.totalRows} rows, sorted as shown` : '';
   }
 
   async onExport(request: ExportRequest) {

@@ -91,7 +91,7 @@
   <div class="card results-card with-charts">
     <div *ngIf="dataSource" class="card-header results-toolbar table-toolbar">
       <span class="text-body-secondary">
-        <ng-container *ngIf="hasFilters; else allRows">{{ visibleRows }} of {{ totalRows }} rows</ng-container>
+        <ng-container *ngIf="hasFilters || hidingRows; else allRows">{{ visibleRows }} of {{ totalRows }} rows</ng-container>
         <ng-template #allRows>{{ totalRows }} rows</ng-template>
       </span>
       <button (click)="clearFilters()" *ngIf="hasFilters" class="btn btn-sm btn-link clear-filters" type="button">
@@ -99,6 +99,19 @@
       </button>
       <span *ngIf="exportError" class="text-danger" role="alert">{{ exportError }}</span>
       <div class="table-toolbar-actions">
+        <button (click)="toggleRowKind('categories')" [attr.aria-pressed]="!hiddenRows.categories"
+                [class.active]="!hiddenRows.categories" [disabled]="!rowsPresent.categories"
+                [title]="!rowsPresent.categories ? 'No category rows retrieved (clear Filter categories and Retrieve)' : hiddenRows.categories ? 'Show category rows' : 'Hide category rows'"
+                aria-label="Category rows" class="btn btn-sm toolbar-icon-btn row-kind-toggle" type="button">
+          <i aria-hidden="true" class="bi bi-diagram-3"></i>
+        </button>
+        <button (click)="toggleRowKind('securities')" [attr.aria-pressed]="!hiddenRows.securities"
+                [class.active]="!hiddenRows.securities" [disabled]="!rowsPresent.securities"
+                [title]="!rowsPresent.securities ? 'No security rows retrieved (clear Filter securities and Retrieve)' : hiddenRows.securities ? 'Show security rows' : 'Hide security rows'"
+                aria-label="Security rows" class="btn btn-sm toolbar-icon-btn row-kind-toggle" type="button">
+          <i aria-hidden="true" class="bi bi-card-list"></i>
+        </button>
+        <span aria-hidden="true" class="toolbar-divider"></span>
         <button (click)="toggleFilters()" *ngIf="columnFiltersEnabled" [attr.aria-pressed]="filtersVisible"
                 [attr.aria-label]="'Column filters' + (hasFilters ? ', ' + activeFilterCount + ' active' : '')"
                 [class.active]="filtersVisible"
