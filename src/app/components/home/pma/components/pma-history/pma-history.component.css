@@ -81,3 +81,66 @@
   padding: 4px 8px 0;
   border-top: 1px solid var(--app-border);
 }
+
+/* Drill-down breadcrumb at the start of the table toolbar */
+/* Wraps on a narrow screen; each level's label stays on one line */
+.drill-breadcrumb {
+  min-width: 0;
+}
+
+.drill-breadcrumb .breadcrumb-item {
+  white-space: nowrap;
+}
+
+.drill-breadcrumb .btn-link {
+  font-size: inherit;
+  vertical-align: baseline;
+}
+
+/* Row actions (drill-down): a quiet button at the end of the name cell, clearer on hover or selection */
+.row-actions {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.row-actions-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--app-muted);
+  opacity: .35;
+  line-height: 1;
+}
+
+.mat-mdc-row:hover .row-actions-btn,
+.mat-mdc-row.row-selected .row-actions-btn,
+.row-actions-btn:focus-visible,
+.row-actions-btn[aria-expanded="true"] {
+  opacity: 1;
+}
+
+.row-actions-btn:hover {
+  color: var(--app-navy);
+  background: var(--app-header-bg);
+}
+
+/* Narrow screens: the breadcrumb gets its own line above the row count and actions */
+@media (max-width: 575.98px) {
+  .results-toolbar:has(.drill-breadcrumb) {
+    flex-wrap: wrap;
+  }
+
+  .drill-breadcrumb {
+    flex-basis: 100%;
+  }
+
+  .drill-breadcrumb + .toolbar-divider {
+    display: none;
+  }
+}

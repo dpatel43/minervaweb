@@ -5,7 +5,7 @@
  *
  */
 
-import {Component, Inject, LOCALE_ID} from '@angular/core';
+import {Component, ElementRef, Inject, LOCALE_ID} from '@angular/core';
 import {formatDate} from '@angular/common';
 import {formatValue} from '../../../../common/pipes/number-format';
 import {AMOUNT_DIGITS, fixedDigits, loadDecimals, saveDecimals} from '../../../../common/decimals-control/decimals-control.component';
@@ -45,6 +45,47 @@ interface PmaHistoryRowView extends FilterContext {
 }
 
 
+/** Period codes from the PERIOD code group, as the request sends them */
+const PERIOD_NAMES: Record<string, string> = {D: 'Daily', M: 'Monthly', Q: 'Quarterly', Y: 'Yearly', C: 'Cumulative'};
+/** Coarse to fine: a row drills into the first finer period that splits it into more than one part */
+const PERIOD_RANK: Record<string, number> = {C: 0, Y: 1, Q: 2, M: 3, D: 4};
+const DRILL_LABELS: Record<string, string> = {Y: 'years', M: 'months', D: 'days'};
+
+/**
+ * The period to drill a row into: years, then months, then days, skipping any that would give the row's
+ * dates as a single part (a cumulative row inside one year goes straight to months). Null for a single day.
+ */
+export function drillPeriod(period: string, startDate: string, endDate: string): 'Y' | 'M' | 'D' | null {
+  if (!startDate || !endDate || startDate >= endDate) {
+    return null;
+  }
+  const rank = PERIOD_RANK[period] ?? 0;
+  if (rank < PERIOD_RANK['Y'] && startDate.slice(0, 4) !== endDate.slice(0, 4)) {
+    return 'Y';
+  }
+  if (rank < PERIOD_RANK['M'] && startDate.slice(0, 7) !== endDate.slice(0, 7)) {
+    return 'M';
+  }
+  return rank < PERIOD_RANK['D'] ? 'D' : null;
+}
+
+/** A yyyy-MM-dd date as local midnight, like the datepicker's */
+function localDate(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+/** One step of the drill-down: the Retrieve, then each drilled row. The last one is shown. */
+export interface DrillLevel {
+  /** Breadcrumb text, e.g. "Monthly, Jan 1 – Mar 31, 2026" */
+  label: string;
+  request: PmaHistoryRequest;
+  response: PmaHistoryResponse;
+  /** The row drilled from this level (or selected when leaving it), selected again when coming back */
+  selectedPath?: string;
+  selectedPeriod?: string;
+}
+
 interface ExampleFlatNode {
   key: string;
   /** Shown only because a descendant matches the column filters */
@@ -53,6 +94,8 @@ interface ExampleFlatNode {
   name: string;
   pmaExportRow?: PmaHistoryRow;
   level: number;
+  /** The period this row drills into, or null when it can't be split further */
+  drillTo?: 'Y' | 'M' | 'D' | null;
 }
 
 
@@ -173,6 +216,18 @@ export class PmaHistoryComponent {
   groupColumns: string[] = [];
   /** Shown metrics per group, in metric order */
   visibleMetrics: Record<MetricGroup, Metric[]> = {account: [], benchmark: []};
+
+  /**
+   * Drill-down: the Retrieve is the first level and each drilled row adds one; the last is shown, and the
+   * breadcrumb goes back without asking the server again. Account, benchmark and profile come from the
+   * form as it was at the Retrieve (retrievedForm), so editing the form doesn't change what is shown.
+   */
+  drillLevels: DrillLevel[] = [];
+  private retrievedForm: any = null;
+
+  get currentLevel(): DrillLevel | null {
+    return this.drillLevels.length ? this.drillLevels[this.drillLevels.length - 1] : null;
+  }
 
   loading = false;
   /** The response's data warnings, shown above the results (app-data-warnings) */
@@ -335,7 +390,8 @@ export class PmaHistoryComponent {
   private readonly tabUrl: string;
 
   constructor(private pmaExportService: PmaExportService, private formBuilder: FormBuilder,
-              @Inject(LOCALE_ID) private locale: string, private assistant: AssistantContextService, route: ActivatedRoute) {
+              @Inject(LOCALE_ID) private locale: string, private assistant: AssistantContextService, route: ActivatedRoute,
+              private host: ElementRef<HTMLElement>) {
     this.tabUrl = AssistantContextService.tabUrlOf(route);
     this.exportForm = this.formBuilder.group({
       account: new UntypedFormControl(null, [Validators.required, FormValidators.picked]),
@@ -368,21 +424,107 @@ export class PmaHistoryComponent {
     calculationRequest.endDate = this.exportForm.value.end;////new Date("2024-10-10");
     calculationRequest.filterSecurities = this.exportForm.value.filterSecurities;
     calculationRequest.period = this.exportForm.value.period;
-    console.log(calculationRequest.endDate);
+    const form = {...this.exportForm.value};
+    this.load(calculationRequest, data => {
+      this.retrievedForm = form;
+      this.drillLevels = [{label: this.levelLabel(calculationRequest), request: calculationRequest, response: data}];
+      this.show(this.drillLevels[0]);
+    });
+  }
+
+  /** Reruns History for the row's dates at the next finer period, as a new drill-down level */
+  drill(node: ExampleFlatNode) {
+    const current = this.currentLevel;
+    const row = node.pmaExportRow;
+    if (this.loading || !current || !row || !node.drillTo) {
+      return;
+    }
+    const request: PmaHistoryRequest = {
+      ...current.request,
+      startDate: localDate(String(row.startDate)),
+      endDate: localDate(String(row.endDate)),
+      period: node.drillTo
+    };
+    const period = node.key.slice(0, node.key.lastIndexOf('|'));
+    this.load(request, data => {
+      current.selectedPath = row.nodePath;
+      current.selectedPeriod = period;
+      const level: DrillLevel = {label: this.levelLabel(request), request, response: data, selectedPath: row.nodePath};
+      this.drillLevels = [...this.drillLevels, level];
+      this.show(level);
+    });
+  }
+
+  /** Breadcrumb: back to an earlier level, from the responses already loaded */
+  goToLevel(index: number) {
+    if (this.loading || index < 0 || index >= this.drillLevels.length - 1) {
+      return;
+    }
+    this.drillLevels = this.drillLevels.slice(0, index + 1);
+    this.show(this.drillLevels[index]);
+  }
+
+  /** "Drill into months" */
+  drillLabel(node: ExampleFlatNode): string {
+    return node.drillTo ? `Drill into ${DRILL_LABELS[node.drillTo]}` : '';
+  }
+
+  private load(request: PmaHistoryRequest, done: (data: PmaHistoryResponse) => void) {
     this.loading = true;
-    this.warnings = [];
-    this.pmaExportService.runPmaHistory(calculationRequest)
+    this.pmaExportService.runPmaHistory(request)
       .pipe(finalize(() => this.loading = false))
-      .subscribe((data: PmaHistoryResponse) => {
-        this.warnings = data.warnings ?? [];
-        this.convertResponse(data);
-        const {account, benchmark, profile, start, end} = this.exportForm.value;
-        this.assistant.publish('history', {
-          accountId: account.id, benchmarkId: benchmark?.id, profileId: profile.id,
-          startDate: formatDate(start, 'yyyy-MM-dd', this.locale), endDate: formatDate(end, 'yyyy-MM-dd', this.locale)
-        }, this.tabUrl);
+      .subscribe((data: PmaHistoryResponse) => done(data));
+  }
+
+  /** Shows a level: its table and charts, its warnings, its selected row; tells the assistant its dates */
+  private show(level: DrillLevel) {
+    this.warnings = level.response.warnings ?? [];
+    this.convertResponse(level.response);
+    if (level.selectedPath) {
+      this.selectByNodePath(level.selectedPath, level.selectedPeriod);
+      // After the table renders: the selected row can be far down (the latest month)
+      setTimeout(() => this.host.nativeElement.querySelector('tr.row-selected')?.scrollIntoView({block: 'nearest'}));
+    }
+    const {account, benchmark, profile} = this.retrievedForm ?? {};
+    this.assistant.publish('history', {
+      accountId: account?.id, benchmarkId: benchmark?.id, profileId: profile?.id,
+      startDate: formatDate(level.request.startDate, 'yyyy-MM-dd', this.locale),
+      endDate: formatDate(level.request.endDate, 'yyyy-MM-dd', this.locale)
+    }, this.tabUrl);
+  }
+
+  /** "Monthly, Jan 1 – Mar 31, 2026" */
+  private levelLabel(request: PmaHistoryRequest): string {
+    const start = request.startDate, end = request.endDate;
+    const sameYear = start.getFullYear() === end.getFullYear();
+    const from = formatDate(start, sameYear ? 'MMM d' : 'MMM d, y', this.locale);
+    const dates = start.getTime() === end.getTime() ? formatDate(end, 'MMM d, y', this.locale)
+      : `${from} – ${formatDate(end, 'MMM d, y', this.locale)}`;
+    const period = PERIOD_NAMES[request.period];
+    return period ? `${period}, ${dates}` : dates;
+  }
+
+  private drillTarget(row?: PmaHistoryRow): 'Y' | 'M' | 'D' | null {
+    const period = this.currentLevel?.request.period;
+    return row && period ? drillPeriod(period, String(row.startDate), String(row.endDate)) : null;
+  }
+
+  /**
+   * Selects the row with this node path, in the given period or else the latest one that has it. Row ids are
+   * numbered per response, so the path is what finds the same node again.
+   */
+  private selectByNodePath(nodePath: string, period?: string) {
+    // A plain object in the JSON, though the response class declares a Map
+    const rows = (this.currentLevel?.response.exportRows ?? {}) as unknown as Record<string, PmaHistoryRow[]>;
+    const candidates = period && rows[period] ? [period] : Object.keys(rows).reverse();
+    for (const key of candidates) {
+      const row = rows[key].find(r => r.nodePath === nodePath);
+      if (row) {
+        this.chartPeriod = key;
+        this.selectRowById(row.id, key);
+        return;
       }
-    );
+    }
   }
 
 
@@ -394,6 +536,7 @@ export class PmaHistoryComponent {
       name: node.name,
       pmaExportRow: node.pmaExportRow,
       level: level,
+      drillTo: this.drillTarget(node.pmaExportRow),
     };
   }
 
@@ -592,7 +735,8 @@ export class PmaHistoryComponent {
     this.exportError = '';
     try {
       const table = this.buildExport(request);
-      const {account, start, end} = this.exportForm.value;
+      const {account} = this.retrievedForm ?? {};
+      const {startDate: start, endDate: end} = this.currentLevel?.request ?? {} as PmaHistoryRequest;
       const name = exportFileName(
         [table.title, account?.displayValue, `${isoDate(start)} to ${isoDate(end)}`, request.scope === 'view' && this.hasFilters ? 'filtered' : ''],
         request.format);
@@ -620,7 +764,8 @@ export class PmaHistoryComponent {
       node => exportValues(columns, key => this.cell(node, key).value),
       node => view && !!node.filterContext);
 
-    const {account, benchmark, profile, start, end, period} = this.exportForm.value;
+    const {account, benchmark, profile} = this.retrievedForm ?? {};
+    const {startDate: start, endDate: end, period} = this.currentLevel?.request ?? {} as PmaHistoryRequest;
     const details: [string, string][] = [
       ['Account', account?.displayValue ?? ''],
       ['Benchmark', benchmark?.displayValue ?? 'None'],
@@ -628,7 +773,10 @@ export class PmaHistoryComponent {
       ['Dates', `${isoDate(start)} to ${isoDate(end)}`]
     ];
     if (period) {
-      details.push(['Period', period?.displayValue ?? String(period)]);
+      details.push(['Period', PERIOD_NAMES[period] ?? String(period)]);
+    }
+    if (this.drillLevels.length > 1) {
+      details.push(['Drill-down', this.drillLevels.map(l => l.label).join(' › ')]);
     }
     details.push(['Rows', view ? this.describeView() : `All data, ${this.totalRows} rows`]);
     details.push(['Exported', formatDate(new Date(), 'yyyy-MM-dd HH:mm', this.locale)]);

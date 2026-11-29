@@ -9,7 +9,7 @@ import {ComponentFixture, TestBed} from '@angular/core/testing';
 
 import {of} from 'rxjs';
 import {PmaExportService} from '../../services/pmaexport/pma-export.service';
-import {PmaHistoryComponent} from './pma-history.component';
+import {drillPeriod, PmaHistoryComponent} from './pma-history.component';
 import {provideRouter} from '@angular/router';
 import {provideNoopAnimations} from '@angular/platform-browser/animations';
 import {MineraCommonModule} from '../../../../common/minera-common.module';
@@ -309,6 +309,101 @@ describe('PmaHistoryComponent', () => {
       again.showAllColumns();
       expect(again.hiddenColumnCount).toBe(0);
       expect(again.displayedColumns.length).toBe(3 + 2 * again.metrics.length);
+    });
+  });
+
+  describe('drill-down', () => {
+    const row = (id: number, parentId: number, name: string, nodePath: string, startDate: string, endDate: string) =>
+      ({id, parentId, name, nodePath, startDate, endDate, accountValues: {BaseTotalRor: 0.01}, benchmarkValues: {}});
+    const yearTree = (start: string, end: string) => [
+      row(0, -1, 'Total', 'ACCOUNT=TOTAL', start, end),
+      row(1, 0, 'Information Technology', 'ACCOUNT=TOTAL/GICS_SECTOR=45', start, end)
+    ];
+    // Ids are numbered per response: the sector is 0 here, so only its path finds it
+    const monthTree = (start: string, end: string) => [
+      row(0, 1, 'Information Technology', 'ACCOUNT=TOTAL/GICS_SECTOR=45', start, end),
+      row(1, -1, 'Total', 'ACCOUNT=TOTAL', start, end)
+    ];
+    let spy: jasmine.Spy;
+
+    beforeEach(() => {
+      spy = spyOn(TestBed.inject(PmaExportService), 'runPmaHistory');
+      spy.and.returnValue(of({
+        exportRows: {'Y_2025-01-01_2025-12-31': yearTree('2025-01-01', '2025-12-31'),
+          'Y_2026-01-01_2026-03-31': yearTree('2026-01-01', '2026-03-31')}, warnings: ['year warning']
+      } as any));
+      component.exportForm.patchValue({
+        account: {id: 100010}, profile: {id: 3}, benchmark: {id: 100009},
+        start: new Date(2025, 0, 1), end: new Date(2026, 2, 31), period: 'Y'
+      });
+      component.onSubmit();
+      fixture.detectChanges();
+    });
+
+    const flatNode = (key: string) => component.treeControl.dataNodes.find(n => n.key === key);
+
+    it('picks the next finer period that splits the row', () => {
+      expect(drillPeriod('C', '2025-01-01', '2026-03-31')).toBe('Y');
+      expect(drillPeriod('C', '2026-01-01', '2026-03-31')).toBe('M');
+      expect(drillPeriod('Y', '2025-01-01', '2025-12-31')).toBe('M');
+      expect(drillPeriod('Q', '2026-01-01', '2026-03-31')).toBe('M');
+      expect(drillPeriod('Y', '2026-03-01', '2026-03-31')).toBe('D');
+      expect(drillPeriod('M', '2026-03-01', '2026-03-31')).toBe('D');
+      expect(drillPeriod('D', '2026-03-02', '2026-03-02')).toBeNull();
+      expect(drillPeriod('M', '2026-03-02', '2026-03-02')).toBeNull();
+    });
+
+    it('drills a row into months for its dates, keeping account, benchmark and profile, and selects it', () => {
+      const sector = flatNode('Y_2025-01-01_2025-12-31|1');
+      expect(sector.drillTo).toBe('M');
+      expect(component.drillLabel(sector)).toBe('Drill into months');
+      expect(fixture.nativeElement.querySelector('.drill-breadcrumb')).toBeNull();
+
+      spy.and.returnValue(of({exportRows: {'M_2025-01-01_2025-01-31': monthTree('2025-01-01', '2025-01-31'),
+          'M_2025-02-01_2025-02-28': monthTree('2025-02-01', '2025-02-28')}, warnings: []} as any));
+      component.exportForm.patchValue({profile: {id: 99}});
+      component.drill(sector);
+      fixture.detectChanges();
+
+      const request = spy.calls.mostRecent().args[0];
+      expect(request.period).toBe('M');
+      expect(request.startDate).toEqual(new Date(2025, 0, 1));
+      expect(request.endDate).toEqual(new Date(2025, 11, 31));
+      expect([request.accountId, request.benchmarkId, request.profileId]).toEqual([100010, 100009, 3]);
+      expect(component.drillLevels.map(l => l.label)).toEqual(['Yearly, Jan 1, 2025 – Mar 31, 2026', 'Monthly, Jan 1 – Dec 31, 2025']);
+      expect(component.selectedKey).toBe('M_2025-02-01_2025-02-28|0');
+      expect(component.selectedRow.name).toBe('Information Technology');
+      expect(component.warnings).toEqual([]);
+      expect(fixture.nativeElement.querySelector('.drill-breadcrumb')?.textContent).toContain('Monthly, Jan 1 – Dec 31, 2025');
+      expect(component.buildExport({scope: 'all', format: 'csv'}).details).toContain(['Dates', '2025-01-01 to 2025-12-31']);
+    });
+
+    it('goes back from the breadcrumb without calling the server, selecting the drilled row', () => {
+      spy.and.returnValue(of({exportRows: {'M_2025-01-01_2025-01-31': monthTree('2025-01-01', '2025-01-31')}} as any));
+      component.drill(flatNode('Y_2025-01-01_2025-12-31|1'));
+      expect(spy.calls.count()).toBe(2);
+
+      component.goToLevel(0);
+      fixture.detectChanges();
+      expect(spy.calls.count()).toBe(2);
+      expect(component.drillLevels.length).toBe(1);
+      expect(component.selectedKey).toBe('Y_2025-01-01_2025-12-31|1');
+      expect(component.warnings).toEqual(['year warning']);
+      expect(fixture.nativeElement.querySelector('.drill-breadcrumb')).toBeNull();
+    });
+
+    it('starts a new drill-down on Retrieve', () => {
+      spy.and.returnValue(of({exportRows: {'M_2025-01-01_2025-01-31': monthTree('2025-01-01', '2025-01-31')}} as any));
+      component.drill(flatNode('Y_2025-01-01_2025-12-31|1'));
+      component.onSubmit();
+      expect(component.drillLevels.length).toBe(1);
+    });
+
+    it('offers no drill-down on a single day', () => {
+      spy.and.returnValue(of({exportRows: {'D_2026-03-02_2026-03-02': yearTree('2026-03-02', '2026-03-02')}} as any));
+      component.exportForm.patchValue({period: 'D'});
+      component.onSubmit();
+      expect(flatNode('D_2026-03-02_2026-03-02|1').drillTo).toBeNull();
     });
   });
 });
