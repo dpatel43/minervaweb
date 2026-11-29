@@ -126,7 +126,7 @@
 }
 
 .row-actions-btn:hover {
-  color: var(--app-navy);
+  color: var(--app-accent);
   background: var(--app-header-bg);
 }
 

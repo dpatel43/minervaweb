@@ -50,9 +50,9 @@
 }
 
 .ibor-tabs ::ng-deep .mat-mdc-tab.mdc-tab--active .mdc-tab__text-label {
-  color: var(--app-navy);
+  color: var(--app-accent);
 }
 
 .ibor-tabs ::ng-deep .mat-mdc-tab .mdc-tab-indicator__content--underline {
-  border-color: var(--app-navy);
+  border-color: var(--app-accent);
 }

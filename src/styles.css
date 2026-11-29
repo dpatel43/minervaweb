@@ -37,6 +37,32 @@
   --app-positive: #1b7f3b;
   --app-negative: #c0392b;
 
+  /* Navy is for filled things that carry white text (primary buttons, the selected option, badges). Accent is
+     navy used as a foreground on the page: links, icons, indicator lines, the active tab. They are the same in
+     the light theme; the dark theme lightens the accent so it reads on a dark surface. */
+  --app-accent: var(--app-navy);
+  --app-accent-rgb: var(--app-navy-rgb);
+  --app-accent-strong: var(--app-navy-dark);
+  --app-navbar-bg: var(--app-navy);
+  --app-group-header-bg: var(--app-navy);
+  --app-highlight: #e0b44c;
+  --app-hover-overlay: rgba(0, 0, 0, .1);
+  --app-panel-shadow: 0 8px 24px rgba(var(--app-navy-rgb), .18);
+  --app-row-border: #e7ebf0;
+  --app-row-stripe: #fafbfc;
+  --app-tree-root-bg: #f7f9fb;
+  --app-placeholder: #a3adba;
+  --app-excel: #1d6f42;
+
+  /* Chart colours (dataviz validator, all checks pass on #ffffff): the blue/red diverging pair for sign, and
+     categorical slots 1 and 2 for two series */
+  --chart-positive: #2a78d6;
+  --chart-negative: var(--app-negative);
+  --chart-grid: #e7ebf0;
+  --chart-baseline: #b9c2ce;
+  --series-portfolio: #2a78d6;
+  --series-benchmark: #eb6834;
+
   --app-control-height: 26px;
 
   /* Bootstrap theme */
@@ -51,9 +77,10 @@
   --bs-secondary-color: var(--app-muted);
   --bs-primary: var(--app-navy);
   --bs-primary-rgb: var(--app-navy-rgb);
-  --bs-link-color: var(--app-navy);
-  --bs-link-color-rgb: var(--app-navy-rgb);
-  --bs-link-hover-color: var(--app-navy-dark);
+  --bs-link-color: var(--app-accent);
+  --bs-link-color-rgb: var(--app-accent-rgb);
+  --bs-link-hover-color: var(--app-accent-strong);
+  --bs-link-hover-color-rgb: 23, 44, 72; /* --app-accent-strong */
   --bs-border-radius: 3px;
   --bs-border-radius-sm: 2px;
   --bs-border-radius-lg: 4px;
@@ -113,6 +140,172 @@
   --mat-list-list-item-label-text-size: var(--app-font-size);
   --mat-expansion-header-text-size: var(--app-font-size);
   --mat-expansion-container-text-size: var(--app-font-size);
+}
+
+/* --------------------------------------------------------------------------
+   1b. Dark theme
+   ThemeService sets data-bs-theme="dark" on <html> (assets/theme-init.js does it before the app starts, so
+   there's no light flash). The same attribute switches Bootstrap's own components to their dark variant;
+   this block re-points the app tokens, and Material and AG Grid follow them. Same specificity as Bootstrap's
+   [data-bs-theme=dark] plus :root, so these win over it and over the light :root values.
+   -------------------------------------------------------------------------- */
+:root[data-bs-theme=dark] {
+  color-scheme: dark;
+
+  --app-navy: #3a6db0;
+  --app-navy-dark: #315e98;
+  --app-accent: #7fb0ef;
+  --app-accent-rgb: 127, 176, 239;
+  --app-accent-strong: #a9caf5;
+  /* Tints (hover, selection, focus rings) are made from this; on a dark page they need the light accent */
+  --app-navy-rgb: 127, 176, 239;
+  --app-navbar-bg: #15202f;
+  --app-group-header-bg: #2a4467;
+
+  --app-surface: #1c222b;
+  --app-page-bg: #12161c;
+  --app-border: #333c49;
+  --app-header-bg: #232a35;
+  --app-th-bg: #26303d;
+  --app-th-hover-bg: #2f3b4b;
+  --app-th-color: #c9d4e3;
+  --app-th-separator: #3a4555;
+  --app-th-underline: rgba(127, 176, 239, .45);
+  --app-muted: #9aa5b4;
+  --app-positive: #4cc276;
+  --app-negative: #ef6b62;
+  --app-hover-overlay: rgba(255, 255, 255, .1);
+  --app-panel-shadow: 0 8px 24px rgba(0, 0, 0, .5);
+  --app-shadow-alpha: .45;
+  --app-row-border: #2a323e;
+  --app-row-stripe: #20262f;
+  --app-tree-root-bg: #212833;
+  --app-placeholder: #6b7686;
+  --app-excel: #4cb782;
+
+  /* Dark steps of the same hues, validated against #1c222b (dataviz validator, all checks pass) */
+  --chart-positive: #338ced;
+  --chart-grid: #2a323e;
+  --chart-baseline: #566173;
+  --series-portfolio: #338ced;
+  --series-benchmark: #e76624;
+
+  --bs-body-color: #dde3ea;
+  --bs-emphasis-color: #f3f6f9;
+  --bs-body-bg: var(--app-surface);
+  --bs-border-color: var(--app-border);
+  --bs-secondary-color: var(--app-muted);
+  --bs-secondary-bg: #262d38;
+  --bs-tertiary-bg: var(--app-header-bg);
+  --bs-link-hover-color-rgb: 169, 202, 245;
+  --bs-focus-ring-color: rgba(127, 176, 239, .3);
+
+  /* Angular Material: the prebuilt theme is light only, so re-point the colours of the parts the app uses */
+  --mat-app-background-color: var(--app-page-bg);
+  --mat-app-text-color: var(--bs-body-color);
+  --mat-ripple-color: rgba(255, 255, 255, .1);
+  --mat-divider-color: var(--app-border);
+  --mat-autocomplete-background-color: var(--app-surface);
+  --mat-select-panel-background-color: var(--app-surface);
+  --mat-select-enabled-trigger-text-color: var(--bs-body-color);
+  --mat-select-enabled-arrow-color: var(--app-muted);
+  --mat-select-placeholder-text-color: var(--app-muted);
+  --mat-select-disabled-trigger-text-color: rgba(255, 255, 255, .38);
+  --mat-option-label-text-color: var(--bs-body-color);
+  --mat-option-selected-state-label-text-color: var(--app-accent);
+  --mat-option-hover-state-layer-color: rgba(255, 255, 255, .04);
+  --mat-option-focus-state-layer-color: rgba(255, 255, 255, .12);
+  --mat-menu-container-color: var(--app-surface);
+  --mat-menu-item-label-text-color: var(--bs-body-color);
+  --mat-menu-item-icon-color: var(--bs-body-color);
+  --mat-menu-item-hover-state-layer-color: rgba(255, 255, 255, .04);
+  --mat-menu-item-focus-state-layer-color: rgba(255, 255, 255, .12);
+  --mat-dialog-container-color: var(--app-surface);
+  --mat-dialog-subhead-color: var(--bs-body-color);
+  --mat-dialog-supporting-text-color: var(--app-muted);
+  --mat-table-background-color: var(--app-surface);
+  --mat-table-header-headline-color: var(--app-th-color);
+  --mat-table-row-item-label-text-color: var(--bs-body-color);
+  --mat-table-row-item-outline-color: var(--app-border);
+  --mat-paginator-container-background-color: var(--app-surface);
+  --mat-paginator-container-text-color: var(--bs-body-color);
+  --mat-paginator-enabled-icon-color: var(--app-muted);
+  --mat-paginator-disabled-icon-color: rgba(255, 255, 255, .25);
+  --mat-form-field-outlined-outline-color: var(--app-border);
+  --mat-form-field-outlined-hover-outline-color: var(--app-muted);
+  --mat-form-field-outlined-focus-outline-color: var(--app-accent);
+  --mat-form-field-outlined-input-text-color: var(--bs-body-color);
+  --mat-form-field-outlined-label-text-color: var(--app-muted);
+  --mat-form-field-enabled-select-arrow-color: var(--app-muted);
+  --mat-form-field-focus-select-arrow-color: var(--app-accent);
+  --mat-form-field-state-layer-color: var(--bs-body-color);
+  --mat-icon-button-state-layer-color: var(--bs-body-color);
+  --mat-icon-button-ripple-color: rgba(255, 255, 255, .12);
+  --mat-icon-button-disabled-icon-color: rgba(255, 255, 255, .3);
+  --mat-checkbox-label-text-color: var(--bs-body-color);
+  --mat-checkbox-unselected-icon-color: var(--app-muted);
+  --mat-checkbox-unselected-hover-icon-color: var(--bs-body-color);
+  --mat-sort-arrow-color: var(--app-accent);
+  --mat-tab-inactive-label-text-color: var(--app-muted);
+  --mat-tab-inactive-hover-label-text-color: var(--bs-body-color);
+  --mat-tab-inactive-focus-label-text-color: var(--bs-body-color);
+  --mat-tab-active-label-text-color: var(--app-accent);
+  --mat-tab-active-hover-label-text-color: var(--app-accent);
+  --mat-tab-active-focus-label-text-color: var(--app-accent);
+  --mat-tab-active-indicator-color: var(--app-accent);
+  --mat-tab-active-hover-indicator-color: var(--app-accent);
+  --mat-tab-active-focus-indicator-color: var(--app-accent);
+  --mat-tab-pagination-icon-color: var(--bs-body-color);
+  --mat-datepicker-calendar-container-background-color: var(--app-surface);
+  --mat-datepicker-calendar-container-text-color: var(--bs-body-color);
+  --mat-datepicker-calendar-date-text-color: var(--bs-body-color);
+  --mat-datepicker-calendar-body-label-text-color: var(--app-muted);
+  --mat-datepicker-calendar-header-text-color: var(--app-muted);
+  --mat-datepicker-calendar-header-divider-color: var(--app-border);
+  --mat-datepicker-calendar-navigation-button-icon-color: var(--app-muted);
+  --mat-datepicker-calendar-period-button-icon-color: var(--app-muted);
+  --mat-datepicker-calendar-period-button-text-color: var(--bs-body-color);
+  --mat-datepicker-calendar-date-today-outline-color: var(--app-muted);
+  --mat-datepicker-calendar-date-preview-state-outline-color: var(--app-muted);
+  --mat-datepicker-calendar-date-disabled-state-text-color: rgba(255, 255, 255, .3);
+  --mat-datepicker-calendar-date-today-disabled-state-outline-color: rgba(255, 255, 255, .3);
+  --mat-datepicker-calendar-date-selected-state-background-color: var(--app-navy);
+  --mat-datepicker-calendar-date-selected-state-text-color: #fff;
+  --mat-datepicker-calendar-date-today-selected-state-outline-color: #fff;
+  --mat-datepicker-calendar-date-hover-state-background-color: rgba(127, 176, 239, .12);
+  --mat-datepicker-calendar-date-focus-state-background-color: rgba(127, 176, 239, .2);
+  --mat-datepicker-calendar-date-in-range-state-background-color: rgba(127, 176, 239, .2);
+  --mat-datepicker-toggle-icon-color: var(--app-muted);
+  --mat-datepicker-toggle-active-state-icon-color: var(--app-accent);
+}
+
+/* Popups: a shadow alone doesn't separate a dark panel from a dark page, so give them an edge */
+:root[data-bs-theme=dark] .mat-datepicker-content {
+  border: 1px solid var(--app-border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
+}
+
+/* The switch's focused knob is drawn in an SVG, so it can't take a variable */
+:root[data-bs-theme=dark] .form-switch .form-check-input:focus:not(:checked) {
+  --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='rgba%28127, 176, 239, 0.6%29'/%3e%3c/svg%3e");
+}
+
+/* AG Grid: Balham's base colours are light; the app's grid settings (section 7) cover the rest */
+:root[data-bs-theme=dark] .ag-theme-balham {
+  --ag-background-color: var(--app-surface);
+  --ag-foreground-color: var(--bs-body-color);
+  --ag-data-color: var(--bs-body-color);
+  --ag-secondary-foreground-color: var(--app-muted);
+  --ag-disabled-foreground-color: rgba(255, 255, 255, .38);
+  --ag-control-panel-background-color: var(--app-header-bg);
+  --ag-subheader-background-color: var(--app-header-bg);
+  --ag-tooltip-background-color: var(--app-header-bg);
+  --ag-input-border-color: var(--app-border);
+  --ag-input-disabled-background-color: var(--app-header-bg);
+  --ag-input-focus-border-color: var(--app-accent);
+  --ag-checkbox-unchecked-color: var(--app-muted);
+  --ag-chip-background-color: rgba(255, 255, 255, .08);
+  --ag-modal-overlay-background-color: rgba(18, 22, 28, .66);
 }
 
 /* ==========================================================================
@@ -241,7 +434,7 @@ app-root {
   border-color: var(--app-border);
   color: var(--bs-body-color);
   font-weight: 500;
-  box-shadow: inset 0 2px 0 var(--app-navy);
+  box-shadow: inset 0 2px 0 var(--app-accent);
 }
 
 .app-tab-title {
@@ -265,7 +458,7 @@ app-root {
 }
 
 .app-tab-close:hover {
-  background: rgba(0, 0, 0, .1);
+  background: var(--app-hover-overlay);
   color: var(--bs-body-color);
 }
 
@@ -311,7 +504,7 @@ app-root {
   --bs-navbar-color: rgba(255, 255, 255, .8);
   --bs-navbar-hover-color: #fff;
   --bs-navbar-active-color: #fff;
-  background: var(--app-navy);
+  background: var(--app-navbar-bg);
   min-height: 38px;
   flex: 0 0 auto;
 }
@@ -384,8 +577,8 @@ app-root {
 }
 
 .nav-search-input:focus {
-  background: #fff;
-  border-color: #fff;
+  background: var(--app-surface);
+  border-color: var(--app-surface);
   color: var(--bs-body-color);
   box-shadow: 0 0 0 3px rgba(224, 180, 76, .45);
 }
@@ -395,7 +588,7 @@ app-root {
 }
 
 .nav-search:focus-within .nav-search-icon {
-  color: var(--app-navy);
+  color: var(--app-accent);
 }
 
 .nav-search-input::-webkit-search-cancel-button {
@@ -432,7 +625,7 @@ app-root {
   border: 1px solid var(--app-border);
   border-radius: var(--bs-border-radius-lg);
   background: var(--app-surface);
-  box-shadow: 0 8px 24px rgba(var(--app-navy-rgb), .18);
+  box-shadow: var(--app-panel-shadow);
 }
 
 .nav-search-list {
@@ -456,7 +649,7 @@ app-root {
 
 .nav-search-option.active {
   background: rgba(var(--app-navy-rgb), .08);
-  box-shadow: inset 2px 0 0 var(--app-navy);
+  box-shadow: inset 2px 0 0 var(--app-accent);
 }
 
 .nav-search-name {
@@ -498,8 +691,8 @@ app-root {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: #e0b44c;
-  color: var(--app-navy-dark);
+  background: var(--app-highlight);
+  color: #172c48;
   font-size: var(--app-font-size);
   font-weight: 700;
   letter-spacing: .3px;
@@ -530,7 +723,8 @@ app-root {
 .btn.app-logout:focus-visible {
   background: #fff;
   border-color: #fff;
-  color: var(--app-negative);
+  /* on white in both themes, so the light theme's red */
+  color: #c0392b;
 }
 
 .btn.app-logout:active {
@@ -556,7 +750,36 @@ app-root {
 .btn.app-ai-toggle.active {
   background: #fff;
   border-color: #fff;
-  color: var(--app-navy);
+  color: #1f3a5f;
+}
+
+/* Theme picker: an icon-only pill in the navbar */
+.btn.app-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, .3);
+  border-radius: 13px;
+  background: transparent;
+  color: #fff;
+  font-size: 13px;
+}
+
+.btn.app-theme-toggle:hover,
+.btn.app-theme-toggle:focus-visible,
+.btn.app-theme-toggle.show {
+  background: #fff;
+  border-color: #fff;
+  color: #1f3a5f;
+}
+
+.app-theme-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 @media (max-width: 575.98px) {
@@ -612,8 +835,8 @@ app-root {
 }
 
 .btn-outline-primary {
-  --bs-btn-color: var(--app-navy);
-  --bs-btn-border-color: var(--app-navy);
+  --bs-btn-color: var(--app-accent);
+  --bs-btn-border-color: var(--app-accent);
   --bs-btn-hover-bg: var(--app-navy);
   --bs-btn-hover-border-color: var(--app-navy);
   --bs-btn-active-bg: var(--app-navy-dark);
@@ -876,7 +1099,7 @@ th.num .mat-sort-header-content {
 }
 
 .mat-sort-header-arrow {
-  color: var(--app-navy);
+  color: var(--app-accent);
 }
 
 /* Results card that hugs its content (e.g. a grid sized by appFitGridHeight)
@@ -930,7 +1153,7 @@ th.num .mat-sort-header-content {
 }
 
 .mat-mdc-table .mat-mdc-row.row-selected .mat-mdc-cell:first-child {
-  box-shadow: inset 3px 0 0 var(--app-navy);
+  box-shadow: inset 3px 0 0 var(--app-accent);
 }
 
 /* AG Grid inside a results card: the card already draws the border */
@@ -989,7 +1212,7 @@ th.num .mat-sort-header-content {
 }
 
 .mat-mdc-table .mat-mdc-header-row.group-header-row .mat-mdc-header-cell {
-  background: var(--app-navy);
+  background: var(--app-group-header-bg);
   color: #fff;
   border-bottom: 0;
   border-right-color: rgba(255, 255, 255, .25);
@@ -1061,7 +1284,7 @@ th.num .mat-sort-header-content {
 .col-resize-handle.active::after {
   top: 0;
   bottom: 0;
-  background: var(--app-navy);
+  background: var(--app-accent);
 }
 
 /* While dragging: keep the resize cursor everywhere and stop text selection */
@@ -1096,7 +1319,7 @@ body.col-resizing * {
 }
 
 .column-filter::placeholder {
-  color: #a3adba;
+  color: var(--app-placeholder);
 }
 
 /* A filled-in filter stands out */
@@ -1160,7 +1383,7 @@ body.col-resizing * {
 .toolbar-icon-btn.show {
   border-color: var(--app-border);
   background: var(--app-surface);
-  color: var(--app-navy);
+  color: var(--app-accent);
 }
 
 .toolbar-icon-btn:disabled .bi {
@@ -1200,7 +1423,7 @@ body.col-resizing * {
 .filter-toggle.active:hover {
   border-color: rgba(var(--app-navy-rgb), .45);
   background: rgba(var(--app-navy-rgb), .1);
-  color: var(--app-navy);
+  color: var(--app-accent);
 }
 
 /* Active filter count (and hidden-column count), on the icon's top-right corner */
@@ -1230,11 +1453,11 @@ body.col-resizing * {
 }
 
 .export-btn .export-excel {
-  color: #1d6f42;
+  color: var(--app-excel);
 }
 
 .export-btn .export-csv {
-  color: var(--app-navy);
+  color: var(--app-accent);
 }
 
 .export-menu .dropdown-menu {
@@ -1300,7 +1523,7 @@ body.col-resizing * {
 }
 
 .tree-toggle:hover {
-  color: var(--app-navy);
+  color: var(--app-accent);
 }
 
 .tree-toggle.invisible {
@@ -1312,7 +1535,7 @@ body.col-resizing * {
 }
 
 .mat-mdc-row.tree-root {
-  background: #f7f9fb;
+  background: var(--app-tree-root-bg);
 }
 
 /* ==========================================================================
@@ -1372,7 +1595,7 @@ body.col-resizing * {
 .mat-mdc-table .mat-mdc-header-cell[aria-sort="ascending"],
 .mat-mdc-table .mat-mdc-header-cell[aria-sort="descending"] {
   background: var(--app-th-hover-bg);
-  color: var(--app-navy-dark);
+  color: var(--app-accent-strong);
 }
 
 /* Scoped for specificity: Material's 16px cell padding loads after this file */
@@ -1469,12 +1692,12 @@ body.col-resizing * {
   --ag-header-cell-hover-background-color: var(--app-th-hover-bg);
   --ag-header-column-separator-display: none;
   --ag-border-color: var(--app-border);
-  --ag-row-border-color: #e7ebf0;
-  --ag-odd-row-background-color: #fafbfc;
+  --ag-row-border-color: var(--app-row-border);
+  --ag-odd-row-background-color: var(--app-row-stripe);
   --ag-row-hover-color: rgba(var(--app-navy-rgb), .06);
   --ag-selected-row-background-color: rgba(var(--app-navy-rgb), .12);
-  --ag-range-selection-border-color: var(--app-navy);
-  --ag-balham-active-color: var(--app-navy);
+  --ag-range-selection-border-color: var(--app-accent);
+  --ag-balham-active-color: var(--app-accent);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1489,7 +1712,7 @@ ag-grid-angular.ag-theme-balham {
 
 .ag-theme-balham .ag-cell,
 .ag-theme-balham .ag-header-cell {
-  border-right: 1px solid #e7ebf0;
+  border-right: 1px solid var(--app-row-border);
 }
 
 .ag-theme-balham .ag-cell {

@@ -53,6 +53,21 @@
                 class="btn app-ai-toggle" [class.active]="assistantOpen" title="Ask AI about the current screen" type="button">
           <i aria-hidden="true" class="bi bi-stars"></i><span>Ask AI</span>
         </button>
+        <!-- Theme: light, dark, or follow the operating system (ThemeService); the icon shows the current choice -->
+        <div class="dropdown app-theme">
+          <button [attr.aria-label]="'Theme: ' + themeLabel(theme.mode)" [title]="'Theme: ' + themeLabel(theme.mode)"
+                  aria-expanded="false" class="btn app-theme-toggle" data-bs-toggle="dropdown" type="button">
+            <i [class]="'bi ' + themeIcon(theme.mode)" aria-hidden="true"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li *ngFor="let mode of themeModes">
+              <button (click)="theme.setMode(mode)" [attr.aria-pressed]="theme.mode === mode"
+                      [class.active]="theme.mode === mode" class="dropdown-item app-theme-option" type="button">
+                <i [class]="'bi ' + themeIcon(mode)" aria-hidden="true"></i>{{ themeLabel(mode) }}
+              </button>
+            </li>
+          </ul>
+        </div>
         <div *ngIf="username" [title]="'Signed in as ' + username" class="app-user">
           <span aria-hidden="true" class="app-user-avatar">{{ userInitials }}</span>
           <span class="app-user-name">{{ username }}</span>

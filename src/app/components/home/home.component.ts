@@ -17,6 +17,7 @@ import {AssistantContextService, ScreenContext} from '../../services/ai/assistan
 import {combineLatest, Observable} from 'rxjs';
 import {map} from 'rxjs/operators';
 import {TraceIdService} from '../../services/trace-id.service';
+import {ThemeMode, ThemeService} from '../../services/theme/theme.service';
 
 @Component({
   selector: 'app-home',
@@ -61,6 +62,15 @@ export class HomeComponent implements OnInit {
   modules: ModuleVO[] = [];
   username = '';
   userInitials = '';
+  readonly themeModes: ThemeMode[] = ['light', 'dark', 'system'];
+
+  themeLabel(mode: ThemeMode): string {
+    return {light: 'Light', dark: 'Dark', system: 'System'}[mode];
+  }
+
+  themeIcon(mode: ThemeMode): string {
+    return {light: 'bi-sun', dark: 'bi-moon-stars', system: 'bi-circle-half'}[mode];
+  }
 
   constructor(
     private router: Router,
@@ -69,7 +79,8 @@ export class HomeComponent implements OnInit {
     private userService: UserService,
     public tabService: TabService,
     private assistantContexts: AssistantContextService,
-    traceIds: TraceIdService
+    traceIds: TraceIdService,
+    public theme: ThemeService
   ) {
     this.assistantContext$ = this.assistantContexts.active$;
     this.traceId$ = traceIds.latest$;
