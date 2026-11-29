@@ -42,10 +42,17 @@
         </div>
         <div class="col-auto">
           <label aria-hidden="true" class="form-label invisible d-block">Options</label>
-          <div class="form-check filter-action mb-0">
-            <input class="form-check-input" formControlName="filterSecurities" id="filterSecurities"
-                   type="checkbox">
-            <label class="form-check-label" for="filterSecurities">Filter securities</label>
+          <div class="d-flex gap-3">
+            <div class="form-check filter-action mb-0">
+              <input class="form-check-input" formControlName="filterSecurities" id="filterSecurities"
+                     type="checkbox">
+              <label class="form-check-label" for="filterSecurities">Filter securities</label>
+            </div>
+            <div class="form-check filter-action mb-0">
+              <input class="form-check-input" formControlName="filterCategories" id="filterCategories"
+                     type="checkbox">
+              <label class="form-check-label" for="filterCategories">Filter categories</label>
+            </div>
           </div>
         </div>
         <div class="col-auto">

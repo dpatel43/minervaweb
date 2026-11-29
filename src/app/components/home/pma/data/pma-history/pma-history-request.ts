@@ -13,4 +13,5 @@ export class PmaHistoryRequest {
   endDate: Date;
   period: string;
   filterSecurities: boolean;
+  filterCategories: boolean;
 }

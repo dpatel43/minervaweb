@@ -402,6 +402,7 @@ export class PmaHistoryComponent {
       start: new UntypedFormControl(null, [Validators.required, FormValidators.notFuture]),
       end: new UntypedFormControl(null, [Validators.required, FormValidators.notFuture]),
       filterSecurities: [false],
+      filterCategories: [false],
       period: new UntypedFormControl()
     }, {validators: [FormValidators.dateOrder(), FormValidators.differentAccounts()]});
     this.check = new FormCheck(this.exportForm);
@@ -424,6 +425,7 @@ export class PmaHistoryComponent {
     calculationRequest.startDate = this.exportForm.value.start;////new Date("2024-10-10");
     calculationRequest.endDate = this.exportForm.value.end;////new Date("2024-10-10");
     calculationRequest.filterSecurities = this.exportForm.value.filterSecurities;
+    calculationRequest.filterCategories = !!this.exportForm.value.filterCategories;
     calculationRequest.period = this.exportForm.value.period;
     const form = {...this.exportForm.value};
     this.load(calculationRequest, data => {
