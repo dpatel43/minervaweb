@@ -169,7 +169,8 @@ export class AttributionComponent {
       start: new UntypedFormControl(null, [Validators.required, FormValidators.notFuture]),
       end: new UntypedFormControl(null, [Validators.required, FormValidators.notFuture]),
       period: new UntypedFormControl('C'),
-      filterSecurities: [false]
+      filterSecurities: [false],
+      filterCategories: [false]
     }, {validators: [FormValidators.dateOrder(), FormValidators.differentAccounts()]});
     this.check = new FormCheck(this.exportForm);
     this.updateColumns();
@@ -212,7 +213,7 @@ export class AttributionComponent {
     if (this.loading || !this.check.submit()) {
       return;
     }
-    const {account, benchmark, profile, start, end, period, filterSecurities} = this.exportForm.value;
+    const {account, benchmark, profile, start, end, period, filterSecurities, filterCategories} = this.exportForm.value;
     const request = new PmaHistoryRequest();
     request.accountId = account.id;
     request.benchmarkId = benchmark.id;
@@ -222,6 +223,7 @@ export class AttributionComponent {
     // Cumulative over the dates unless a period is chosen (the API's default too)
     request.period = period || 'C';
     request.filterSecurities = !!filterSecurities;
+    request.filterCategories = !!filterCategories;
     this.loading = true;
     this.warnings = [];
     this.pmaExportService.runPmaHistory(request)

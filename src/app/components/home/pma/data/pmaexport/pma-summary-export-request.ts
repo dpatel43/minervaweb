@@ -12,4 +12,5 @@ export class PmaSummaryExportRequest {
   endDate: Date;
   periods: string[];
   filterSecurities: boolean;
+  filterCategories: boolean;
 }
