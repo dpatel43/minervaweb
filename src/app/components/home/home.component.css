@@ -24,7 +24,7 @@
   width: min(400px, 100vw);
   background: var(--app-surface);
   border-left: 1px solid var(--app-border);
-  box-shadow: -4px 0 16px rgba(0, 0, 0, .12);
+  box-shadow: -4px 0 16px rgba(0, 0, 0, var(--app-shadow-alpha, .12));
   transform: translateX(100%);
   visibility: hidden;
   transition: transform .2s ease, visibility 0s linear .2s;
@@ -46,7 +46,7 @@
 }
 
 .assistant-panel-header .bi-stars {
-  color: var(--app-navy);
+  color: var(--app-accent);
 }
 
 .assistant-panel-title {

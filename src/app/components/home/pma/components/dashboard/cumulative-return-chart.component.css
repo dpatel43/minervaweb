@@ -7,11 +7,7 @@
 
 /* Shares the return charts' styles (pma-return-charts.component.css); these are the additions. */
 
-:host {
-  /* Categorical slots 1 and 2 (dataviz palette), validated together against #ffffff: all checks pass */
-  --series-portfolio: #2a78d6;
-  --series-benchmark: #eb6834;
-}
+/* Series colours: --series-* in styles.css, one set per theme */
 
 .legend {
   display: flex;

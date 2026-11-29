@@ -1,10 +1,5 @@
 :host {
-  /* Validated diverging pair (dataviz validator: all checks pass on white) */
-  --chart-positive: #2a78d6;
-  --chart-negative: var(--app-negative);
-  --chart-grid: #e7ebf0;
-  --chart-baseline: #b9c2ce;
-
+  /* Colours: --chart-* in styles.css, one set per theme */
   position: relative;
   display: block;
   font-variant-numeric: tabular-nums;
@@ -195,12 +190,12 @@ text {
 }
 
 .column.selected .period {
-  fill: var(--app-navy);
+  fill: var(--app-accent);
   font-weight: 600;
 }
 
 .period-marker {
-  fill: var(--app-navy);
+  fill: var(--app-accent);
 }
 
 .segment.emphasised .segment-name {
@@ -216,7 +211,7 @@ text {
   border: 1px solid var(--app-border);
   border-radius: var(--bs-border-radius);
   background: var(--app-surface);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
+  box-shadow: var(--app-panel-shadow);
   pointer-events: none;
   white-space: nowrap;
 }

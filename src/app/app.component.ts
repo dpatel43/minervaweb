@@ -7,6 +7,7 @@
 
 import {Component} from '@angular/core';
 import {SessionService} from './services/session.service';
+import {ThemeService} from './services/theme/theme.service';
 
 @Component({
   selector: 'app-root',
@@ -17,8 +18,9 @@ import {SessionService} from './services/session.service';
 export class AppComponent {
   title = 'minervaweb';
 
-  // Created with the app, so an expired session is ended even while no screen calls the server
-  constructor(session: SessionService) {
+  // Created with the app, so an expired session is ended even while no screen calls the server.
+  // ThemeService is created here too, so the login page follows the saved or system theme.
+  constructor(session: SessionService, _theme: ThemeService) {
     session.check();
   }
 }
