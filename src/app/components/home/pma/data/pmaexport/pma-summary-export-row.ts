@@ -10,6 +10,9 @@ export class PmaSummaryExportRow {
   name: string;
   id: number;
   parentId: number;
+  /** Set on security rows only */
+  securityId?: number | null;
+  longShortCode?: string | null;
   accountValues: Map<string, number>;
   benchmarkValues: Map<string, number>;
 }
