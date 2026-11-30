@@ -1,0 +1,41 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.row-count {
+  white-space: nowrap;
+}
+
+/* GICS sector names are long (Consumer Discretionary) */
+.sector-field {
+  min-width: 190px;
+}
+
+/* The applied filters, so the list says what it is showing after the form is edited */
+.filter-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+table.loading {
+  opacity: .6;
+}
+
+mat-paginator {
+  border-top: 1px solid var(--app-border);
+}
+
+/* A row opens its security; rows already highlight on hover globally */
+.security-row {
+  cursor: pointer;
+}
+
+.security-row:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: -2px;
+}

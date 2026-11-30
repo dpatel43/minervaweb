@@ -12,6 +12,10 @@ let routes: Routes = [
         path: 'accountmgmt',
         loadChildren: () => import('./accountmgmt/account-mgmt.module').then(m => m.AccountmgmtModule)
       },
+      {
+        path: 'securitymgmt',
+        loadChildren: () => import('./securitymgmt/securitymgmt.module').then(m => m.SecuritymgmtModule)
+      },
       {path: 'pma', loadChildren: () => import('./pma/pma.module').then(m => m.PmaModule)},
       {path: 'ibor', loadChildren: () => import('./ibor/ibor.module').then(m => m.IborModule)},
     ]

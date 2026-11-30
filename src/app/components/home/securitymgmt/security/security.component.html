@@ -1,0 +1,2 @@
+<app-security-list (create)="createNew()" (open)="open($event)" [class.d-none]="detailMode"></app-security-list>
+<app-security-detail (closed)="onClosed($event)" *ngIf="editId !== null" [securityId]="editId"></app-security-detail>

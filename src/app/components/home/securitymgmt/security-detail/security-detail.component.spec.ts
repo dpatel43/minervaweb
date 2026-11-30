@@ -1,0 +1,156 @@
+/*
+ *  Copyright (C) Minerva Systems, Inc - All Rights Reserved
+ *  * Unauthorized copying of this file, via any medium is strictly prohibited
+ *  * Proprietary and confidential.
+ *
+ */
+
+import {ComponentFixture, TestBed} from '@angular/core/testing';
+import {provideNoopAnimations} from '@angular/platform-browser/animations';
+import {of, throwError} from 'rxjs';
+import {MineraCommonModule} from '../../../common/minera-common.module';
+import {apiTestingProviders} from '../../../../testing/test-providers';
+import {HomeModule} from '../../home.module';
+import {AlertService} from '../../../../services/alert.service';
+import {SecurityDetail} from '../data/security';
+import {SecurityService} from '../services/security.service';
+import {SecurityDetailComponent} from './security-detail.component';
+
+describe('SecurityDetailComponent', () => {
+  let component: SecurityDetailComponent;
+  let fixture: ComponentFixture<SecurityDetailComponent>;
+  let find: jasmine.Spy;
+  let save: jasmine.Spy;
+
+  const amd: SecurityDetail = {
+    securityId: 103537, ticker: 'AMD', securityName: 'Advanced Micro Devices', securityTypeId: 1, sectorCode: '45',
+    sectorName: 'Information Technology', countryId: 1, countryName: 'United States Of America', currencyId: 1,
+    currencyName: 'US Dollar', active: true, createDate: '2026-11-23T02:54:03', lastModifiedDate: '2026-11-23T02:54:03'
+  };
+
+  const create = (securityId: number) => {
+    fixture = TestBed.createComponent(SecurityDetailComponent);
+    component = fixture.componentInstance;
+    component.securityId = securityId;
+    fixture.detectChanges();
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      declarations: [SecurityDetailComponent],
+      imports: [MineraCommonModule, HomeModule],
+      providers: [...apiTestingProviders, provideNoopAnimations()]
+    }).compileComponents();
+
+    const service = TestBed.inject(SecurityService);
+    find = spyOn(service, 'findSecurity').and.returnValue(of(amd));
+    save = spyOn(service, 'saveSecurity').and.callFake((s: SecurityDetail) =>
+      of({...s, securityId: s.securityId || 300001, countryName: 'United States Of America', currencyName: 'US Dollar',
+        lastModifiedDate: '2026-11-30T09:00:00'}));
+    spyOn(service, 'findSecurityTypes').and.returnValue(of([
+      {securityTypeId: 1, name: 'Common Stock', editable: true}, {securityTypeId: 3, name: 'Currency', editable: false}]));
+    spyOn(service, 'findSectors').and.returnValue(of([{code: '45', name: 'Information Technology'}, {code: '40', name: 'Financials'}]));
+  });
+
+  it('starts a new security as an active Common Stock with no sector and an editable ticker', () => {
+    create(0);
+
+    expect(find).not.toHaveBeenCalled();
+    expect(component.title).toBe('New security');
+    expect(component.form.get('ticker')!.enabled).toBeTrue();
+    expect(component.form.getRawValue()).toEqual(jasmine.objectContaining({securityTypeId: 1, sectorCode: '', country: null, active: true}));
+    expect(component.typeOptions.map(t => t.name)).toEqual(['Common Stock']);
+    expect(component.canSave).toBeFalse();
+  });
+
+  it('loads an existing security with its ticker read-only', () => {
+    create(103537);
+
+    expect(find).toHaveBeenCalledOnceWith(103537);
+    expect(component.title).toBe('AMD · Advanced Micro Devices');
+    expect(component.form.get('ticker')!.disabled).toBeTrue();
+    expect(component.form.value.country).toEqual({id: 1, displayValue: 'United States Of America'});
+    expect(component.form.value.sectorCode).toBe('45');
+    expect(fixture.nativeElement.textContent).toContain('ID 103537');
+  });
+
+  it('does not save until the fields are valid, and says why', () => {
+    create(0);
+    component.form.patchValue({ticker: '.BAD', securityName: '', country: 'Uni'});
+    component.form.markAsDirty();
+
+    component.save();
+
+    expect(save).not.toHaveBeenCalled();
+    expect(component.check.error('ticker')).toBe('Capitals, digits and . & _ -, up to 20');
+    expect(component.check.error('securityName')).toBe('Required');
+    expect(component.check.error('country')).toBe('Pick one from the list');
+    expect(component.check.error('currency')).toBe('Required');
+  });
+
+  it('upper-cases the ticker as it is typed', () => {
+    create(0);
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('#ticker');
+    input.value = '0700.hk';
+    input.dispatchEvent(new Event('input'));
+
+    expect(component.form.value.ticker).toBe('0700.HK');
+  });
+
+  it('creates the security, then shows it as saved with the ticker locked', () => {
+    create(0);
+    component.form.patchValue({ticker: 'NEWCO.L', securityName: ' New Co ', sectorCode: '40',
+      country: {id: 1, displayValue: 'United States Of America'}, currency: {id: 1, displayValue: 'US Dollar'}});
+    component.form.markAsDirty();
+
+    component.save();
+
+    expect(save).toHaveBeenCalledOnceWith(jasmine.objectContaining({securityId: 0, ticker: 'NEWCO.L', securityName: 'New Co',
+      securityTypeId: 1, sectorCode: '40', countryId: 1, currencyId: 1, active: true, lastModifiedDate: null}));
+    expect(component.security?.securityId).toBe(300001);
+    expect(component.form.get('ticker')!.disabled).toBeTrue();
+    expect(component.savedNote).toBe('Security created');
+  });
+
+  it('sends no sector when it is cleared, with the loaded last-modified time', () => {
+    create(103537);
+    component.form.patchValue({sectorCode: ''});
+    component.form.markAsDirty();
+
+    component.save();
+
+    expect(save).toHaveBeenCalledOnceWith(jasmine.objectContaining({securityId: 103537, ticker: 'AMD', sectorCode: null,
+      lastModifiedDate: '2026-11-23T02:54:03'}));
+  });
+
+  it('keeps the edits when the save is refused', () => {
+    create(103537);
+    component.form.patchValue({securityName: 'AMD Inc.'});
+    component.form.markAsDirty();
+    save.and.returnValue(throwError(() => new Error('changed by someone else')));
+
+    component.save();
+
+    expect(component.form.value.securityName).toBe('AMD Inc.');
+    expect(component.form.dirty).toBeTrue();
+    expect(component.saving).toBeFalse();
+  });
+
+  it('asks before going back with unsaved changes, clears the alert and tells the list whether anything was saved', () => {
+    create(103537);
+    const closed = spyOn(component.closed, 'emit');
+    const confirm = spyOn(window, 'confirm').and.returnValue(false);
+    const clear = spyOn(TestBed.inject(AlertService), 'clear');
+
+    component.form.patchValue({securityName: 'Changed'});
+    component.form.markAsDirty();
+    component.back();
+    expect(confirm).toHaveBeenCalled();
+    expect(closed).not.toHaveBeenCalled();
+
+    component.save();
+    component.back();
+    expect(clear).toHaveBeenCalled();
+    expect(closed).toHaveBeenCalledOnceWith(true);
+  });
+});
