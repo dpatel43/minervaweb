@@ -61,3 +61,30 @@ export const ASSET_CODE_GROUP = 'ASSET_TYPE';
 export const REGION_CODE_GROUP = 'REGIONS';
 
 export const ACCOUNT_SEARCH_KEYS = ['text', 'accountTypeId', 'styleId', 'assetId', 'regionId', 'currencyId', 'status'] as const;
+
+/** One account as the detail form edits it (GET/PUT/POST /api/accounts) */
+export interface AccountDetail {
+  /** 0 for a new account */
+  accountId: number;
+  accountCode: string;
+  accountName: string;
+  accountTypeId: string;
+  styleId: string;
+  assetId: string;
+  regionId: string;
+  returnTypeCode: string;
+  currencyId: number;
+  currencyName?: string | null;
+  active: boolean;
+  /** ISO local date-times; the API fills them in */
+  createDate?: string | null;
+  /** Sent back on save as loaded, so the API can tell whether someone else saved since */
+  lastModifiedDate?: string | null;
+}
+
+/** Types the detail form can set; Composite and Fund of funds need child accounts, which can't be edited yet */
+export const EDITABLE_ACCOUNT_TYPES = ['ACTY01', 'INDEX'];
+export const RETURN_TYPE_CODE_GROUP = 'RETURN_TYPE';
+/** Codes are set once: feeds find accounts by code */
+export const ACCOUNT_CODE_PATTERN = /^[A-Z0-9_]{1,20}$/;
+export const ACCOUNT_NAME_MAX_LENGTH = 40;

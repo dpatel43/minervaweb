@@ -13,7 +13,7 @@ import {HttpService} from '../../../../services/http.service';
 import {CacheService} from '../../../../services/cache.service';
 import {CacheResult} from '../../../../models/cache-result';
 import {Page} from '../../../../models/page';
-import {ACCOUNT_SEARCH_KEYS, AccountOption, AccountPageRequest, AccountRow, AccountSearch} from '../data/account';
+import {ACCOUNT_SEARCH_KEYS, AccountDetail, AccountOption, AccountPageRequest, AccountRow, AccountSearch} from '../data/account';
 
 @Injectable({
   providedIn: 'root'
@@ -25,6 +25,17 @@ export class AccountService {
 
   findAccounts(search: AccountSearch, request: AccountPageRequest): Observable<Page<AccountRow>> {
     return this.httpService.get('/api/accounts', AccountService.params(search, request));
+  }
+
+  findAccount(accountId: number): Observable<AccountDetail> {
+    return this.httpService.get(`/api/accounts/${accountId}`);
+  }
+
+  /** Creates a new account (id 0) with PUT, or saves an existing one with POST, as the app's other screens do */
+  saveAccount(account: AccountDetail): Observable<AccountDetail> {
+    return account.accountId
+      ? this.httpService.post(`/api/accounts/${account.accountId}`, account)
+      : this.httpService.put('/api/accounts', account);
   }
 
   findAccountTypes(): Observable<AccountOption[]> {

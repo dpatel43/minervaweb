@@ -1,0 +1,118 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="report-page">
+  <div class="detail-toolbar">
+    <button (click)="back()" class="btn btn-outline-secondary" type="button">
+      <i aria-hidden="true" class="bi bi-arrow-left me-1"></i>Back to list
+    </button>
+    <span class="detail-title">{{ title }}</span>
+    <span *ngIf="account && !account.active" class="badge text-bg-secondary">Inactive</span>
+    <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+    <div class="ms-auto d-flex align-items-center gap-2">
+      <span *ngIf="savedNote && !form.dirty" class="text-body-secondary saved-note" role="status">
+        <i aria-hidden="true" class="bi bi-check-circle me-1"></i>{{ savedNote }}
+      </span>
+      <button (click)="reload()" [disabled]="isNew || loading" class="btn btn-outline-secondary"
+              title="Discard changes and load the saved account again" type="button">
+        <i aria-hidden="true" class="bi bi-arrow-clockwise me-1"></i>Reload
+      </button>
+      <button (click)="save()" [disabled]="!canSave" class="btn btn-primary" type="button">
+        <i aria-hidden="true" class="bi bi-check-lg me-1"></i>{{ saving ? 'Saving…' : 'Save' }}
+      </button>
+    </div>
+  </div>
+
+  <form (ngSubmit)="save()" [formGroup]="form" class="detail-page">
+    <div class="card">
+      <div class="card-header">Account</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-12 col-md-3">
+            <label class="form-label required" for="accountCode">Code</label>
+            <input (input)="onCodeInput($event)" [class.is-invalid]="check.invalid('accountCode')" autocomplete="off"
+                   class="form-control" formControlName="accountCode" id="accountCode" maxlength="20"
+                   [placeholder]="isNew ? 'e.g. GROWTH_EQ' : ''">
+            <div *ngIf="check.error('accountCode') as message" class="small field-error" role="alert">{{ message }}</div>
+            <div *ngIf="!isNew" class="form-text">Set when the account is created; feeds find the account by it.</div>
+          </div>
+          <div class="col-12 col-md-5">
+            <label class="form-label required" for="accountName">Name</label>
+            <input [class.is-invalid]="check.invalid('accountName')" [maxlength]="nameMaxLength" autocomplete="off"
+                   class="form-control" formControlName="accountName" id="accountName">
+            <div *ngIf="check.error('accountName') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label required" for="accountTypeId">Type</label>
+            <select [class.is-invalid]="check.invalid('accountTypeId')" class="form-select" formControlName="accountTypeId"
+                    id="accountTypeId">
+              <option *ngFor="let o of typeOptions" [value]="o.id">{{ o.name }}</option>
+            </select>
+            <div *ngIf="check.error('accountTypeId') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-6 col-md-2">
+            <label aria-hidden="true" class="form-label invisible d-block">Status</label>
+            <div class="form-check form-switch active-switch">
+              <input class="form-check-input" formControlName="active" id="accountActive" role="switch" type="checkbox">
+              <label class="form-check-label" for="accountActive">Active</label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Classification</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-6 col-md-2">
+            <label class="form-label required" for="styleId">Style</label>
+            <select [class.is-invalid]="check.invalid('styleId')" class="form-select" formControlName="styleId" id="styleId">
+              <option *ngFor="let o of styles" [value]="o.id">{{ o.name }}</option>
+            </select>
+            <div *ngIf="check.error('styleId') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label required" for="assetId">Asset type</label>
+            <select [class.is-invalid]="check.invalid('assetId')" class="form-select" formControlName="assetId" id="assetId">
+              <option *ngFor="let o of assets" [value]="o.id">{{ o.name }}</option>
+            </select>
+            <div *ngIf="check.error('assetId') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label required" for="regionId">Region</label>
+            <select [class.is-invalid]="check.invalid('regionId')" class="form-select" formControlName="regionId" id="regionId">
+              <option *ngFor="let o of regions" [value]="o.id">{{ o.name }}</option>
+            </select>
+            <div *ngIf="check.error('regionId') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label required" for="returnTypeCode">Return type</label>
+            <select [class.is-invalid]="check.invalid('returnTypeCode')" class="form-select" formControlName="returnTypeCode"
+                    id="returnTypeCode">
+              <option *ngFor="let o of returnTypes" [value]="o.id">{{ o.name }}</option>
+            </select>
+            <div *ngIf="check.error('returnTypeCode') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label required" for="accountCurrency">Currency</label>
+            <app-minerva-auto-complete [cacheName]="'currencyCache'" [invalid]="check.invalid('currency')" formControlName="currency"
+                                       inputId="accountCurrency" placeholder="Search currency">
+            </app-minerva-auto-complete>
+            <div *ngIf="check.error('currency') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="account" class="text-body-secondary small record-note">
+      ID {{ account.accountId }}
+      <ng-container *ngIf="account.createDate"> · Created {{ account.createDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
+      <ng-container *ngIf="account.lastModifiedDate"> · Last modified {{ account.lastModifiedDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
+    </div>
+  </form>
+</div>
