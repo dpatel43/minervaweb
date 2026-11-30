@@ -92,6 +92,9 @@
               <ng-container *ngSwitchCase="'status'">
                 <span [class.text-body-secondary]="!row.active">{{ statusLabel(row) }}</span>
               </ng-container>
+              <ng-container *ngSwitchCase="'date'">
+                <span *ngIf="row[c.key]; else none">{{ row[c.key] | date: 'MM/dd/yyyy' }}</span>
+              </ng-container>
               <ng-container *ngSwitchCase="'datetime'">{{ row.lastModifiedDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
               <ng-container *ngSwitchDefault>{{ value(row, c.key) }}</ng-container>
             </ng-container>
@@ -101,6 +104,7 @@
         <tr (click)="open.emit(row.accountId)" (keydown.enter)="open.emit(row.accountId)" *matRowDef="let row; columns: displayedColumns"
             [attr.aria-label]="'Open ' + row.accountName" class="account-row" mat-row tabindex="0"></tr>
       </table>
+      <ng-template #none><span class="text-body-secondary">–</span></ng-template>
     </div>
     <mat-paginator (page)="onPage($event)" *ngIf="totalRows" [length]="totalRows" [pageIndex]="pageIndex"
                    [pageSizeOptions]="pageSizeOptions" [pageSize]="pageSize" aria-label="Pages" showFirstLastButtons>

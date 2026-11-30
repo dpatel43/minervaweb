@@ -24,6 +24,8 @@ export interface AccountRow {
   currencyId: number;
   currencyName: string | null;
   active: boolean;
+  /** yyyy-MM-dd: returns are persisted for periods ending on or after it; null persists every date */
+  perfInceptionDate: string | null;
   /** ISO local date-time, e.g. 2026-11-29T14:57:27 */
   lastModifiedDate: string | null;
 }
@@ -76,6 +78,8 @@ export interface AccountDetail {
   currencyId: number;
   currencyName?: string | null;
   active: boolean;
+  /** yyyy-MM-dd: returns are persisted for periods ending on or after it; null persists every date */
+  perfInceptionDate: string | null;
   /** ISO local date-times; the API fills them in */
   createDate?: string | null;
   /** Sent back on save as loaded, so the API can tell whether someone else saved since */

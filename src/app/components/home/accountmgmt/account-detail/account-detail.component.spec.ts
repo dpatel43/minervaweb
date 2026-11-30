@@ -25,6 +25,7 @@ describe('AccountDetailComponent', () => {
   const sp500: AccountDetail = {
     accountId: 100009, accountCode: 'SP500', accountName: 'S&P 500', accountTypeId: 'INDEX', styleId: 'LOW_CAP',
     assetId: 'BALANCED', regionId: 'ASIA', returnTypeCode: 'LINKED', currencyId: 1, currencyName: 'US Dollar', active: true,
+    perfInceptionDate: '2026-03-16',
     createDate: '2026-11-23T02:54:03', lastModifiedDate: '2026-11-29T14:57:27'
   };
 
@@ -181,5 +182,28 @@ describe('AccountDetailComponent', () => {
     component.form.markAsDirty();
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).not.toContain('Changes saved');
+  });
+
+  it('loads the perf inception date into the datepicker and sends it back as yyyy-MM-dd', () => {
+    create(100009);
+    const loaded: Date = component.form.value.perfInceptionDate;
+    expect([loaded.getFullYear(), loaded.getMonth(), loaded.getDate()]).toEqual([2026, 2, 16]);
+
+    component.form.patchValue({perfInceptionDate: new Date(2026, 0, 2)});
+    component.form.markAsDirty();
+    component.save();
+
+    expect(save).toHaveBeenCalledOnceWith(jasmine.objectContaining({perfInceptionDate: '2026-01-02'}));
+  });
+
+  it('sends no perf inception date when it is cleared, and a new account starts without one', () => {
+    create(100009);
+    component.form.patchValue({perfInceptionDate: null});
+    component.form.markAsDirty();
+    component.save();
+    expect(save).toHaveBeenCalledOnceWith(jasmine.objectContaining({perfInceptionDate: null}));
+
+    create(0);
+    expect(component.form.value.perfInceptionDate).toBeNull();
   });
 });
