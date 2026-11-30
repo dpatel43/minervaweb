@@ -1,0 +1,233 @@
+/*
+ *  Copyright (C) Minerva Systems, Inc - All Rights Reserved
+ *  * Unauthorized copying of this file, via any medium is strictly prohibited
+ *  * Proprietary and confidential.
+ *
+ */
+
+import {Component, EventEmitter, Input, OnDestroy, OnInit, Output} from '@angular/core';
+import {AbstractControl, FormBuilder, FormGroup, UntypedFormControl, ValidationErrors, Validators} from '@angular/forms';
+import {Subscription} from 'rxjs';
+import {finalize} from 'rxjs/operators';
+import {FormCheck, FormValidators} from '../../common/form-validation/form-validation';
+import {
+  ACCOUNT_CODE_PATTERN, ACCOUNT_NAME_MAX_LENGTH, ASSET_CODE_GROUP, AccountDetail, AccountOption, EDITABLE_ACCOUNT_TYPES,
+  REGION_CODE_GROUP, RETURN_TYPE_CODE_GROUP, STYLE_CODE_GROUP
+} from '../data/account';
+import {AccountService} from '../services/account.service';
+import {AlertService} from '../../../../services/alert.service';
+
+/** Starting values for a new account: a Fund with the Default codes, active */
+const NEW_ACCOUNT: AccountDetail = {
+  accountId: 0, accountCode: '', accountName: '', accountTypeId: 'ACTY01', styleId: 'DEFAULT', assetId: 'DEFAULT',
+  regionId: 'DEFAULT', returnTypeCode: 'DEFAULT', currencyId: 0, active: true
+};
+
+const codeFormat = (control: AbstractControl): ValidationErrors | null =>
+  control.value && !ACCOUNT_CODE_PATTERN.test(control.value) ? {codeFormat: true} : null;
+
+/**
+ * One account, new or existing, on the Account screen. The code is set once, on create, since feeds find
+ * accounts by code. Save sends the last-modified time that was loaded, and the API refuses the save if someone
+ * else saved the account since; its message shows in the page alert.
+ */
+@Component({
+  selector: 'app-account-detail',
+  templateUrl: './account-detail.component.html',
+  styleUrls: ['./account-detail.component.css'],
+  standalone: false
+})
+export class AccountDetailComponent implements OnInit, OnDestroy {
+  /** The account to edit; 0 starts a new one */
+  @Input({required: true}) accountId!: number;
+  /** Back to the list; true when anything was saved, so the list reloads */
+  @Output() closed = new EventEmitter<boolean>();
+
+  readonly nameMaxLength = ACCOUNT_NAME_MAX_LENGTH;
+  readonly form: FormGroup;
+  readonly check: FormCheck;
+
+  accountTypes: AccountOption[] = [];
+  styles: AccountOption[] = [];
+  assets: AccountOption[] = [];
+  regions: AccountOption[] = [];
+  returnTypes: AccountOption[] = [];
+
+  /** The account as last loaded or saved; null while a new one isn't saved yet */
+  account: AccountDetail | null = null;
+  loading = false;
+  saving = false;
+  /** Shown after a save, while the form has no newer edits */
+  savedNote = '';
+
+  private changed = false;
+  private request?: Subscription;
+  private readonly subscriptions = new Subscription();
+
+  constructor(formBuilder: FormBuilder, private accountService: AccountService, private alerts: AlertService) {
+    this.form = formBuilder.group({
+      accountCode: new UntypedFormControl('', [Validators.required, codeFormat]),
+      accountName: new UntypedFormControl('', [Validators.required, Validators.maxLength(ACCOUNT_NAME_MAX_LENGTH)]),
+      accountTypeId: new UntypedFormControl('', [Validators.required]),
+      styleId: new UntypedFormControl('', [Validators.required]),
+      assetId: new UntypedFormControl('', [Validators.required]),
+      regionId: new UntypedFormControl('', [Validators.required]),
+      returnTypeCode: new UntypedFormControl('', [Validators.required]),
+      currency: new UntypedFormControl(null, [Validators.required, FormValidators.picked]),
+      active: new UntypedFormControl(true)
+    });
+    this.check = new FormCheck(this.form, [
+      ['codeFormat', 'Up to 20 capital letters, digits and _'],
+      ['maxlength', `At most ${ACCOUNT_NAME_MAX_LENGTH} characters`]
+    ]);
+  }
+
+  ngOnInit(): void {
+    // a message about another account's save doesn't apply here
+    this.alerts.clear();
+    const options = (target: (o: AccountOption[]) => void) => ({next: target, error: () => undefined});
+    this.subscriptions.add(this.accountService.findAccountTypes().subscribe(options(o => this.accountTypes = o)));
+    this.subscriptions.add(this.accountService.findCodes(STYLE_CODE_GROUP).subscribe(options(o => this.styles = o)));
+    this.subscriptions.add(this.accountService.findCodes(ASSET_CODE_GROUP).subscribe(options(o => this.assets = o)));
+    this.subscriptions.add(this.accountService.findCodes(REGION_CODE_GROUP).subscribe(options(o => this.regions = o)));
+    this.subscriptions.add(this.accountService.findCodes(RETURN_TYPE_CODE_GROUP).subscribe(options(o => this.returnTypes = o)));
+    if (this.accountId) {
+      this.load();
+    } else {
+      this.show(null);
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.request?.unsubscribe();
+    this.subscriptions.unsubscribe();
+  }
+
+  get isNew(): boolean {
+    return !this.account?.accountId;
+  }
+
+  get title(): string {
+    return this.account ? `${this.account.accountCode} · ${this.account.accountName}` : 'New account';
+  }
+
+  get canSave(): boolean {
+    return this.form.dirty && !this.saving && !this.loading;
+  }
+
+  /** Fund and Index, plus the account's own type when it is one that can no longer be picked */
+  get typeOptions(): AccountOption[] {
+    const editable = this.accountTypes.filter(t => EDITABLE_ACCOUNT_TYPES.includes(t.id));
+    const own = this.account?.accountTypeId;
+    if (own && !EDITABLE_ACCOUNT_TYPES.includes(own)) {
+      editable.push(this.accountTypes.find(t => t.id === own) ?? {id: own, name: own});
+    }
+    return editable;
+  }
+
+  load(): void {
+    this.request?.unsubscribe();
+    this.loading = true;
+    this.request = this.accountService.findAccount(this.account?.accountId || this.accountId)
+      .pipe(finalize(() => this.loading = false))
+      .subscribe({
+        next: account => {
+          this.show(account);
+          // e.g. "changed by someone else": no longer true once the newer version is loaded
+          this.alerts.clear();
+        },
+        // the page alert shows the API's message
+        error: () => undefined
+      });
+  }
+
+  /** Puts an account (or a new one, for null) into the form, with nothing left to save */
+  private show(account: AccountDetail | null): void {
+    this.account = account;
+    const value = account ?? NEW_ACCOUNT;
+    this.form.reset({
+      accountCode: value.accountCode,
+      accountName: value.accountName,
+      accountTypeId: value.accountTypeId,
+      styleId: value.styleId,
+      assetId: value.assetId,
+      regionId: value.regionId,
+      returnTypeCode: value.returnTypeCode,
+      currency: value.currencyId ? {id: value.currencyId, displayValue: value.currencyName ?? String(value.currencyId)} : null,
+      active: value.active
+    });
+    const code = this.form.get('accountCode')!;
+    if (account) {
+      code.disable({emitEvent: false});
+    } else {
+      code.enable({emitEvent: false});
+    }
+    this.check.submitted = false;
+  }
+
+  /** Codes are capitals: what's typed is upper-cased as it goes in */
+  onCodeInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const upper = input.value.toUpperCase();
+    if (upper !== input.value) {
+      const at = input.selectionStart;
+      this.form.get('accountCode')!.setValue(upper);
+      input.setSelectionRange(at, at);
+    }
+  }
+
+  /** The form as the API takes it; the loaded last-modified time goes back for the API's check */
+  toDetail(): AccountDetail {
+    const v = this.form.getRawValue();
+    return {
+      accountId: this.account?.accountId ?? 0,
+      accountCode: (v.accountCode ?? '').trim(),
+      accountName: (v.accountName ?? '').trim(),
+      accountTypeId: v.accountTypeId,
+      styleId: v.styleId,
+      assetId: v.assetId,
+      regionId: v.regionId,
+      returnTypeCode: v.returnTypeCode,
+      currencyId: v.currency?.id ?? 0,
+      active: !!v.active,
+      lastModifiedDate: this.account?.lastModifiedDate ?? null
+    };
+  }
+
+  save(): void {
+    if (this.saving || !this.check.submit()) {
+      return;
+    }
+    this.saving = true;
+    this.accountService.saveAccount(this.toDetail())
+      .pipe(finalize(() => this.saving = false))
+      .subscribe({
+        next: saved => {
+          const created = this.isNew;
+          this.show(saved);
+          this.changed = true;
+          this.savedNote = created ? 'Account created' : 'Changes saved';
+        },
+        // the page alert shows the API's message, e.g. a code that is taken or a newer save by someone else
+        error: () => undefined
+      });
+  }
+
+  reload(): void {
+    if (this.confirmDiscard()) {
+      this.savedNote = '';
+      this.load();
+    }
+  }
+
+  back(): void {
+    if (this.confirmDiscard()) {
+      this.alerts.clear();
+      this.closed.emit(this.changed);
+    }
+  }
+
+  private confirmDiscard(): boolean {
+    return !this.form.dirty || window.confirm('Discard your changes to this account?');
+  }
+}

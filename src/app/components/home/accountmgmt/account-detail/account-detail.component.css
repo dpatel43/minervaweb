@@ -1,0 +1,38 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.detail-page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 960px;
+  overflow-y: auto;
+}
+
+/* Error and required-star styles as in the report filter bars */
+.form-label.required::after {
+  content: ' *';
+  color: var(--bs-form-invalid-color);
+}
+
+.field-error {
+  color: var(--bs-form-invalid-color);
+  margin-top: 2px;
+  line-height: 1.2;
+}
+
+.active-switch {
+  padding-top: 6px;
+}
+
+.saved-note {
+  white-space: nowrap;
+}
+
+.record-note {
+  padding: 0 2px;
+}

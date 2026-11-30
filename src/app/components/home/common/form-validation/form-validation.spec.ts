@@ -74,4 +74,13 @@ describe('FormCheck', () => {
     check.submit();
     expect(check.error('account')).toBe('Pick one from the list');
   });
+
+  it('checks a form\'s own messages before the shared ones', () => {
+    const form = new FormGroup({name: new FormControl('x'.repeat(41), [Validators.required, Validators.maxLength(40)])});
+    const check = new FormCheck(form, [['maxlength', 'At most 40 characters']]);
+    check.submit();
+    expect(check.error('name')).toBe('At most 40 characters');
+    form.patchValue({name: ''});
+    expect(check.error('name')).toBe('Required');
+  });
 });

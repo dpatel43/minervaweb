@@ -70,7 +70,8 @@ const MESSAGES: [string, string][] = [
 export class FormCheck {
   submitted = false;
 
-  constructor(readonly form: FormGroup) {
+  /** extraMessages: the form's own error keys and their messages, checked before the shared ones */
+  constructor(readonly form: FormGroup, private readonly extraMessages: [string, string][] = []) {
   }
 
   /** The message for a field, by path (e.g. 'account' or 'range.end'), or null when it has none to show */
@@ -86,7 +87,7 @@ export class FormCheck {
         errors[key] = value;
       }
     }
-    return MESSAGES.find(([key]) => errors[key])?.[1] ?? null;
+    return [...this.extraMessages, ...MESSAGES].find(([key]) => errors[key])?.[1] ?? null;
   }
 
   invalid(path: string): boolean {

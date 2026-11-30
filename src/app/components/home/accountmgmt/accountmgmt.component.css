@@ -1,0 +1,7 @@
+/* like PmaComponent: the shell passes the page height on, so the table scrolls inside its card */
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}

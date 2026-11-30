@@ -1,1 +1,2 @@
-<p>account works!</p>
+<app-account-list (create)="createNew()" (open)="open($event)" [class.d-none]="detailMode"></app-account-list>
+<app-account-detail (closed)="onClosed($event)" *ngIf="editId !== null" [accountId]="editId"></app-account-detail>
