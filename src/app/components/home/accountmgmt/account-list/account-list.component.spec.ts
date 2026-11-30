@@ -25,7 +25,7 @@ describe('AccountListComponent', () => {
     accountId: 100009, accountCode: 'SP500', accountName: 'S&P 500', accountTypeId: 'INDEX', accountTypeName: 'Index',
     styleId: 'LOW_CAP', styleName: 'Low Cap', assetId: 'BALANCED', assetName: 'Balanced', regionId: 'ASIA', regionName: 'Asia',
     returnTypeCode: 'LINKED', returnTypeName: 'Linked Return', calculationMethod: 'DEFAULT', currencyId: 1,
-    currencyName: 'US Dollar', active: true, lastModifiedDate: '2026-11-29T14:57:27'
+    currencyName: 'US Dollar', active: true, perfInceptionDate: '2026-03-16', lastModifiedDate: '2026-11-29T14:57:27'
   };
   const page = (content: AccountRow[], totalElements: number): Page<AccountRow> =>
     ({content, totalElements, totalPages: Math.ceil(totalElements / 100), size: 100} as Page<AccountRow>);
@@ -52,6 +52,7 @@ describe('AccountListComponent', () => {
     expect(text).toContain('S&P 500');
     expect(text).toContain('Index');
     expect(text).toContain('1–1 of 116 accounts');
+    expect(text).toContain('03/16/2026');
     expect(component.filterNotes).toEqual(['Active only']);
   });
 

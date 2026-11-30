@@ -109,6 +109,29 @@
       </div>
     </div>
 
+    <div class="card">
+      <div class="card-header">Performance</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-12 col-md-3">
+            <label class="form-label" for="perfInceptionDate">Perf inception date</label>
+            <div class="input-group flex-nowrap date-input">
+              <input [class.is-invalid]="check.invalid('perfInceptionDate')" [matDatepicker]="inception" class="form-control"
+                     formControlName="perfInceptionDate" id="perfInceptionDate" placeholder="MM/DD/YYYY">
+              <mat-datepicker-toggle [for]="inception"></mat-datepicker-toggle>
+              <mat-datepicker #inception></mat-datepicker>
+            </div>
+            <div *ngIf="check.error('perfInceptionDate') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-12 col-md-9 d-flex align-items-end">
+            <div class="form-text">Calculated returns are saved for days and periods that end on or after this date; a
+              month that ends after it keeps its own start date. Leave it empty to save every date. Returns already saved
+              for earlier dates stay until they are deleted.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div *ngIf="account" class="text-body-secondary small record-note">
       ID {{ account.accountId }}
       <ng-container *ngIf="account.createDate"> · Created {{ account.createDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>

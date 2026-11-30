@@ -5,7 +5,8 @@
  *
  */
 
-import {Component, EventEmitter, Input, OnDestroy, OnInit, Output} from '@angular/core';
+import {Component, EventEmitter, Inject, Input, LOCALE_ID, OnDestroy, OnInit, Output} from '@angular/core';
+import {formatDate} from '@angular/common';
 import {AbstractControl, FormBuilder, FormGroup, UntypedFormControl, ValidationErrors, Validators} from '@angular/forms';
 import {Subscription} from 'rxjs';
 import {finalize} from 'rxjs/operators';
@@ -20,7 +21,7 @@ import {AlertService} from '../../../../services/alert.service';
 /** Starting values for a new account: a Fund with the Default codes, active */
 const NEW_ACCOUNT: AccountDetail = {
   accountId: 0, accountCode: '', accountName: '', accountTypeId: 'ACTY01', styleId: 'DEFAULT', assetId: 'DEFAULT',
-  regionId: 'DEFAULT', returnTypeCode: 'DEFAULT', currencyId: 0, active: true
+  regionId: 'DEFAULT', returnTypeCode: 'DEFAULT', currencyId: 0, active: true, perfInceptionDate: null
 };
 
 const codeFormat = (control: AbstractControl): ValidationErrors | null =>
@@ -64,7 +65,8 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
   private request?: Subscription;
   private readonly subscriptions = new Subscription();
 
-  constructor(formBuilder: FormBuilder, private accountService: AccountService, private alerts: AlertService) {
+  constructor(formBuilder: FormBuilder, private accountService: AccountService, private alerts: AlertService,
+              @Inject(LOCALE_ID) private locale: string) {
     this.form = formBuilder.group({
       accountCode: new UntypedFormControl('', [Validators.required, codeFormat]),
       accountName: new UntypedFormControl('', [Validators.required, Validators.maxLength(ACCOUNT_NAME_MAX_LENGTH)]),
@@ -74,7 +76,9 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
       regionId: new UntypedFormControl('', [Validators.required]),
       returnTypeCode: new UntypedFormControl('', [Validators.required]),
       currency: new UntypedFormControl(null, [Validators.required, FormValidators.picked]),
-      active: new UntypedFormControl(true)
+      active: new UntypedFormControl(true),
+      /** A Date, or null for every date */
+      perfInceptionDate: new UntypedFormControl(null)
     });
     this.check = new FormCheck(this.form, [
       ['codeFormat', 'Up to 20 capital letters, digits and _'],
@@ -154,7 +158,8 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
       regionId: value.regionId,
       returnTypeCode: value.returnTypeCode,
       currency: value.currencyId ? {id: value.currencyId, displayValue: value.currencyName ?? String(value.currencyId)} : null,
-      active: value.active
+      active: value.active,
+      perfInceptionDate: value.perfInceptionDate ? localDate(value.perfInceptionDate) : null
     });
     const code = this.form.get('accountCode')!;
     if (account) {
@@ -190,6 +195,7 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
       returnTypeCode: v.returnTypeCode,
       currencyId: v.currency?.id ?? 0,
       active: !!v.active,
+      perfInceptionDate: v.perfInceptionDate ? formatDate(v.perfInceptionDate, 'yyyy-MM-dd', this.locale) : null,
       lastModifiedDate: this.account?.lastModifiedDate ?? null
     };
   }
@@ -230,4 +236,10 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
   private confirmDiscard(): boolean {
     return !this.form.dirty || window.confirm('Discard your changes to this account?');
   }
+}
+
+/** A yyyy-MM-dd date as local midnight, as the datepicker uses */
+function localDate(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
 }

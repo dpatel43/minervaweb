@@ -26,7 +26,7 @@ import {AccountService} from '../services/account.service';
 export interface AccountColumn {
   key: keyof AccountRow;
   label: string;
-  kind: 'text' | 'status' | 'datetime';
+  kind: 'text' | 'status' | 'date' | 'datetime';
   width: number;
 }
 
@@ -42,6 +42,7 @@ export const ACCOUNT_COLUMNS: AccountColumn[] = [
   {key: 'calculationMethod', label: 'Calc method', kind: 'text', width: 100},
   {key: 'currencyName', label: 'Currency', kind: 'text', width: 100},
   {key: 'active', label: 'Status', kind: 'status', width: 80},
+  {key: 'perfInceptionDate', label: 'Perf inception', kind: 'date', width: 110},
   {key: 'lastModifiedDate', label: 'Last modified', kind: 'datetime', width: 130}
 ];
 
