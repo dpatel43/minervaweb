@@ -1,0 +1,26 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.row-count {
+  white-space: nowrap;
+}
+
+/* The applied filters, so the list says what it is showing after the form is edited */
+.filter-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+table.loading {
+  opacity: .6;
+}
+
+mat-paginator {
+  border-top: 1px solid var(--app-border);
+}

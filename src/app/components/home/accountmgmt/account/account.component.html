@@ -1,1 +1,105 @@
-<p>account works!</p>
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="report-page">
+  <form (ngSubmit)="onSubmit()" [formGroup]="form" class="card filter-bar">
+    <div class="card-body">
+      <div class="row g-2 align-items-start">
+        <div class="col-auto filter-field">
+          <label class="form-label" for="accountText">Code or name</label>
+          <input class="form-control" formControlName="text" id="accountText" placeholder="Any account" type="search">
+        </div>
+        <div class="col-auto filter-field-sm">
+          <label class="form-label" for="accountType">Type</label>
+          <select class="form-select" formControlName="accountTypeId" id="accountType">
+            <option value="">Any</option>
+            <option *ngFor="let o of accountTypes" [value]="o.id">{{ o.name }}</option>
+          </select>
+        </div>
+        <div class="col-auto filter-field-sm">
+          <label class="form-label" for="accountStyle">Style</label>
+          <select class="form-select" formControlName="styleId" id="accountStyle">
+            <option value="">Any</option>
+            <option *ngFor="let o of styles" [value]="o.id">{{ o.name }}</option>
+          </select>
+        </div>
+        <div class="col-auto filter-field-sm">
+          <label class="form-label" for="accountAsset">Asset type</label>
+          <select class="form-select" formControlName="assetId" id="accountAsset">
+            <option value="">Any</option>
+            <option *ngFor="let o of assets" [value]="o.id">{{ o.name }}</option>
+          </select>
+        </div>
+        <div class="col-auto filter-field-sm">
+          <label class="form-label" for="accountRegion">Region</label>
+          <select class="form-select" formControlName="regionId" id="accountRegion">
+            <option value="">Any</option>
+            <option *ngFor="let o of regions" [value]="o.id">{{ o.name }}</option>
+          </select>
+        </div>
+        <div class="col-auto filter-field-sm">
+          <label class="form-label" for="accountCurrency">Currency</label>
+          <app-minerva-auto-complete [cacheName]="'currencyCache'" [invalid]="check.invalid('currency')" formControlName="currency"
+                                     inputId="accountCurrency" placeholder="Any">
+          </app-minerva-auto-complete>
+          <div *ngIf="check.error('currency') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
+        <div class="col-auto filter-field-sm">
+          <label class="form-label" for="accountStatus">Status</label>
+          <select class="form-select" formControlName="status" id="accountStatus">
+            <option *ngFor="let o of statusOptions" [value]="o.id">{{ o.name }}</option>
+          </select>
+        </div>
+        <div class="col-auto">
+          <label aria-hidden="true" class="form-label invisible d-block">Retrieve</label>
+          <button class="btn btn-primary" type="submit">Retrieve</button>
+          <button (click)="onReset()" class="btn btn-link" type="button">Reset</button>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <div class="card results-card">
+    <div class="card-header results-toolbar table-toolbar">
+      <span class="text-body-secondary row-count">{{ pageRangeNote }}</span>
+      <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+      <span *ngIf="hasFilters" class="text-body-secondary filter-note" [title]="filterNotes.join(', ')">{{ filterNotes.join(' · ') }}</span>
+      <span *ngIf="exportError" class="text-danger" role="alert">{{ exportError }}</span>
+      <div class="table-toolbar-actions">
+        <app-table-export-menu (export)="onExport($event)" [busy]="exporting" [disabled]="!totalRows"
+                               [viewNote]="exportViewNote"></app-table-export-menu>
+      </div>
+    </div>
+    <div class="card-body">
+      <div *ngIf="loaded && !totalRows && !loading" class="results-empty">{{ emptyNote }}</div>
+      <table *ngIf="totalRows" (matSortChange)="onSort($event)" [dataSource]="rows" [matSortActive]="sort.active"
+             [matSortDirection]="sort.direction" [style.minWidth.px]="totalWidth" [class.loading]="loading"
+             class="grid-lines resizable-table" mat-table matSort>
+        <colgroup>
+          <col *ngFor="let c of columns" [style.width.px]="c.width">
+        </colgroup>
+        <ng-container *ngFor="let c of columns" [matColumnDef]="c.key">
+          <th *matHeaderCellDef mat-header-cell mat-sort-header>{{ c.label }}</th>
+          <td *matCellDef="let row" mat-cell>
+            <ng-container [ngSwitch]="c.kind">
+              <ng-container *ngSwitchCase="'status'">
+                <span [class.text-body-secondary]="!row.active">{{ statusLabel(row) }}</span>
+              </ng-container>
+              <ng-container *ngSwitchCase="'datetime'">{{ row.lastModifiedDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
+              <ng-container *ngSwitchDefault>{{ value(row, c.key) }}</ng-container>
+            </ng-container>
+          </td>
+        </ng-container>
+        <tr *matHeaderRowDef="displayedColumns; sticky: true" mat-header-row></tr>
+        <tr *matRowDef="let row; columns: displayedColumns" mat-row></tr>
+      </table>
+    </div>
+    <mat-paginator (page)="onPage($event)" *ngIf="totalRows" [length]="totalRows" [pageIndex]="pageIndex"
+                   [pageSizeOptions]="pageSizeOptions" [pageSize]="pageSize" aria-label="Pages" showFirstLastButtons>
+    </mat-paginator>
+  </div>
+</div>
