@@ -1,0 +1,105 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="report-page">
+  <form (ngSubmit)="onSubmit()" [formGroup]="form" class="card filter-bar">
+    <div class="card-body">
+      <div class="row g-2 align-items-start">
+        <div class="col-auto filter-field">
+          <label class="form-label" for="securityText">Name, ticker or ID</label>
+          <input class="form-control" formControlName="text" id="securityText" placeholder="Any security" type="search">
+        </div>
+        <div class="col-auto filter-field-sm">
+          <label class="form-label" for="securityType">Type</label>
+          <select class="form-select" formControlName="securityTypeId" id="securityType">
+            <option value="">Any</option>
+            <option *ngFor="let t of securityTypes" [value]="t.securityTypeId">{{ t.name }}</option>
+          </select>
+        </div>
+        <div class="col-auto filter-field-sm sector-field">
+          <label class="form-label" for="securitySector">GICS sector</label>
+          <select class="form-select" formControlName="sectorCode" id="securitySector">
+            <option value="">Any</option>
+            <option *ngFor="let s of sectors" [value]="s.code">{{ s.name }}</option>
+          </select>
+        </div>
+        <div class="col-auto filter-field-sm">
+          <label class="form-label" for="securityCountry">Country</label>
+          <app-minerva-auto-complete [cacheName]="'countryCache'" [invalid]="check.invalid('country')" formControlName="country"
+                                     inputId="securityCountry" placeholder="Any">
+          </app-minerva-auto-complete>
+          <div *ngIf="check.error('country') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
+        <div class="col-auto filter-field-sm">
+          <label class="form-label" for="securityCurrency">Currency</label>
+          <app-minerva-auto-complete [cacheName]="'currencyCache'" [invalid]="check.invalid('currency')" formControlName="currency"
+                                     inputId="securityCurrency" placeholder="Any">
+          </app-minerva-auto-complete>
+          <div *ngIf="check.error('currency') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
+        <div class="col-auto filter-field-sm">
+          <label class="form-label" for="securityStatus">Status</label>
+          <select class="form-select" formControlName="status" id="securityStatus">
+            <option *ngFor="let o of statusOptions" [value]="o.id">{{ o.name }}</option>
+          </select>
+        </div>
+        <div class="col-auto">
+          <label aria-hidden="true" class="form-label invisible d-block">Retrieve</label>
+          <button class="btn btn-primary" type="submit">Retrieve</button>
+          <button (click)="onReset()" class="btn btn-link" type="button">Reset</button>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <div class="card results-card">
+    <div class="card-header results-toolbar table-toolbar">
+      <span class="text-body-secondary row-count">{{ pageRangeNote }}</span>
+      <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+      <span *ngIf="hasFilters" class="text-body-secondary filter-note" [title]="filterNotes.join(', ')">{{ filterNotes.join(' · ') }}</span>
+      <span *ngIf="exportError" class="text-danger" role="alert">{{ exportError }}</span>
+      <div class="table-toolbar-actions">
+        <button (click)="create.emit()" class="btn btn-sm btn-primary" type="button">
+          <i aria-hidden="true" class="bi bi-plus-lg me-1"></i>New security
+        </button>
+        <app-table-export-menu (export)="onExport($event)" [busy]="exporting" [disabled]="!totalRows"
+                               [viewNote]="exportViewNote"></app-table-export-menu>
+      </div>
+    </div>
+    <div class="card-body">
+      <div *ngIf="loaded && !totalRows && !loading" class="results-empty">{{ emptyNote }}</div>
+      <table *ngIf="totalRows" (matSortChange)="onSort($event)" [dataSource]="rows" [matSortActive]="sort.active"
+             [matSortDirection]="sort.direction" [style.minWidth.px]="totalWidth" [class.loading]="loading"
+             class="grid-lines resizable-table" mat-table matSort>
+        <colgroup>
+          <col *ngFor="let c of columns" [style.width.px]="c.width">
+        </colgroup>
+        <ng-container *ngFor="let c of columns" [matColumnDef]="c.key">
+          <th *matHeaderCellDef [class.num]="c.kind === 'id'" mat-header-cell mat-sort-header>{{ c.label }}</th>
+          <td *matCellDef="let row" [class.num]="c.kind === 'id'" mat-cell>
+            <ng-container [ngSwitch]="c.kind">
+              <ng-container *ngSwitchCase="'status'">
+                <span [class.text-body-secondary]="!row.active">{{ statusLabel(row) }}</span>
+              </ng-container>
+              <ng-container *ngSwitchCase="'datetime'">{{ row.lastModifiedDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
+              <ng-container *ngSwitchDefault>
+                <span *ngIf="value(row, c.key) != null; else none">{{ value(row, c.key) }}</span>
+              </ng-container>
+            </ng-container>
+          </td>
+        </ng-container>
+        <tr *matHeaderRowDef="displayedColumns; sticky: true" mat-header-row></tr>
+        <tr (click)="open.emit(row.securityId)" (keydown.enter)="open.emit(row.securityId)" *matRowDef="let row; columns: displayedColumns"
+            [attr.aria-label]="'Open ' + row.securityName" class="security-row" mat-row tabindex="0"></tr>
+      </table>
+      <ng-template #none><span class="text-body-secondary">–</span></ng-template>
+    </div>
+    <mat-paginator (page)="onPage($event)" *ngIf="totalRows" [length]="totalRows" [pageIndex]="pageIndex"
+                   [pageSizeOptions]="pageSizeOptions" [pageSize]="pageSize" aria-label="Pages" showFirstLastButtons>
+    </mat-paginator>
+  </div>
+</div>

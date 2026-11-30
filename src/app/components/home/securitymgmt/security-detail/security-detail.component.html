@@ -1,0 +1,105 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="report-page">
+  <div class="detail-toolbar">
+    <button (click)="back()" class="btn btn-outline-secondary" type="button">
+      <i aria-hidden="true" class="bi bi-arrow-left me-1"></i>Back to list
+    </button>
+    <span class="detail-title">{{ title }}</span>
+    <span *ngIf="security && !security.active" class="badge text-bg-secondary">Inactive</span>
+    <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+    <div class="ms-auto d-flex align-items-center gap-2">
+      <span *ngIf="savedNote && !form.dirty" class="text-body-secondary saved-note" role="status">
+        <i aria-hidden="true" class="bi bi-check-circle me-1"></i>{{ savedNote }}
+      </span>
+      <button (click)="reload()" [disabled]="isNew || loading" class="btn btn-outline-secondary"
+              title="Discard changes and load the saved security again" type="button">
+        <i aria-hidden="true" class="bi bi-arrow-clockwise me-1"></i>Reload
+      </button>
+      <button (click)="save()" [disabled]="!canSave" class="btn btn-primary" type="button">
+        <i aria-hidden="true" class="bi bi-check-lg me-1"></i>{{ saving ? 'Saving…' : 'Save' }}
+      </button>
+    </div>
+  </div>
+
+  <form (ngSubmit)="save()" [formGroup]="form" class="detail-page">
+    <div class="card">
+      <div class="card-header">Security</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-12 col-md-3">
+            <label class="form-label required" for="ticker">Ticker</label>
+            <input (input)="onTickerInput($event)" [class.is-invalid]="check.invalid('ticker')" autocomplete="off"
+                   class="form-control" formControlName="ticker" id="ticker" maxlength="20"
+                   [placeholder]="isNew ? 'e.g. AAPL or 0700.HK' : ''">
+            <div *ngIf="check.error('ticker') as message" class="small field-error" role="alert">{{ message }}</div>
+            <div *ngIf="!isNew" class="form-text">Set when the security is created; feeds find the security by it.</div>
+          </div>
+          <div class="col-12 col-md-5">
+            <label class="form-label required" for="securityName">Name</label>
+            <input [class.is-invalid]="check.invalid('securityName')" [maxlength]="nameMaxLength" autocomplete="off"
+                   class="form-control" formControlName="securityName" id="securityName">
+            <div *ngIf="check.error('securityName') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label required" for="securityTypeId">Type</label>
+            <select [class.is-invalid]="check.invalid('securityTypeId')" class="form-select" formControlName="securityTypeId"
+                    id="securityTypeId">
+              <option *ngFor="let t of typeOptions" [ngValue]="t.securityTypeId">{{ t.name }}</option>
+            </select>
+            <div *ngIf="check.error('securityTypeId') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-6 col-md-2">
+            <label aria-hidden="true" class="form-label invisible d-block">Status</label>
+            <div class="form-check form-switch active-switch">
+              <input class="form-check-input" formControlName="active" id="securityActive" role="switch" type="checkbox">
+              <label class="form-check-label" for="securityActive">Active</label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Classification</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="sectorCode">GICS sector</label>
+            <select class="form-select" formControlName="sectorCode" id="sectorCode">
+              <option value="">Not classified</option>
+              <option *ngFor="let s of sectors" [value]="s.code">{{ s.code }} · {{ s.name }}</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label required" for="securityCountry">Country</label>
+            <app-minerva-auto-complete [cacheName]="'countryCache'" [invalid]="check.invalid('country')" formControlName="country"
+                                       inputId="securityCountry" placeholder="Search country">
+            </app-minerva-auto-complete>
+            <div *ngIf="check.error('country') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label required" for="securityCurrency">Local currency</label>
+            <app-minerva-auto-complete [cacheName]="'currencyCache'" [invalid]="check.invalid('currency')" formControlName="currency"
+                                       inputId="securityCurrency" placeholder="Search currency">
+            </app-minerva-auto-complete>
+            <div *ngIf="check.error('currency') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+        </div>
+        <div class="form-text mt-2">Performance results group by sector and country when they are calculated, so a change
+          shows in them after the next calculation.</div>
+      </div>
+    </div>
+
+    <div *ngIf="security" class="text-body-secondary small record-note">
+      ID {{ security.securityId }}
+      <ng-container *ngIf="security.createDate"> · Created {{ security.createDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
+      <ng-container *ngIf="security.lastModifiedDate"> · Last modified {{ security.lastModifiedDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
+    </div>
+  </form>
+</div>
