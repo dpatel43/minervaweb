@@ -201,7 +201,22 @@ export class ProfileDetailComponent implements OnInit, OnDestroy {
   // --- fields ---
 
   private standardFieldIds(): number[] {
-    return this.fields.filter(f => f.standard).map(f => f.fieldId).sort((a, b) => a - b);
+    return this.fields.filter(f => f.standard && f.persisted).map(f => f.fieldId).sort((a, b) => a - b);
+  }
+
+  /** The fields a profile can pick, plus any unstored one this profile still maps, so it can be unticked */
+  get shownFields(): ProfileFieldOption[] {
+    return this.fields.filter(f => f.persisted || this.hasField('categoryFieldIds', f.fieldId) || this.hasField('securityFieldIds', f.fieldId));
+  }
+
+  /** Names of the unstored fields the profile still maps; it won't save until they are unticked */
+  get unstoredFieldNames(): string[] {
+    return this.shownFields.filter(f => !f.persisted).map(f => f.name);
+  }
+
+  /** An unstored field's box can only be unticked */
+  fieldLocked(list: FieldList, f: ProfileFieldOption): boolean {
+    return this.setupLocked || f.required || (!f.persisted && !this.hasField(list, f.fieldId));
   }
 
   hasField(list: FieldList, fieldId: number): boolean {
@@ -213,9 +228,9 @@ export class ProfileDetailComponent implements OnInit, OnDestroy {
     this.updateControl(list, on ? [...ids, fieldId].sort((a, b) => a - b) : ids);
   }
 
-  /** All, or none but the required ones */
+  /** All the stored fields, or none but the required ones */
   setAllFields(list: FieldList, on: boolean): void {
-    this.updateControl(list, this.fields.filter(f => on || f.required).map(f => f.fieldId).sort((a, b) => a - b));
+    this.updateControl(list, this.fields.filter(f => f.persisted && (on || f.required)).map(f => f.fieldId).sort((a, b) => a - b));
   }
 
   /** Back to the fields the system profiles show */
@@ -322,7 +337,8 @@ export class ProfileDetailComponent implements OnInit, OnDestroy {
   }
 
   save(): void {
-    if (this.saving || !this.check.submit()) {
+    // the API refuses unstored fields too; the note above the field table says which to untick
+    if (this.saving || !this.check.submit() || (this.unstoredFieldNames.length && !this.setupLocked)) {
       return;
     }
     this.saving = true;

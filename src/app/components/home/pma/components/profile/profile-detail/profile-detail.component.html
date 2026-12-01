@@ -129,23 +129,30 @@
             </tr>
             </thead>
             <tbody>
-            <tr *ngFor="let f of fields">
+            <tr *ngFor="let f of shownFields">
               <td>
                 {{ f.name }} <span *ngIf="f.fieldType" class="text-body-secondary small">{{ f.fieldType | titlecase }}</span>
                 <i *ngIf="f.required" aria-label="Required" class="bi bi-lock text-body-secondary small ms-1"
                    title="Attribution reads it, so every profile shows it on both kinds of row"></i>
+                <span *ngIf="!f.persisted" class="badge text-bg-warning ms-1"
+                      title="Its values aren't stored with the calculated results, so a profile can't show it">Not stored</span>
               </td>
               <td class="text-center">
                 <input #cat (change)="toggleField('categoryFieldIds', f.fieldId, cat.checked)" [attr.aria-label]="f.name + ' on category rows'"
-                       [checked]="hasField('categoryFieldIds', f.fieldId)" [disabled]="setupLocked || f.required" class="form-check-input" type="checkbox">
+                       [checked]="hasField('categoryFieldIds', f.fieldId)" [disabled]="fieldLocked('categoryFieldIds', f)" class="form-check-input" type="checkbox">
               </td>
               <td class="text-center">
                 <input #sec (change)="toggleField('securityFieldIds', f.fieldId, sec.checked)" [attr.aria-label]="f.name + ' on security rows'"
-                       [checked]="hasField('securityFieldIds', f.fieldId)" [disabled]="setupLocked || f.required" class="form-check-input" type="checkbox">
+                       [checked]="hasField('securityFieldIds', f.fieldId)" [disabled]="fieldLocked('securityFieldIds', f)" class="form-check-input" type="checkbox">
               </td>
             </tr>
             </tbody>
           </table>
+        </div>
+        <div *ngIf="unstoredFieldNames.length && !setupLocked" class="small field-error" role="alert" id="unstoredFields">
+          {{ unstoredFieldNames.join(', ') }} {{ unstoredFieldNames.length === 1 ? "isn't" : "aren't" }} stored with the
+          calculated results, so a profile can't show {{ unstoredFieldNames.length === 1 ? 'it' : 'them' }}. Untick
+          {{ unstoredFieldNames.length === 1 ? 'it' : 'them' }} to save.
         </div>
         <div *ngIf="check.error('categoryFieldIds') as message" class="small field-error" role="alert">Category rows: {{ message }}</div>
         <div *ngIf="check.error('securityFieldIds') as message" class="small field-error" role="alert">Security rows: {{ message }}</div>
