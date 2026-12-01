@@ -31,10 +31,13 @@ import {DashboardComponent} from './components/dashboard/dashboard.component';
 import {DivergingBarsComponent} from './components/dashboard/diverging-bars.component';
 import {CumulativeReturnChartComponent} from './components/dashboard/cumulative-return-chart.component';
 import {AgGridAngular} from "@ag-grid-community/angular";
+import {ProfileComponent} from './components/profile/profile.component';
+import {ProfileListComponent} from './components/profile/profile-list/profile-list.component';
+import {ProfileDetailComponent} from './components/profile/profile-detail/profile-detail.component';
 
 @NgModule({
   declarations: [PmaComponent, FieldComponent, FieldListComponent, FieldDetailComponent, TimeFieldComponent, TransactionFieldComponent, ProcessorComponent, PMAExportComponent, PmaReturnChartsComponent, PmaHistoryComponent, AttributionComponent, AttributionChartsComponent, DashboardComponent, DivergingBarsComponent,
-    CumulativeReturnChartComponent],
+    CumulativeReturnChartComponent, ProfileComponent, ProfileListComponent, ProfileDetailComponent],
   imports: [
     MineraCommonModule,
     PmaRoutingModule,

@@ -5,14 +5,356 @@
  *
  */
 
-import {Component} from '@angular/core';
+import {Component, EventEmitter, Input, OnDestroy, OnInit, Output} from '@angular/core';
+import {AbstractControl, FormBuilder, FormGroup, UntypedFormControl, ValidationErrors, Validators} from '@angular/forms';
+import {Subscription} from 'rxjs';
+import {finalize} from 'rxjs/operators';
+import {FormCheck, FormValidators} from '../../../../common/form-validation/form-validation';
+import {AlertService} from '../../../../../../services/alert.service';
+import {
+  ClassificationOption, LEAF_ALIAS, levelLabel, PROFILE_DESCRIPTION_MAX_LENGTH, PROFILE_NAME_MAX_LENGTH, PROFILE_TYPES,
+  ProfileAccount, ProfileDetail, ProfileFieldOption, ROOT_ALIAS
+} from '../../../data/profile';
+import {ProfileService} from '../../../services/profile.service';
+
+const atLeastOne = (control: AbstractControl): ValidationErrors | null =>
+  Array.isArray(control.value) && control.value.length ? null : {atLeastOne: true};
+
+type FieldList = 'categoryFieldIds' | 'securityFieldIds';
 
 @Component({
   selector: 'app-profile-detail',
-  imports: [],
   templateUrl: './profile-detail.component.html',
-  styleUrl: './profile-detail.component.css'
+  styleUrls: ['./profile-detail.component.css'],
+  standalone: false
 })
-export class ProfileDetailComponent {
+export class ProfileDetailComponent implements OnInit, OnDestroy {
+  /** The profile to edit; 0 starts a new one */
+  @Input({required: true}) profileId!: number;
+  /** Back to the list; true when anything was saved, so the list reloads */
+  @Output() closed = new EventEmitter<boolean>();
 
+  readonly nameMaxLength = PROFILE_NAME_MAX_LENGTH;
+  readonly descriptionMaxLength = PROFILE_DESCRIPTION_MAX_LENGTH;
+  readonly profileTypes = PROFILE_TYPES;
+  readonly form: FormGroup;
+  readonly check: FormCheck;
+  /** The account picker; outside the form, since picking adds to the accounts rather than being saved itself */
+  readonly accountPick = new UntypedFormControl(null, [FormValidators.picked]);
+
+  classifications: ClassificationOption[] = [];
+  fields: ProfileFieldOption[] = [];
+
+  /** The profile as last loaded or saved; null while a new one isn't saved yet */
+  profile: ProfileDetail | null = null;
+  loading = false;
+  saving = false;
+  /** Shown after a save, while the form has no newer edits */
+  savedNote = '';
+
+  private changed = false;
+  private request?: Subscription;
+  private readonly subscriptions = new Subscription();
+
+  constructor(formBuilder: FormBuilder, private profileService: ProfileService, private alerts: AlertService) {
+    this.form = formBuilder.group({
+      name: new UntypedFormControl('', [Validators.required, Validators.maxLength(PROFILE_NAME_MAX_LENGTH)]),
+      description: new UntypedFormControl('', [Validators.required, Validators.maxLength(PROFILE_DESCRIPTION_MAX_LENGTH)]),
+      profileTypeCode: new UntypedFormControl('CLASSIFICATION', [Validators.required]),
+      levelIds: new UntypedFormControl([]),
+      categoryFieldIds: new UntypedFormControl([], [atLeastOne]),
+      securityFieldIds: new UntypedFormControl([], [atLeastOne]),
+      accounts: new UntypedFormControl([])
+    });
+    this.check = new FormCheck(this.form, [
+      ['maxlength', 'Too long'],
+      ['atLeastOne', 'Pick at least one field']
+    ]);
+  }
+
+  ngOnInit(): void {
+    // a message about another profile's save doesn't apply here
+    this.alerts.clear();
+    this.subscriptions.add(this.profileService.findClassifications().subscribe({
+      next: c => {
+        this.classifications = c ?? [];
+        if (!this.profile && !this.levelIds.length) {
+          this.form.get('levelIds')!.setValue(this.defaultLevels());
+        }
+      },
+      error: () => undefined
+    }));
+    this.subscriptions.add(this.profileService.findFields().subscribe({
+      next: f => {
+        this.fields = f ?? [];
+        // a new profile starts with the fields the reports read
+        if (!this.profile && !this.form.dirty) {
+          this.form.patchValue({categoryFieldIds: this.standardFieldIds(), securityFieldIds: this.standardFieldIds()});
+        }
+      },
+      error: () => undefined
+    }));
+    this.subscriptions.add(this.accountPick.valueChanges.subscribe(value => this.addAccount(value)));
+    if (this.profileId) {
+      this.load();
+    } else {
+      this.show(null);
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.request?.unsubscribe();
+    this.subscriptions.unsubscribe();
+  }
+
+  get isNew(): boolean {
+    return !this.profile?.profileId;
+  }
+
+  get title(): string {
+    return this.profile ? this.profile.name : 'New profile';
+  }
+
+  get canSave(): boolean {
+    return this.form.dirty && !this.saving && !this.loading;
+  }
+
+  /** System profiles keep their name, type, levels and fields; only their accounts change */
+  get setupLocked(): boolean {
+    return !!this.profile?.systemRecord;
+  }
+
+  /** Stored results are grouped by the levels, so they can't change once there are any */
+  get levelsLocked(): boolean {
+    return this.setupLocked || !!this.profile?.hasResults;
+  }
+
+  get typeNote(): string {
+    return PROFILE_TYPES.find(t => t.code === this.form.get('profileTypeCode')!.value)?.note ?? '';
+  }
+
+  // --- levels ---
+
+  get levelIds(): number[] {
+    return this.form.get('levelIds')!.value ?? [];
+  }
+
+  /** The levels between Account and Security, in order */
+  get middleLevelIds(): number[] {
+    return this.levelIds.slice(1, -1);
+  }
+
+  /** Middle levels not in the profile yet */
+  get addableLevels(): ClassificationOption[] {
+    return this.classifications.filter(c => c.alias !== ROOT_ALIAS && c.alias !== LEAF_ALIAS && !this.levelIds.includes(c.classificationId));
+  }
+
+  levelName(classificationId: number): string {
+    const c = this.classifications.find(o => o.classificationId === classificationId);
+    return c ? levelLabel(c.alias, c.name) : String(classificationId);
+  }
+
+  rootName(): string {
+    return this.levelIds.length ? this.levelName(this.levelIds[0]) : 'Account';
+  }
+
+  leafName(): string {
+    return this.levelIds.length ? this.levelName(this.levelIds[this.levelIds.length - 1]) : 'Security';
+  }
+
+  private defaultLevels(): number[] {
+    const root = this.classifications.find(c => c.alias === ROOT_ALIAS);
+    const leaf = this.classifications.find(c => c.alias === LEAF_ALIAS);
+    return root && leaf ? [root.classificationId, leaf.classificationId] : [];
+  }
+
+  addLevel(value: string): void {
+    const id = Number(value);
+    if (!id || this.levelsLocked) {
+      return;
+    }
+    const middle = [...this.middleLevelIds, id];
+    this.setMiddleLevels(middle);
+  }
+
+  removeLevel(index: number): void {
+    const middle = [...this.middleLevelIds];
+    middle.splice(index, 1);
+    this.setMiddleLevels(middle);
+  }
+
+  moveLevel(index: number, delta: number): void {
+    const middle = [...this.middleLevelIds];
+    const to = index + delta;
+    if (to < 0 || to >= middle.length) {
+      return;
+    }
+    [middle[index], middle[to]] = [middle[to], middle[index]];
+    this.setMiddleLevels(middle);
+  }
+
+  private setMiddleLevels(middle: number[]): void {
+    const ends = this.levelIds.length >= 2 ? this.levelIds : this.defaultLevels();
+    this.updateControl('levelIds', [ends[0], ...middle, ends[ends.length - 1]]);
+  }
+
+  // --- fields ---
+
+  private standardFieldIds(): number[] {
+    return this.fields.filter(f => f.standard).map(f => f.fieldId).sort((a, b) => a - b);
+  }
+
+  hasField(list: FieldList, fieldId: number): boolean {
+    return (this.form.get(list)!.value as number[]).includes(fieldId);
+  }
+
+  toggleField(list: FieldList, fieldId: number, on: boolean): void {
+    const ids = (this.form.get(list)!.value as number[]).filter(id => id !== fieldId);
+    this.updateControl(list, on ? [...ids, fieldId].sort((a, b) => a - b) : ids);
+  }
+
+  /** All, or none but the required ones */
+  setAllFields(list: FieldList, on: boolean): void {
+    this.updateControl(list, this.fields.filter(f => on || f.required).map(f => f.fieldId).sort((a, b) => a - b));
+  }
+
+  /** Back to the fields the system profiles show */
+  setStandardFields(list: FieldList): void {
+    this.updateControl(list, this.standardFieldIds());
+  }
+
+  fieldCount(list: FieldList): number {
+    return (this.form.get(list)!.value as number[]).length;
+  }
+
+  // --- accounts ---
+
+  get accounts(): ProfileAccount[] {
+    return this.form.get('accounts')!.value ?? [];
+  }
+
+  accountLabel(account: ProfileAccount): string {
+    const code = account.accountCode?.trim();
+    const name = account.accountName?.trim();
+    return code && name ? `${code} · ${name}` : code || name || String(account.accountId);
+  }
+
+  /** A pick from the account picker joins the list, and the picker clears for the next one */
+  private addAccount(value: unknown): void {
+    const picked = value as { id?: number, displayValue?: string } | null;
+    if (!picked || typeof picked !== 'object' || !picked.id) {
+      return;
+    }
+    if (!this.accounts.some(a => a.accountId === picked.id)) {
+      this.updateControl('accounts', [...this.accounts, {accountId: picked.id, accountName: picked.displayValue ?? null}]);
+    }
+    this.accountPick.reset(null, {emitEvent: false});
+  }
+
+  removeAccount(accountId: number): void {
+    this.updateControl('accounts', this.accounts.filter(a => a.accountId !== accountId));
+  }
+
+  /** Lists edited outside an input still count as edits */
+  private updateControl(name: string, value: unknown): void {
+    const control = this.form.get(name)!;
+    control.setValue(value);
+    control.markAsDirty();
+    control.markAsTouched();
+  }
+
+  // --- load and save ---
+
+  load(): void {
+    this.request?.unsubscribe();
+    this.loading = true;
+    this.request = this.profileService.findProfile(this.profile?.profileId || this.profileId)
+      .pipe(finalize(() => this.loading = false))
+      .subscribe({
+        next: profile => {
+          this.show(profile);
+          // e.g. "changed by someone else": no longer true once the newer version is loaded
+          this.alerts.clear();
+        },
+        // the page alert shows the API's message
+        error: () => undefined
+      });
+  }
+
+  /** Puts a profile (or a new one, for null) into the form, with nothing left to save */
+  private show(profile: ProfileDetail | null): void {
+    this.profile = profile;
+    this.form.reset({
+      name: profile?.name ?? '',
+      description: profile?.description ?? '',
+      profileTypeCode: profile?.profileTypeCode ?? 'CLASSIFICATION',
+      levelIds: profile?.levelIds ?? this.defaultLevels(),
+      categoryFieldIds: profile?.categoryFieldIds ?? this.standardFieldIds(),
+      securityFieldIds: profile?.securityFieldIds ?? this.standardFieldIds(),
+      accounts: profile?.accounts ?? []
+    });
+    for (const name of ['name', 'description', 'profileTypeCode']) {
+      const control = this.form.get(name)!;
+      if (this.setupLocked) {
+        control.disable({emitEvent: false});
+      } else {
+        control.enable({emitEvent: false});
+      }
+    }
+    this.accountPick.reset(null, {emitEvent: false});
+    this.check.submitted = false;
+  }
+
+  /** The form as the API takes it; the loaded last-modified time goes back for the API's check */
+  toDetail(): ProfileDetail {
+    const v = this.form.getRawValue();
+    return {
+      profileId: this.profile?.profileId ?? 0,
+      name: (v.name ?? '').trim(),
+      description: (v.description ?? '').trim(),
+      profileTypeCode: v.profileTypeCode,
+      levelIds: v.levelIds ?? [],
+      categoryFieldIds: v.categoryFieldIds ?? [],
+      securityFieldIds: v.securityFieldIds ?? [],
+      accounts: (v.accounts ?? []).map((a: ProfileAccount) => ({accountId: a.accountId})),
+      lastModifiedDate: this.profile?.lastModifiedDate ?? null
+    };
+  }
+
+  save(): void {
+    if (this.saving || !this.check.submit()) {
+      return;
+    }
+    this.saving = true;
+    this.profileService.saveProfile(this.toDetail())
+      .pipe(finalize(() => this.saving = false))
+      .subscribe({
+        next: saved => {
+          const created = this.isNew;
+          this.show(saved);
+          this.changed = true;
+          this.savedNote = created ? 'Profile created' : 'Changes saved';
+        },
+        // the page alert shows the API's message, e.g. a name that is taken or a newer save by someone else
+        error: () => undefined
+      });
+  }
+
+  reload(): void {
+    if (this.confirmDiscard()) {
+      this.savedNote = '';
+      this.load();
+    }
+  }
+
+  back(): void {
+    if (this.confirmDiscard()) {
+      this.alerts.clear();
+      this.closed.emit(this.changed);
+    }
+  }
+
+  private confirmDiscard(): boolean {
+    return !this.form.dirty || window.confirm('Discard your changes to this profile?');
+  }
 }

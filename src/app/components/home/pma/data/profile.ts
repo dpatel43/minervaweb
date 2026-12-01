@@ -5,7 +5,97 @@
  *
  */
 
-export class Profile {
-  profileId: number = 0;
-  name: string = '';
+export type ProfileTypeCode = 'DEFAULT' | 'CLASSIFICATION';
+
+export const PROFILE_TYPES: { code: ProfileTypeCode, name: string, note: string }[] = [
+  {code: 'DEFAULT', name: 'Default', note: 'The profile every daily calculation of its accounts uses; an account has one.'},
+  {code: 'CLASSIFICATION', name: 'Classification', note: 'An extra breakdown calculated for its accounts, e.g. by sector.'}
+];
+
+export function profileTypeName(code: string | null | undefined): string {
+  return PROFILE_TYPES.find(t => t.code === code)?.name ?? code ?? '';
+}
+
+export interface ProfileRow {
+  profileId: number;
+  name: string;
+  description: string;
+  profileTypeCode: ProfileTypeCode;
+  systemRecord: boolean;
+  /** Classification aliases from the root down, e.g. ['ACCOUNT', 'GICS', 'SECURITY'] */
+  levels: string[];
+  accountCount: number;
+  fieldCount: number;
+  /** ISO local date-time */
+  lastModifiedDate: string | null;
+}
+
+export interface ProfileSearch {
+  text?: string;
+  profileTypeCode?: ProfileTypeCode;
+}
+
+export const PROFILE_SEARCH_KEYS = ['text', 'profileTypeCode'] as const;
+
+export interface ProfilePageRequest {
+  page: number;
+  size: number;
+  /** A row field name, or '' for the API's default (name) */
+  sort: string;
+  direction: 'asc' | 'desc' | '';
+}
+
+export interface ClassificationOption {
+  classificationId: number;
+  /** ACCOUNT (always the first level), SECURITY (always the last) or a middle level such as GICS */
+  alias: string;
+  name: string;
+}
+
+export interface ProfileFieldOption {
+  fieldId: number;
+  name: string;
+  fieldType: string | null;
+  /** Shown by the system profiles and read by the report screens; a new profile starts with these */
+  standard: boolean;
+  /** Attribution reads it, so every profile has it on both kinds of row */
+  required: boolean;
+}
+
+export interface ProfileAccount {
+  accountId: number;
+  accountCode?: string | null;
+  accountName?: string | null;
+}
+
+export interface ProfileDetail {
+  /** 0 for a new profile */
+  profileId: number;
+  name: string;
+  description: string;
+  profileTypeCode: ProfileTypeCode;
+  /** Classification ids from the root down */
+  levelIds: number[];
+  categoryFieldIds: number[];
+  securityFieldIds: number[];
+  accounts: ProfileAccount[];
+  /** The API fills these in */
+  systemRecord?: boolean;
+  hasResults?: boolean;
+  createDate?: string | null;
+  /** Sent back on save as loaded, so the API can tell whether someone else saved since */
+  lastModifiedDate?: string | null;
+}
+
+export const ROOT_ALIAS = 'ACCOUNT';
+export const LEAF_ALIAS = 'SECURITY';
+export const PROFILE_NAME_MAX_LENGTH = 100;
+export const PROFILE_DESCRIPTION_MAX_LENGTH = 100;
+
+/** A level's label: the classification's name, with GICS spelled as such */
+export function levelLabel(alias: string, name?: string | null): string {
+  if (alias === 'GICS') {
+    return 'GICS sector';
+  }
+  return name || alias.charAt(0) + alias.slice(1).toLowerCase();
 }
