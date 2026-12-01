@@ -6,63 +6,38 @@
  */
 
 import {Component, ViewChild} from '@angular/core';
-import {FormsModule, ReactiveFormsModule} from "@angular/forms";
-import {NgIf} from "@angular/common";
-import {Store} from "@ngrx/store";
-//import {selectDetailFlag} from "../../store/selectors/profile.selectors";
-import {NewProfileAction, RetrieveProfilesAction} from "../../store/actions/profile.actions";
-import {ProfileListComponent} from "./profile-list/profile-list.component";
-import {ProfileDetailComponent} from "./profile-detail/profile-detail.component";
-import {ProfileState} from "../../store/states/profile.state";
+import {ProfileListComponent} from './profile-list/profile-list.component';
 
+/** PMA > Setup > Profile: the profile list, and one profile's detail in its place */
 @Component({
   selector: 'app-profile',
-  imports: [
-    FormsModule,
-    NgIf,
-    ReactiveFormsModule,
-    ProfileListComponent,
-    ProfileDetailComponent
-  ],
   templateUrl: './profile.component.html',
-  styleUrl: './profile.component.css'
+  styleUrls: ['./profile.component.css'],
+  standalone: false
 })
 export class ProfileComponent {
+  @ViewChild(ProfileListComponent) private list?: ProfileListComponent;
 
-  @ViewChild(ProfileDetailComponent)
-  private profileDetailComponent: ProfileDetailComponent;
+  /** The open profile's id, 0 for a new one, or null while the list shows */
+  editId: number | null = null;
 
-  constructor(public store: Store<ProfileState>) {
+  get detailMode(): boolean {
+    return this.editId !== null;
   }
 
-  private _detail: boolean;
-
-  get detail() {
-    return this._detail;
+  open(profileId: number): void {
+    this.editId = profileId;
   }
 
-  ngOnInit(): void {
-    // this.store.pipe(select(selectDetailFlag)).subscribe(detail => this._detail = detail);
-    this.store.dispatch(new RetrieveProfilesAction(''));
+  createNew(): void {
+    this.editId = 0;
   }
 
-  retrieve() {
-    this.store.dispatch(new RetrieveProfilesAction(''));
-  }
-
-  createNew() {
-    this.store.dispatch(new NewProfileAction());
-  }
-
-  list() {
-    this.retrieve()
-  }
-
-  reload() {
-
-  }
-
-  save() {
-    //this.profileDetailComponent.save();
+  /** Back from the detail; a save may have added or changed a row */
+  onClosed(changed: boolean): void {
+    this.editId = null;
+    if (changed) {
+      this.list?.load();
+    }
   }
 }

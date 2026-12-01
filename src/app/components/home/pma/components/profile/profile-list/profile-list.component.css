@@ -1,7 +1,48 @@
-/*
- *  Copyright (C) Minerva Systems, Inc - All Rights Reserved
- *  * Unauthorized copying of this file, via any medium is strictly prohibited
- *  * Proprietary and confidential.
- *
- */
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
 
+.row-count {
+  white-space: nowrap;
+}
+
+.filter-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.levels {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+table.loading {
+  opacity: .6;
+}
+
+mat-paginator {
+  border-top: 1px solid var(--app-border);
+}
+
+.profile-row {
+  cursor: pointer;
+}
+
+.profile-row:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: -2px;
+}
+
+.mat-mdc-table .lock-col {
+  padding: 0;
+  text-align: center;
+  color: var(--app-muted);
+  background-color: var(--app-header-bg);
+}

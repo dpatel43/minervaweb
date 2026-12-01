@@ -5,4 +5,187 @@
   ~  */
   -->
 
-<p>profile-detail works!</p>
+<div class="report-page">
+  <div class="detail-toolbar">
+    <button (click)="back()" class="btn btn-outline-secondary" type="button">
+      <i aria-hidden="true" class="bi bi-arrow-left me-1"></i>Back to list
+    </button>
+    <span class="detail-title">{{ title }}</span>
+    <span *ngIf="profile?.systemRecord" class="badge text-bg-secondary">System</span>
+    <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+    <div class="ms-auto d-flex align-items-center gap-2">
+      <span *ngIf="savedNote && !form.dirty" class="text-body-secondary saved-note" role="status">
+        <i aria-hidden="true" class="bi bi-check-circle me-1"></i>{{ savedNote }}
+      </span>
+      <button (click)="reload()" [disabled]="isNew || loading" class="btn btn-outline-secondary"
+              title="Discard changes and load the saved profile again" type="button">
+        <i aria-hidden="true" class="bi bi-arrow-clockwise me-1"></i>Reload
+      </button>
+      <button (click)="save()" [disabled]="!canSave" class="btn btn-primary" type="button">
+        <i aria-hidden="true" class="bi bi-check-lg me-1"></i>{{ saving ? 'Saving…' : 'Save' }}
+      </button>
+    </div>
+  </div>
+
+  <form (ngSubmit)="save()" [formGroup]="form" class="detail-page">
+    <div *ngIf="setupLocked" class="form-text lock-note" role="note">
+      <i aria-hidden="true" class="bi bi-lock me-1"></i>A system profile: only its accounts can change. Create a new profile
+      to use other levels or fields.
+    </div>
+
+    <div class="card">
+      <div class="card-header">Profile</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-12 col-md-4">
+            <label class="form-label required" for="profileName">Name</label>
+            <input [class.is-invalid]="check.invalid('name')" [maxlength]="nameMaxLength" autocomplete="off"
+                   class="form-control" formControlName="name" id="profileName">
+            <div *ngIf="check.error('name') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-12 col-md-5">
+            <label class="form-label required" for="profileDescription">Description</label>
+            <input [class.is-invalid]="check.invalid('description')" [maxlength]="descriptionMaxLength" autocomplete="off"
+                   class="form-control" formControlName="description" id="profileDescription">
+            <div *ngIf="check.error('description') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-12 col-md-3">
+            <label class="form-label required" for="profileTypeCode">Type</label>
+            <select class="form-select" formControlName="profileTypeCode" id="profileTypeCode">
+              <option *ngFor="let t of profileTypes" [value]="t.code">{{ t.name }}</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-text mt-2">{{ typeNote }}</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Levels</div>
+      <div class="card-body">
+        <ol class="level-list" aria-label="Levels, from the top of the tree down">
+          <li class="level-item fixed">
+            <span class="level-index">1</span>
+            <span class="level-name">{{ rootName() }}</span>
+            <span class="text-body-secondary small ms-auto">Always first: the account's total</span>
+          </li>
+          <li *ngFor="let id of middleLevelIds; let i = index; let last = last" class="level-item">
+            <span class="level-index">{{ i + 2 }}</span>
+            <span class="level-name">{{ levelName(id) }}</span>
+            <div *ngIf="!levelsLocked" class="ms-auto btn-group btn-group-sm">
+              <button (click)="moveLevel(i, -1)" [disabled]="i === 0" [attr.aria-label]="'Move ' + levelName(id) + ' up'"
+                      class="btn btn-outline-secondary" title="Move up" type="button"><i aria-hidden="true" class="bi bi-arrow-up"></i></button>
+              <button (click)="moveLevel(i, 1)" [disabled]="last" [attr.aria-label]="'Move ' + levelName(id) + ' down'"
+                      class="btn btn-outline-secondary" title="Move down" type="button"><i aria-hidden="true" class="bi bi-arrow-down"></i></button>
+              <button (click)="removeLevel(i)" [attr.aria-label]="'Remove ' + levelName(id)" class="btn btn-outline-secondary"
+                      title="Remove" type="button"><i aria-hidden="true" class="bi bi-x-lg"></i></button>
+            </div>
+          </li>
+          <li class="level-item fixed">
+            <span class="level-index">{{ middleLevelIds.length + 2 }}</span>
+            <span class="level-name">{{ leafName() }}</span>
+            <span class="text-body-secondary small ms-auto">Always last: one row per position</span>
+          </li>
+        </ol>
+        <div *ngIf="!levelsLocked && addableLevels.length" class="d-flex align-items-center gap-2 mt-2">
+          <label class="form-label mb-0" for="addLevel">Add a level</label>
+          <select #levelSelect (change)="addLevel(levelSelect.value); levelSelect.value = ''" class="form-select form-select-sm add-level"
+                  id="addLevel">
+            <option value="">Choose…</option>
+            <option *ngFor="let c of addableLevels" [value]="c.classificationId">{{ levelName(c.classificationId) }}</option>
+          </select>
+        </div>
+        <div *ngIf="profile?.hasResults && !setupLocked" class="form-text mt-2" role="note">
+          <i aria-hidden="true" class="bi bi-lock me-1"></i>Results are stored for this profile, grouped by these levels, so they
+          can't change. Create a new profile to use other levels.
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Fields</div>
+      <div class="card-body">
+        <div class="field-table-wrap">
+          <table class="table table-sm field-table mb-0">
+            <thead>
+            <tr>
+              <th scope="col">Field</th>
+              <th class="text-center" scope="col">
+                Category rows <span class="text-body-secondary">({{ fieldCount('categoryFieldIds') }})</span>
+                <div *ngIf="!setupLocked" class="select-links">
+                  <button (click)="setStandardFields('categoryFieldIds')" class="btn btn-link btn-sm p-0" type="button">Standard</button> ·
+                  <button (click)="setAllFields('categoryFieldIds', true)" class="btn btn-link btn-sm p-0" type="button">All</button> ·
+                  <button (click)="setAllFields('categoryFieldIds', false)" class="btn btn-link btn-sm p-0" type="button">None</button>
+                </div>
+              </th>
+              <th class="text-center" scope="col">
+                Security rows <span class="text-body-secondary">({{ fieldCount('securityFieldIds') }})</span>
+                <div *ngIf="!setupLocked" class="select-links">
+                  <button (click)="setStandardFields('securityFieldIds')" class="btn btn-link btn-sm p-0" type="button">Standard</button> ·
+                  <button (click)="setAllFields('securityFieldIds', true)" class="btn btn-link btn-sm p-0" type="button">All</button> ·
+                  <button (click)="setAllFields('securityFieldIds', false)" class="btn btn-link btn-sm p-0" type="button">None</button>
+                </div>
+              </th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr *ngFor="let f of fields">
+              <td>
+                {{ f.name }} <span *ngIf="f.fieldType" class="text-body-secondary small">{{ f.fieldType | titlecase }}</span>
+                <i *ngIf="f.required" aria-label="Required" class="bi bi-lock text-body-secondary small ms-1"
+                   title="Attribution reads it, so every profile shows it on both kinds of row"></i>
+              </td>
+              <td class="text-center">
+                <input #cat (change)="toggleField('categoryFieldIds', f.fieldId, cat.checked)" [attr.aria-label]="f.name + ' on category rows'"
+                       [checked]="hasField('categoryFieldIds', f.fieldId)" [disabled]="setupLocked || f.required" class="form-check-input" type="checkbox">
+              </td>
+              <td class="text-center">
+                <input #sec (change)="toggleField('securityFieldIds', f.fieldId, sec.checked)" [attr.aria-label]="f.name + ' on security rows'"
+                       [checked]="hasField('securityFieldIds', f.fieldId)" [disabled]="setupLocked || f.required" class="form-check-input" type="checkbox">
+              </td>
+            </tr>
+            </tbody>
+          </table>
+        </div>
+        <div *ngIf="check.error('categoryFieldIds') as message" class="small field-error" role="alert">Category rows: {{ message }}</div>
+        <div *ngIf="check.error('securityFieldIds') as message" class="small field-error" role="alert">Security rows: {{ message }}</div>
+        <div class="form-text mt-2">Category rows are the account and each level's groups; security rows are the positions.
+          The History, Attribution and Dashboard screens read the standard fields. A change shows in results after the next
+          calculation.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Accounts <span class="text-body-secondary">({{ accounts.length }})</span></div>
+      <div class="card-body">
+        <div class="row g-2 align-items-start">
+          <div class="col-12 col-md-5">
+            <label class="form-label" for="profileAccountPick">Add an account</label>
+            <app-minerva-auto-complete [cacheName]="'accountCache'" [formControl]="accountPick" inputId="profileAccountPick"
+                                       placeholder="Search account">
+            </app-minerva-auto-complete>
+          </div>
+        </div>
+        <div *ngIf="accounts.length; else noAccounts" class="account-chips mt-2">
+          <span *ngFor="let a of accounts" class="account-chip">
+            {{ accountLabel(a) }}
+            <button (click)="removeAccount(a.accountId)" [attr.aria-label]="'Remove ' + accountLabel(a)" class="btn-close btn-close-sm"
+                    title="Remove" type="button"></button>
+          </span>
+        </div>
+        <ng-template #noAccounts>
+          <div class="text-body-secondary small mt-2">No accounts yet: nothing is calculated with this profile.</div>
+        </ng-template>
+        <div class="form-text mt-2">The calculation runs this profile for each of these accounts.
+          <ng-container *ngIf="form.get('profileTypeCode')!.value === 'DEFAULT'">An account has one default profile.</ng-container>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="profile" class="text-body-secondary small record-note">
+      ID {{ profile.profileId }}
+      <ng-container *ngIf="profile.createDate"> · Created {{ profile.createDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
+      <ng-container *ngIf="profile.lastModifiedDate"> · Last modified {{ profile.lastModifiedDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
+    </div>
+  </form>
+</div>
