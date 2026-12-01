@@ -51,9 +51,10 @@ describe('ProfileDetailComponent', () => {
       {classificationId: 1, alias: 'ACCOUNT', name: 'Account'}, {classificationId: 3, alias: 'COUNTRY', name: 'Country'},
       {classificationId: 4, alias: 'GICS', name: 'Gics'}, {classificationId: 2, alias: 'SECURITY', name: 'Security'}]));
     spyOn(service, 'findFields').and.returnValue(of([
-      {fieldId: 5, name: 'BaseTotalRor', fieldType: 'CALCULATED', standard: true, required: true},
-      {fieldId: 6, name: 'CompositeEndMV', fieldType: 'COMPOSITE', standard: true, required: false},
-      {fieldId: 7, name: 'BaseContribution', fieldType: 'CALCULATED', standard: false, required: false}]));
+      {fieldId: 5, name: 'BaseTotalRor', fieldType: 'CALCULATED', standard: true, required: true, persisted: true},
+      {fieldId: 6, name: 'CompositeEndMV', fieldType: 'COMPOSITE', standard: true, required: false, persisted: true},
+      {fieldId: 7, name: 'BaseContribution', fieldType: 'CALCULATED', standard: false, required: false, persisted: true},
+      {fieldId: 8, name: 'BaseTotalCtr', fieldType: 'CALCULATED', standard: false, required: false, persisted: false}]));
   });
 
   it('starts a new profile as Account > Security with the standard fields and nothing to save yet', () => {
@@ -140,6 +141,40 @@ describe('ProfileDetailComponent', () => {
     expect(component.setupLocked).toBeFalse();
     expect(fixture.nativeElement.querySelector('#addLevel')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Results are stored for this profile');
+  });
+
+  it('lists no unstored field on a new profile, and All leaves it out', () => {
+    create(0);
+    fixture.detectChanges();
+
+    expect(component.shownFields.map(f => f.fieldId)).toEqual([5, 6, 7]);
+    component.setAllFields('securityFieldIds', true);
+    expect(component.form.value.securityFieldIds).toEqual([5, 6, 7]);
+    expect(fixture.nativeElement.textContent).not.toContain('Not stored');
+  });
+
+  it('shows an unstored field the profile maps, lets it only be unticked, and saves once it is', () => {
+    create(100001, {...growth, securityFieldIds: [5, 6, 8]});
+    fixture.detectChanges();
+
+    expect(component.shownFields.map(f => f.fieldId)).toEqual([5, 6, 7, 8]);
+    expect(component.unstoredFieldNames).toEqual(['BaseTotalCtr']);
+    expect(fixture.nativeElement.querySelector('#unstoredFields').textContent).toContain("BaseTotalCtr isn't stored");
+    const onSecurities = fixture.nativeElement.querySelector('input[aria-label="BaseTotalCtr on security rows"]') as HTMLInputElement;
+    const onCategories = fixture.nativeElement.querySelector('input[aria-label="BaseTotalCtr on category rows"]') as HTMLInputElement;
+    expect(onSecurities.disabled).toBeFalse();
+    expect(onCategories.disabled).toBeTrue();
+
+    component.form.markAsDirty();
+    component.save();
+    expect(save).not.toHaveBeenCalled();
+
+    component.toggleField('securityFieldIds', 8, false);
+    fixture.detectChanges();
+    expect(component.shownFields.map(f => f.fieldId)).toEqual([5, 6, 7]);
+    expect(fixture.nativeElement.querySelector('#unstoredFields')).toBeNull();
+    component.save();
+    expect(save.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({securityFieldIds: [5, 6]}));
   });
 
   it('lets a system profile change only its accounts', () => {

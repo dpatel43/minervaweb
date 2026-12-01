@@ -60,6 +60,11 @@ export interface ProfileFieldOption {
   standard: boolean;
   /** Attribution reads it, so every profile has it on both kinds of row */
   required: boolean;
+  /**
+   * Stored with the calculated results (the field has a PERSIST_COLUMN). A profile can't map one that isn't: the
+   * screen lists it only when the profile already maps it, so it can be unticked.
+   */
+  persisted: boolean;
 }
 
 export interface ProfileAccount {
