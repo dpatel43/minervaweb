@@ -95,6 +95,8 @@ describe('AttributionComponent', () => {
     expect(request.benchmarkId).toBe(100009);
     expect(request.profileId).toBe(3);
     expect(request.period).toBe('C');
+    // attribution reads daily results only
+    expect(request.attribution).toBeTrue();
   });
 
   it('shows returns and effects, the benchmark return from the benchmark values', () => {
