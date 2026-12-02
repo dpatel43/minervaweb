@@ -43,9 +43,9 @@
         <div class="col-auto">
           <label aria-hidden="true" class="form-label invisible">Run</label>
           <div>
-            <button [disabled]="running" class="btn btn-primary" type="submit">
-              <span *ngIf="running" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>
-              <i *ngIf="!running" class="bi bi-play-fill me-1"></i>{{ running ? 'Running...' : 'Run processor' }}
+            <button [disabled]="submitting" class="btn btn-primary" type="submit">
+              <span *ngIf="submitting" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>
+              <i *ngIf="!submitting" class="bi bi-play-fill me-1"></i>Run processor
             </button>
           </div>
         </div>
@@ -53,19 +53,83 @@
     </div>
   </form>
 
-  <div *ngIf="lastRun" [class.alert-danger]="lastRun.error" [class.alert-success]="!lastRun.error"
-       class="alert d-flex align-items-start gap-2 processor-result" role="status">
-    <i [class.bi-check-circle-fill]="!lastRun.error" [class.bi-exclamation-triangle-fill]="lastRun.error" class="bi"></i>
-    <div>
-      <div class="fw-medium">
-        {{ lastRun.error ? 'Processor run failed' : 'Processor run completed' }}
-      </div>
-      <div>
-        {{ lastRun.period }} run for {{ lastRun.account }}, {{ lastRun.start | date:'MM/dd/yyyy' }} to {{ lastRun.end | date:'MM/dd/yyyy' }}
-        <span class="text-body-secondary">at {{ lastRun.finishedAt | date:'HH:mm:ss' }}</span>
-      </div>
-      <div *ngIf="lastRun.error" class="mt-1">{{ lastRun.error }}</div>
+  <div *ngIf="actionError" class="alert alert-danger d-flex align-items-start gap-2 processor-result" role="alert">
+    <i class="bi bi-exclamation-triangle-fill"></i>
+    <div>{{ actionError }}</div>
+    <button (click)="actionError = null" aria-label="Dismiss" class="btn-close ms-auto" type="button"></button>
+  </div>
+
+  <div class="card results-card">
+    <div class="card-header results-toolbar table-toolbar">
+      <span class="fw-medium">Recent runs</span>
+      <span *ngIf="anyActive" class="text-body-secondary">
+        <span aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>Updating every few seconds
+      </span>
+      <span *ngIf="refreshError" class="text-danger" role="alert">Couldn't refresh: {{ refreshError }}</span>
     </div>
-    <button (click)="lastRun = null" aria-label="Dismiss" class="btn-close ms-auto" type="button"></button>
+    <div class="card-body">
+      <div *ngIf="loaded && !jobs.length" class="results-empty">No runs yet. Runs carry on when you leave this page.</div>
+      <table *ngIf="jobs.length" class="table table-sm table-hover jobs-table mb-0">
+        <thead>
+        <tr>
+          <th class="num">Job</th>
+          <th>Account</th>
+          <th>Period</th>
+          <th>Dates</th>
+          <th class="status-col">Status</th>
+          <th>Submitted</th>
+          <th class="num">Time</th>
+          <th><span class="visually-hidden">Actions</span></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr *ngFor="let job of jobs; trackBy: trackJob" [class.latest-job]="job.jobId === latestJobId">
+          <td class="num">{{ job.jobId }}</td>
+          <td>{{ job.accountName }}</td>
+          <td>{{ periodLabel(job) }}</td>
+          <td class="text-nowrap">{{ job.startDate | date:'MM/dd/yyyy' }} – {{ job.endDate | date:'MM/dd/yyyy' }}</td>
+          <td class="status-col" [ngSwitch]="job.status">
+            <ng-container *ngSwitchCase="'QUEUED'">
+              <span class="badge text-bg-secondary">Queued</span>
+              <span *ngIf="job.chunksDone" class="text-body-secondary ms-1">{{ job.chunksDone }}/{{ job.chunksTotal }} months done</span>
+            </ng-container>
+            <div *ngSwitchCase="'RUNNING'" class="job-progress">
+              <div [attr.aria-valuenow]="percent(job)" aria-label="Months done" aria-valuemax="100" aria-valuemin="0"
+                   class="progress" role="progressbar">
+                <div [style.width.%]="percent(job)" class="progress-bar"></div>
+              </div>
+              <span class="text-nowrap">
+                {{ job.cancelRequested ? 'Cancelling after' : 'Running' }}
+                {{ job.currentChunkStart ? monthLabel(job.currentChunkStart) : '' }}
+                · {{ job.chunksDone }}/{{ job.chunksTotal }} months
+              </span>
+            </div>
+            <span *ngSwitchCase="'DONE'" class="badge text-bg-success">Done</span>
+            <ng-container *ngSwitchCase="'FAILED'">
+              <span class="badge text-bg-danger">Failed</span>
+              <div class="job-error">{{ job.errorMessage }}</div>
+            </ng-container>
+            <ng-container *ngSwitchCase="'CANCELLED'">
+              <span class="badge text-bg-secondary">Cancelled</span>
+              <span class="text-body-secondary ms-1">{{ job.chunksDone }}/{{ job.chunksTotal }} months done</span>
+            </ng-container>
+          </td>
+          <td class="text-nowrap">{{ job.createdAt | date:'MM/dd HH:mm:ss' }}</td>
+          <td class="num">{{ duration(job) }}</td>
+          <td class="text-end text-nowrap">
+            <button (click)="cancel(job)" *ngIf="isActive(job) && !job.cancelRequested" [disabled]="busyJobs.has(job.jobId)"
+                    class="btn btn-sm btn-outline-secondary" type="button">
+              <i aria-hidden="true" class="bi bi-x-lg me-1"></i>Cancel
+            </button>
+            <button (click)="retry(job)" *ngIf="job.status === 'FAILED' || job.status === 'CANCELLED'"
+                    [disabled]="busyJobs.has(job.jobId)" [title]="job.lastDoneDate ? 'Carries on after ' + (job.lastDoneDate | date:'MM/dd/yyyy') : 'Runs the whole range again'"
+                    class="btn btn-sm btn-outline-primary" type="button">
+              <i aria-hidden="true" class="bi bi-arrow-clockwise me-1"></i>{{ job.lastDoneDate ? 'Resume' : 'Retry' }}
+            </button>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 </div>

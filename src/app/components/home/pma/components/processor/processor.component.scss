@@ -23,3 +23,49 @@
 .processor-result .btn-close {
   font-size: 9px;
 }
+
+.jobs-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--app-header-bg);
+  white-space: nowrap;
+}
+
+.jobs-table td {
+  vertical-align: middle;
+}
+
+.jobs-table .status-col {
+  min-width: 240px;
+}
+
+/* The run just submitted or retried */
+.jobs-table tr.latest-job > td {
+  box-shadow: inset 2px 0 0 var(--app-accent);
+}
+
+.jobs-table tr.latest-job > td ~ td {
+  box-shadow: none;
+}
+
+.job-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.job-progress .progress {
+  flex: 0 0 80px;
+  height: 6px;
+}
+
+.job-error {
+  color: var(--app-negative);
+  white-space: normal;
+  max-width: 420px;
+}
+
+.jobs-table .btn-sm {
+  padding: 0 6px;
+}
