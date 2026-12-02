@@ -10,6 +10,13 @@
           </app-minerva-auto-complete>
           <div *ngIf="check.error('account') as message" class="small field-error" role="alert">{{ message }}</div>
         </div>
+        <div class="col-auto filter-field-sm">
+          <label class="form-label required" for="period">Period</label>
+          <select [class.is-invalid]="check.invalid('period')" class="form-select" formControlName="period" id="period">
+            <option *ngFor="let period of periods" [value]="period.value">{{ period.label }}</option>
+          </select>
+          <div *ngIf="check.error('period') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
         <ng-container formGroupName="range">
           <div class="col-auto filter-field-sm">
             <label class="form-label required" for="start">Start date</label>
@@ -54,7 +61,7 @@
         {{ lastRun.error ? 'Processor run failed' : 'Processor run completed' }}
       </div>
       <div>
-        {{ lastRun.account }}, {{ lastRun.start | date:'MM/dd/yyyy' }} to {{ lastRun.end | date:'MM/dd/yyyy' }}
+        {{ lastRun.period }} run for {{ lastRun.account }}, {{ lastRun.start | date:'MM/dd/yyyy' }} to {{ lastRun.end | date:'MM/dd/yyyy' }}
         <span class="text-body-secondary">at {{ lastRun.finishedAt | date:'HH:mm:ss' }}</span>
       </div>
       <div *ngIf="lastRun.error" class="mt-1">{{ lastRun.error }}</div>

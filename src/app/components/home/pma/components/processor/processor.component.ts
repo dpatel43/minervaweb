@@ -6,7 +6,7 @@
  */
 
 import {Component, OnInit} from '@angular/core';
-import {CalculationRequest} from "../../data/calculation-request";
+import {CalculationPeriod, CalculationRequest} from "../../data/calculation-request";
 import {CalculationService} from "../../services/calculation.service";
 import {UntypedFormControl, UntypedFormGroup, Validators} from "@angular/forms";
 import {FormCheck, FormValidators, today} from "../../../common/form-validation/form-validation";
@@ -16,6 +16,7 @@ import {apiErrorMessage} from "../../../../../services/api-error";
 
 interface ProcessorRun {
   account: string;
+  period: string;
   start: Date;
   end: Date;
   finishedAt: Date;
@@ -30,8 +31,15 @@ interface ProcessorRun {
 })
 export class ProcessorComponent implements OnInit {
 
+  /** The periods a run can calculate; Monthly reads the stored daily results, so run Daily first */
+  readonly periods: { value: CalculationPeriod, label: string }[] = [
+    {value: 'DAY', label: 'Daily'},
+    {value: 'MONTH', label: 'Monthly'}
+  ];
+
   userForm = new UntypedFormGroup({
     account: new UntypedFormControl(null, [Validators.required, FormValidators.picked]),
+    period: new UntypedFormControl('DAY', Validators.required),
     range: new UntypedFormGroup({
       start: new UntypedFormControl(null, [Validators.required, FormValidators.notFuture]),
       end: new UntypedFormControl(null, [Validators.required, FormValidators.notFuture])
@@ -61,9 +69,11 @@ export class ProcessorComponent implements OnInit {
     calculationRequest.accountId = this.userForm.value.account.id;
     calculationRequest.startDate = this.userForm.value.range.start;
     calculationRequest.endDate = this.userForm.value.range.end;
+    calculationRequest.period = this.userForm.value.period;
 
     const run = {
       account: this.userForm.value.account.displayValue ?? `Account ${calculationRequest.accountId}`,
+      period: this.periods.find(p => p.value === calculationRequest.period)?.label ?? calculationRequest.period,
       start: calculationRequest.startDate,
       end: calculationRequest.endDate
     };
