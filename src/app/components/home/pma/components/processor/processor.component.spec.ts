@@ -48,5 +48,19 @@ describe('ProcessorComponent', () => {
     component.userForm.patchValue({range: {start: new Date(2026, 0, 1), end: new Date(2026, 0, 1)}});
     component.onSubmit();
     expect(spy).toHaveBeenCalled();
+    expect(spy.calls.mostRecent().args[0].period).toBe('DAY');
+  });
+
+  it('sends the chosen period and names it in the result', () => {
+    const spy = spyOn(TestBed.inject(CalculationService), 'runPerformance').and.returnValue(of(null));
+    component.userForm.patchValue({
+      account: {id: 100010, displayValue: 'Growth Equity'}, period: 'MONTH',
+      range: {start: new Date(2026, 0, 1), end: new Date(2026, 0, 31)}
+    });
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(spy.calls.mostRecent().args[0].period).toBe('MONTH');
+    expect(fixture.nativeElement.querySelector('.processor-result').textContent).toContain('Monthly run for Growth Equity');
   });
 });
