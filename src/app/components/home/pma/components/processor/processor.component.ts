@@ -22,7 +22,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 /**
  * Submits processor runs as jobs and follows them: the backend calculates a job a calendar month at a time, and
  * the Recent runs table is refreshed every {@link POLL_MS} while any job is queued or running. Leaving the page
- * or reloading it doesn't stop a job; the table picks it up again.
+ * or reloading it doesn't stop a job; the table picks it up again. Jobs submitted elsewhere (run.sh, another user)
+ * show up on the next refresh, or at once with the Refresh button.
  */
 @Component({
   selector: 'app-processor',
@@ -65,6 +66,8 @@ export class ProcessorComponent implements OnInit, OnDestroy {
   latestJobId: number = null;
   /** Jobs with a cancel or retry call out, so their button can't be pressed twice */
   readonly busyJobs = new Set<number>();
+  /** While a load of the job list (first load or Refresh) is out */
+  refreshing = false;
   /** Clock for the running jobs' durations, moved on by every refresh */
   now = Date.now();
 
@@ -179,9 +182,11 @@ export class ProcessorComponent implements OnInit, OnDestroy {
     this.updatePolling();
   }
 
-  private refresh() {
+  /** Loads the job list again, e.g. to pick up a job submitted elsewhere; polling then follows any active job */
+  refresh() {
     this.load?.unsubscribe();
-    this.load = this.calculationService.recentJobs().subscribe({
+    this.refreshing = true;
+    this.load = this.calculationService.recentJobs().pipe(finalize(() => this.refreshing = false)).subscribe({
       next: jobs => this.show(jobs),
       error: error => {
         this.loaded = true;
