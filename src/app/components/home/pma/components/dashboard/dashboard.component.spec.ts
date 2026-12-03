@@ -96,6 +96,9 @@ describe('DashboardComponent', () => {
     expect(summarySpy.calls.mostRecent().args[0].periods).toEqual(['1D', 'MTD', 'QTD', 'YTD', 'ITD']);
     expect(historySpy.calls.allArgs().map(a => a[0].period).sort()).toEqual(['C', 'D']);
     expect(historySpy.calls.allArgs().every(a => a[0].filterSecurities && a[0].benchmarkId === 100009)).toBeTrue();
+    // the cumulative history feeds the attribution card, so it reads daily results like the Attribution report
+    expect(historySpy.calls.allArgs().find(a => a[0].period === 'C')[0].attribution).toBeTrue();
+    expect(historySpy.calls.allArgs().find(a => a[0].period === 'D')[0].attribution).toBeFalse();
     expect(component.hasData).toBeTrue();
     expect(fixture.nativeElement.querySelectorAll('.tile').length).toBe(5);
     expect(fixture.nativeElement.querySelector('app-cumulative-return-chart')).toBeTruthy();

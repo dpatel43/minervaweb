@@ -132,6 +132,9 @@ export class DashboardComponent {
       request.endDate = end;
       request.period = period;
       request.filterSecurities = true;
+      // The cumulative export is the attribution card: read daily results like the Attribution report, so its
+      // segments and effects match that screen's (the daily one reads daily results anyway)
+      request.attribution = period === 'C';
       return this.pmaExportService.runPmaHistory(request, ownErrorHandling());
     };
 

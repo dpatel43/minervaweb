@@ -14,4 +14,6 @@ export class PmaHistoryRequest {
   period: string;
   filterSecurities: boolean;
   filterCategories: boolean;
+  /** Set only by the Attribution report: attribution always reads daily results, never monthly ones */
+  attribution?: boolean;
 }

@@ -226,6 +226,7 @@ export class AttributionComponent {
     request.period = period || 'C';
     request.filterSecurities = !!filterSecurities;
     request.filterCategories = !!filterCategories;
+    request.attribution = true;
     this.loading = true;
     this.warnings = [];
     this.pmaExportService.runPmaHistory(request)
