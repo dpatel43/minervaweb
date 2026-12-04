@@ -95,27 +95,22 @@
   font-size: .8rem;
 }
 
-.account-chips {
+.account-table {
+  max-width: 720px;
+  table-layout: fixed;
+}
+
+/* fixed widths, so the columns don't move from page to page */
+.account-table th:first-child {
+  width: 180px;
+}
+
+.account-table th:last-child {
+  width: 100px;
+}
+
+.account-status {
+  min-height: 38px;
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  max-height: 200px;
-  overflow-y: auto;
-}
-
-.account-chip {
-  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 6px 2px 10px;
-  border: 1px solid var(--app-border);
-  border-radius: 999px;
-  background: var(--bs-tertiary-bg);
-  font-size: .875rem;
-}
-
-.btn-close-sm {
-  width: .6em;
-  height: .6em;
-  background-size: .6em;
 }

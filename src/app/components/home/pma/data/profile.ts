@@ -83,7 +83,11 @@ export interface ProfileDetail {
   levelIds: number[];
   categoryFieldIds: number[];
   securityFieldIds: number[];
-  accounts: ProfileAccount[];
+  /**
+   * How many accounts the profile is calculated for (the API fills it in). The accounts are listed a page at a time
+   * and changed with their own calls, since a profile can have a million; a save ignores this
+   */
+  accountCount?: number;
   /** The API fills these in */
   systemRecord?: boolean;
   hasResults?: boolean;
@@ -91,6 +95,21 @@ export interface ProfileDetail {
   /** Sent back on save as loaded, so the API can tell whether someone else saved since */
   lastModifiedDate?: string | null;
 }
+
+/** Accounts to add to and take off a profile in one call (at most PROFILE_ACCOUNT_CHANGE_LIMIT ids in all) */
+export interface ProfileAccountsChange {
+  add?: number[];
+  remove?: number[];
+}
+
+export interface ProfileAccountsChanged {
+  added: number;
+  removed: number;
+  /** The profile's account count after the change */
+  accountCount: number;
+}
+
+export const PROFILE_ACCOUNT_CHANGE_LIMIT = 1000;
 
 export const ROOT_ALIAS = 'ACCOUNT';
 export const LEAF_ALIAS = 'SECURITY';

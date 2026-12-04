@@ -163,27 +163,62 @@
     </div>
 
     <div class="card">
-      <div class="card-header">Accounts <span class="text-body-secondary">({{ accounts.length }})</span></div>
+      <div class="card-header">Accounts <span class="text-body-secondary">({{ accountCount | number }})</span></div>
       <div class="card-body">
-        <div class="row g-2 align-items-start">
-          <div class="col-12 col-md-5">
-            <label class="form-label" for="profileAccountPick">Add an account</label>
-            <app-minerva-auto-complete [cacheName]="'accountCache'" [formControl]="accountPick" inputId="profileAccountPick"
-                                       placeholder="Search account">
-            </app-minerva-auto-complete>
+        <div *ngIf="isNew; else accountEditor" class="text-body-secondary small">
+          Create the profile first, then add its accounts here.
+        </div>
+        <ng-template #accountEditor>
+          <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-5">
+              <label class="form-label" for="profileAccountPick">Add an account</label>
+              <app-minerva-auto-complete [cacheName]="'accountCache'" [formControl]="accountPick" inputId="profileAccountPick"
+                                         placeholder="Search account">
+              </app-minerva-auto-complete>
+            </div>
+            <div class="col-12 col-md-4">
+              <label class="form-label" for="profileAccountFilter">Find in this profile</label>
+              <input [formControl]="accountFilter" class="form-control" id="profileAccountFilter" placeholder="Code or name"
+                     type="search">
+            </div>
+            <div class="col-auto account-status">
+              <span *ngIf="accountsLoading || accountBusy" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary"
+                    role="status"></span>
+              <span *ngIf="accountNote && !accountBusy" class="text-success small" id="accountNote" role="status">{{ accountNote }}</span>
+            </div>
           </div>
-        </div>
-        <div *ngIf="accounts.length; else noAccounts" class="account-chips mt-2">
-          <span *ngFor="let a of accounts" class="account-chip">
-            {{ accountLabel(a) }}
-            <button (click)="removeAccount(a.accountId)" [attr.aria-label]="'Remove ' + accountLabel(a)" class="btn-close btn-close-sm"
-                    title="Remove" type="button"></button>
-          </span>
-        </div>
-        <ng-template #noAccounts>
-          <div class="text-body-secondary small mt-2">No accounts yet: nothing is calculated with this profile.</div>
+          <table *ngIf="accountRows.length; else noAccounts" class="table table-sm table-hover align-middle mt-2 account-table">
+            <thead>
+            <tr>
+              <th scope="col">Code</th>
+              <th scope="col">Name</th>
+              <th class="text-end" scope="col"><span class="visually-hidden">Remove</span></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr *ngFor="let a of accountRows">
+              <td>{{ a.accountCode?.trim() || a.accountId }}</td>
+              <td>{{ a.accountName }}</td>
+              <td class="text-end">
+                <button (click)="removeAccount(a)" [attr.aria-label]="'Remove ' + accountLabel(a)" [disabled]="accountBusy"
+                        class="btn btn-sm btn-outline-danger" title="Take this account off the profile" type="button">Remove
+                </button>
+              </td>
+            </tr>
+            </tbody>
+          </table>
+          <mat-paginator (page)="onAccountPage($event)" *ngIf="accountTotal > accountPageSizeOptions[0]" [length]="accountTotal"
+                         [pageIndex]="accountPageIndex" [pageSizeOptions]="accountPageSizeOptions" [pageSize]="accountPageSize"
+                         aria-label="Account pages" showFirstLastButtons>
+          </mat-paginator>
+          <ng-template #noAccounts>
+            <div *ngIf="!accountsLoading" class="text-body-secondary small mt-2">
+              {{ accountCount && accountFilter.value?.trim() ? 'No account of this profile matches.' : 'No accounts yet: nothing is calculated with this profile.' }}
+            </div>
+          </ng-template>
         </ng-template>
-        <div class="form-text mt-2">The calculation runs this profile for each of these accounts.
+        <div class="form-text mt-2">The calculation runs this profile for each of these accounts. Adding or removing an
+          account is saved at once.
           <ng-container *ngIf="form.get('profileTypeCode')!.value === 'DEFAULT'">An account has one default profile.</ng-container>
         </div>
       </div>

@@ -5,7 +5,7 @@
  *
  */
 
-import {ComponentFixture, TestBed} from '@angular/core/testing';
+import {ComponentFixture, fakeAsync, TestBed, tick} from '@angular/core/testing';
 import {provideNoopAnimations} from '@angular/platform-browser/animations';
 import {of} from 'rxjs';
 import {MineraCommonModule} from '../../../../../common/minera-common.module';
@@ -20,11 +20,16 @@ describe('ProfileDetailComponent', () => {
   let fixture: ComponentFixture<ProfileDetailComponent>;
   let find: jasmine.Spy;
   let save: jasmine.Spy;
+  let findAccounts: jasmine.Spy;
+  let changeAccounts: jasmine.Spy;
+
+  const growthAccount = {accountId: 100010, accountCode: 'GROWTH', accountName: 'Growth Equity'};
+  const page = (content: object[], totalElements = content.length) => of({content, totalElements} as any);
 
   const growth: ProfileDetail = {
     profileId: 100001, name: 'Growth by sector', description: 'Sector view', profileTypeCode: 'CLASSIFICATION',
     levelIds: [1, 4, 2], categoryFieldIds: [5, 6], securityFieldIds: [6, 7],
-    accounts: [{accountId: 100010, accountCode: 'GROWTH', accountName: 'Growth Equity'}],
+    accountCount: 1,
     systemRecord: false, hasResults: false, createDate: '2026-11-30T10:15:00', lastModifiedDate: '2026-11-30T10:15:00'
   };
 
@@ -47,6 +52,8 @@ describe('ProfileDetailComponent', () => {
     find = spyOn(service, 'findProfile');
     save = spyOn(service, 'saveProfile').and.callFake((p: ProfileDetail) =>
       of({...p, profileId: p.profileId || 100002, systemRecord: false, hasResults: false, lastModifiedDate: '2026-11-30T11:00:00'}));
+    findAccounts = spyOn(service, 'findProfileAccounts').and.returnValue(page([growthAccount]));
+    changeAccounts = spyOn(service, 'changeProfileAccounts').and.returnValue(of({added: 1, removed: 0, accountCount: 2}));
     spyOn(service, 'findClassifications').and.returnValue(of([
       {classificationId: 1, alias: 'ACCOUNT', name: 'Account'}, {classificationId: 3, alias: 'COUNTRY', name: 'Country'},
       {classificationId: 4, alias: 'GICS', name: 'Gics'}, {classificationId: 2, alias: 'SECURITY', name: 'Security'}]));
@@ -107,31 +114,101 @@ describe('ProfileDetailComponent', () => {
     expect(box.disabled).toBeTrue();
   });
 
-  it('creates a profile with its levels, fields and accounts', () => {
+  it('creates a profile with its levels and fields, and asks for its accounts once it exists', () => {
     create(0);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#profileAccountPick')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Create the profile first, then add its accounts here.');
+    expect(findAccounts).not.toHaveBeenCalled();
+
     component.form.patchValue({name: ' Growth GICS ', description: 'By sector'});
     component.addLevel('4');
     component.setAllFields('categoryFieldIds', true);
     component.toggleField('securityFieldIds', 6, false);
-    component.accountPick.setValue({id: 100010, displayValue: 'Growth Equity'});
     component.save();
 
     expect(save).toHaveBeenCalledOnceWith({
       profileId: 0, name: 'Growth GICS', description: 'By sector', profileTypeCode: 'CLASSIFICATION', levelIds: [1, 4, 2],
-      categoryFieldIds: [5, 6, 7], securityFieldIds: [5], accounts: [{accountId: 100010}], lastModifiedDate: null
+      categoryFieldIds: [5, 6, 7], securityFieldIds: [5], lastModifiedDate: null
     });
     expect(component.savedNote).toBe('Profile created');
-    expect(component.accountPick.value).toBeNull();
+    expect(findAccounts).toHaveBeenCalledOnceWith(100002, '', 0, 25);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#profileAccountPick')).toBeTruthy();
   });
 
-  it('sends the loaded last-modified time back with an update', () => {
+  it('sends the loaded last-modified time back with an update, and no accounts', () => {
     create(100001);
-    component.removeAccount(100010);
+    component.form.patchValue({name: 'Renamed'});
+    component.form.markAsDirty();
     component.save();
 
-    expect(save.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({
-      profileId: 100001, accounts: [], lastModifiedDate: '2026-11-30T10:15:00'}));
+    const sent = save.calls.mostRecent().args[0];
+    expect(sent).toEqual(jasmine.objectContaining({profileId: 100001, name: 'Renamed', lastModifiedDate: '2026-11-30T10:15:00'}));
+    expect(sent.accounts).toBeUndefined();
     expect(component.savedNote).toBe('Changes saved');
+  });
+
+  it("shows one page of the profile's accounts and the profile's count", () => {
+    findAccounts.and.returnValue(page([growthAccount], 1234));
+    create(100001, {...growth, accountCount: 1234});
+    fixture.detectChanges();
+
+    expect(findAccounts).toHaveBeenCalledOnceWith(100001, '', 0, 25);
+    expect(fixture.nativeElement.textContent).toContain('Accounts (1,234)');
+    const rows = fixture.nativeElement.querySelectorAll('.account-table tbody tr');
+    expect(rows.length).toBe(1);
+    expect(rows[0].textContent).toContain('GROWTH');
+    expect(fixture.nativeElement.querySelector('mat-paginator')).toBeTruthy();
+
+    component.onAccountPage({pageIndex: 3, pageSize: 25, length: 1234} as any);
+    expect(findAccounts).toHaveBeenCalledWith(100001, '', 3, 25);
+    component.onAccountPage({pageIndex: 3, pageSize: 100, length: 1234} as any);
+    expect(findAccounts).toHaveBeenCalledWith(100001, '', 0, 100);
+  });
+
+  it('filters the accounts from the first page once typing pauses', fakeAsync(() => {
+    create(100001);
+    component.accountPageIndex = 2;
+    component.accountFilter.setValue('gro');
+    tick(100);
+    component.accountFilter.setValue('grow');
+    tick(300);
+
+    expect(findAccounts.calls.count()).toBe(2);
+    expect(findAccounts).toHaveBeenCalledWith(100001, 'grow', 0, 25);
+  }));
+
+  it('adds a picked account at once, apart from the Save button, and reloads the page and count', () => {
+    create(100001);
+    component.accountPick.setValue({id: 100011, displayValue: 'Value Equity'});
+
+    expect(changeAccounts).toHaveBeenCalledOnceWith(100001, {add: [100011]});
+    expect(save).not.toHaveBeenCalled();
+    expect(component.form.dirty).toBeFalse();
+    expect(component.accountCount).toBe(2);
+    expect(component.accountNote).toBe('Added Value Equity');
+    expect(component.accountPick.value).toBeNull();
+    expect(findAccounts.calls.count()).toBe(2);
+  });
+
+  it('says so when a picked account is already on the profile', () => {
+    changeAccounts.and.returnValue(of({added: 0, removed: 0, accountCount: 1}));
+    create(100001);
+    component.accountPick.setValue({id: 100010, displayValue: 'Growth Equity'});
+    expect(component.accountNote).toBe('Already on this profile');
+  });
+
+  it("removes an account at once, going back a page when it was the page's last row", () => {
+    changeAccounts.and.returnValue(of({added: 0, removed: 1, accountCount: 25}));
+    create(100001);
+    component.accountPageIndex = 1;
+    component.removeAccount(growthAccount);
+
+    expect(changeAccounts).toHaveBeenCalledOnceWith(100001, {remove: [100010]});
+    expect(component.accountNote).toBe('Removed GROWTH · Growth Equity');
+    expect(findAccounts).toHaveBeenCalledWith(100001, '', 0, 25);
+    expect(component.accountCount).toBe(25);
   });
 
   it('locks the levels once results are stored', () => {

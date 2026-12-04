@@ -11,7 +11,8 @@ import {Observable} from 'rxjs';
 import {HttpService} from '../../../../services/http.service';
 import {Page} from '../../../../models/page';
 import {
-  ClassificationOption, PROFILE_SEARCH_KEYS, ProfileDetail, ProfileFieldOption, ProfilePageRequest, ProfileRow, ProfileSearch
+  ClassificationOption, PROFILE_SEARCH_KEYS, ProfileAccount, ProfileAccountsChange, ProfileAccountsChanged, ProfileDetail,
+  ProfileFieldOption, ProfilePageRequest, ProfileRow, ProfileSearch
 } from '../data/profile';
 
 @Injectable({
@@ -35,6 +36,20 @@ export class ProfileService {
     return profile.profileId
       ? this.httpService.post(`/api/profiles/${profile.profileId}`, profile)
       : this.httpService.put('/api/profiles', profile);
+  }
+
+  /** One page of the profile's accounts, by code; text matches part of a code or name */
+  findProfileAccounts(profileId: number, text: string, page: number, size: number): Observable<Page<ProfileAccount>> {
+    let params = new HttpParams().append('page', String(page)).append('size', String(size));
+    if (text.trim()) {
+      params = params.append('text', text.trim());
+    }
+    return this.httpService.get(`/api/profiles/${profileId}/accounts`, params);
+  }
+
+  /** Adds and takes off accounts by id; saved at once, apart from the profile's own Save */
+  changeProfileAccounts(profileId: number, change: ProfileAccountsChange): Observable<ProfileAccountsChanged> {
+    return this.httpService.post(`/api/profiles/${profileId}/accounts`, change);
   }
 
   findClassifications(): Observable<ClassificationOption[]> {
