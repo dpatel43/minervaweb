@@ -129,6 +129,29 @@ describe('ProcessorComponent', () => {
     discardPeriodicTasks();
   }));
 
+  it('shows a job started elsewhere on Refresh and then follows it', fakeAsync(() => {
+    recent.and.returnValues(
+      of([]),
+      of([job({status: 'RUNNING', chunksDone: 1, currentChunkStart: '2026-02-01', startedAt: '2026-12-02T10:00:00Z'})]),
+      of([job({status: 'DONE', chunksDone: 3, startedAt: '2026-12-02T10:00:00Z', finishedAt: '2026-12-02T10:01:05Z'})]));
+    create();
+    expect(text()).toContain('No runs yet');
+    tick(POLL_MS * 3);
+    expect(recent).toHaveBeenCalledTimes(1);
+
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('button.refresh-runs');
+    expect(button.disabled).toBeFalse();
+    button.click();
+    fixture.detectChanges();
+    expect(text()).toContain('Running Feb 2026 · 1/3 months');
+
+    tick(POLL_MS);
+    fixture.detectChanges();
+    expect(text()).toContain('Done');
+    expect(recent).toHaveBeenCalledTimes(3);
+    discardPeriodicTasks();
+  }));
+
   it('keeps polling through a failed refresh', fakeAsync(() => {
     recent.and.returnValues(
       of([job({status: 'RUNNING'})]),

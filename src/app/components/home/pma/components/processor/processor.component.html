@@ -66,6 +66,13 @@
         <span aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>Updating every few seconds
       </span>
       <span *ngIf="refreshError" class="text-danger" role="alert">Couldn't refresh: {{ refreshError }}</span>
+      <div class="table-toolbar-actions">
+        <button (click)="refresh()" [disabled]="refreshing" aria-label="Refresh runs"
+                class="btn btn-sm toolbar-icon-btn refresh-runs" title="Refresh: show runs started elsewhere, e.g. by a script"
+                type="button">
+          <i [class.spin]="refreshing" aria-hidden="true" class="bi bi-arrow-clockwise"></i>
+        </button>
+      </div>
     </div>
     <div class="card-body">
       <div *ngIf="loaded && !jobs.length" class="results-empty">No runs yet. Runs carry on when you leave this page.</div>
