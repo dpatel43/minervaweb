@@ -430,11 +430,34 @@ export class PmaHistoryComponent {
     calculationRequest.filterCategories = !!this.exportForm.value.filterCategories;
     calculationRequest.period = this.exportForm.value.period;
     const form = {...this.exportForm.value};
+    this.clearResults();
     this.load(calculationRequest, data => {
       this.retrievedForm = form;
       this.drillLevels = [{label: this.levelLabel(calculationRequest), request: calculationRequest, response: data}];
       this.show(this.drillLevels[0]);
     });
+  }
+
+  /**
+   * Before a new Retrieve the last results go: a request that fails then leaves an empty page, never results
+   * that look current but belong to the previous request. The assistant stops seeing them too.
+   */
+  private clearResults() {
+    this.dataSource = null;
+    this.drillLevels = [];
+    this.retrievedForm = null;
+    this.warnings = [];
+    this.sourceTree = [];
+    this.viewTree = [];
+    this.chartTree = [];
+    this.chartPeriods = [];
+    this.chartPeriod = null;
+    this.selectedKey = null;
+    this.selectedRow = null;
+    this.selectedParent = null;
+    this.totalRows = 0;
+    this.visibleRows = 0;
+    this.assistant.clear(this.tabUrl);
   }
 
   /** Reruns History for the row's dates at the next finer period, as a new drill-down level */

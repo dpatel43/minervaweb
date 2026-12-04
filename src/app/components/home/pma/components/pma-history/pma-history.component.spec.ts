@@ -7,7 +7,7 @@
 
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 
-import {of} from 'rxjs';
+import {of, Subject} from 'rxjs';
 import {PmaExportService} from '../../services/pmaexport/pma-export.service';
 import {drillPeriod, PmaHistoryComponent} from './pma-history.component';
 import {IborLinkService} from '../../../../../services/ibor-link.service';
@@ -58,6 +58,33 @@ describe('PmaHistoryComponent', () => {
     expect(component.exportForm.hasError('sameAccount')).toBeTrue();
     component.onSubmit();
     expect(spy.calls.count()).toBe(2);
+  });
+
+  it('clears the last results when Retrieve runs, so a failed request leaves nothing old on the page', () => {
+    const service = TestBed.inject(PmaExportService);
+    const total = {id: 0, parentId: -1, name: 'Total', startDate: '2026-08-01', endDate: '2026-08-31',
+      accountValues: {BaseTotalRor: 0.01}, benchmarkValues: {}};
+    const spy = spyOn(service, 'runPmaHistory').and.returnValue(of({exportRows: {'2026-08-31': [total]}, warnings: ['old']} as any));
+    component.exportForm.patchValue({account: {id: 100010}, profile: {id: 3}, start: new Date(2025, 10, 20), end: new Date(2026, 10, 20)});
+    component.onSubmit();
+    expect(component.dataSource).toBeTruthy();
+    expect(component.totalRows).toBe(1);
+
+    const pending = new Subject<any>();
+    spy.and.returnValue(pending);
+    component.onSubmit();
+    fixture.detectChanges();
+    expect(component.dataSource).toBeNull();
+    expect(component.drillLevels).toEqual([]);
+    expect(component.warnings).toEqual([]);
+    expect(component.selectedRow).toBeNull();
+    expect(fixture.nativeElement.querySelector('.results-empty').textContent).toContain('Retrieving');
+
+    // a failed call ends with no data (the HTTP interceptor shows the API's error on the page)
+    pending.complete();
+    fixture.detectChanges();
+    expect(component.dataSource).toBeNull();
+    expect(fixture.nativeElement.querySelector('.results-empty').textContent).toContain('select Retrieve');
   });
 
   describe('charts', () => {

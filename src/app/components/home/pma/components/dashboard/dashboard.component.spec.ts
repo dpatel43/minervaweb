@@ -8,7 +8,7 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {provideRouter} from '@angular/router';
 import {provideNoopAnimations} from '@angular/platform-browser/animations';
-import {of} from 'rxjs';
+import {of, Subject} from 'rxjs';
 import {DashboardComponent} from './dashboard.component';
 import {DivergingBarsComponent} from './diverging-bars.component';
 import {CumulativeReturnChartComponent} from './cumulative-return-chart.component';
@@ -102,6 +102,29 @@ describe('DashboardComponent', () => {
     expect(component.hasData).toBeTrue();
     expect(fixture.nativeElement.querySelectorAll('.tile').length).toBe(5);
     expect(fixture.nativeElement.querySelector('app-cumulative-return-chart')).toBeTruthy();
+  });
+
+  it('clears the last results when Retrieve runs, so a failed request leaves nothing old on the page', () => {
+    const service = TestBed.inject(PmaExportService);
+    const summarySpy = spyOn(service, 'runPmaSummaryExport').and.returnValue(of(summary as any));
+    spyOn(service, 'runPmaHistory').and.callFake((r: any) => of((r.period === 'D' ? daily : cumulative) as any));
+    fill(100009);
+    component.onSubmit();
+    expect(component.hasData).toBeTrue();
+
+    const pending = new Subject<any>();
+    summarySpy.and.returnValue(pending);
+    component.onSubmit();
+    fixture.detectChanges();
+    expect(component.hasData).toBeFalse();
+    expect(fixture.nativeElement.querySelectorAll('.tile').length).toBe(0);
+    expect(fixture.nativeElement.querySelector('.results-empty').textContent).toContain('Retrieving');
+
+    pending.error({status: 500, error: {message: 'Something went wrong on the server.'}});
+    fixture.detectChanges();
+    expect(component.hasData).toBeFalse();
+    expect(fixture.nativeElement.querySelectorAll('.tile').length).toBe(0);
+    expect(component.error).toBeTruthy();
   });
 
   it('fills the tiles from the Total row, excess from the API', () => {

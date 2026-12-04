@@ -138,9 +138,8 @@ export class DashboardComponent {
       return this.pmaExportService.runPmaHistory(request, ownErrorHandling());
     };
 
+    this.clearResults();
     this.loading = true;
-    this.error = '';
-    this.warnings = [];
     forkJoin({
       summary: this.pmaExportService.runPmaSummaryExport(summary, ownErrorHandling()),
       daily: history('D'),
@@ -170,6 +169,17 @@ export class DashboardComponent {
           this.error = apiErrorMessage(e);
         }
       });
+  }
+
+  /**
+   * Before a new Retrieve the last results go: a request that fails then leaves an empty page, never results
+   * that look current but belong to the previous request. The assistant stops seeing them too.
+   */
+  private clearResults() {
+    this.shown = null;
+    this.error = '';
+    this.warnings = [];
+    this.assistant.clear(this.tabUrl);
   }
 
   /** Root row (Total) and its direct segments of a flat export */

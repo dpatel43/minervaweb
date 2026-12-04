@@ -227,8 +227,8 @@ export class AttributionComponent {
     request.filterSecurities = !!filterSecurities;
     request.filterCategories = !!filterCategories;
     request.attribution = true;
+    this.clearResults();
     this.loading = true;
-    this.warnings = [];
     this.pmaExportService.runPmaHistory(request)
       .pipe(finalize(() => this.loading = false))
       .subscribe((data: PmaHistoryResponse) => {
@@ -239,6 +239,21 @@ export class AttributionComponent {
         };
         this.convertResponse(data);
       });
+  }
+
+  /**
+   * Before a new Retrieve the last results go: a request that fails then leaves an empty page, never results
+   * that look current but belong to the previous request. The assistant stops seeing them too.
+   */
+  private clearResults() {
+    this.dataSource = null;
+    this.warnings = [];
+    this.retrieved = {};
+    this.aiContext = {};
+    this.selectedKey = null;
+    this.selectedNode = null;
+    this.selectedParent = null;
+    this.assistant.clear(this.tabUrl);
   }
 
   private transformer = (node: AttributionRowView, level: number): FlatNode => ({
