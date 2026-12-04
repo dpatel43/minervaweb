@@ -7,13 +7,14 @@
 
 import {Component, EventEmitter, Input, OnDestroy, OnInit, Output} from '@angular/core';
 import {AbstractControl, FormBuilder, FormGroup, UntypedFormControl, ValidationErrors, Validators} from '@angular/forms';
+import {PageEvent} from '@angular/material/paginator';
 import {Subscription} from 'rxjs';
-import {finalize} from 'rxjs/operators';
+import {debounceTime, distinctUntilChanged, finalize} from 'rxjs/operators';
 import {FormCheck, FormValidators} from '../../../../common/form-validation/form-validation';
 import {AlertService} from '../../../../../../services/alert.service';
 import {
   ClassificationOption, LEAF_ALIAS, levelLabel, PROFILE_DESCRIPTION_MAX_LENGTH, PROFILE_NAME_MAX_LENGTH, PROFILE_TYPES,
-  ProfileAccount, ProfileDetail, ProfileFieldOption, ROOT_ALIAS
+  ProfileAccount, ProfileAccountsChange, ProfileDetail, ProfileFieldOption, ROOT_ALIAS
 } from '../../../data/profile';
 import {ProfileService} from '../../../services/profile.service';
 
@@ -39,8 +40,11 @@ export class ProfileDetailComponent implements OnInit, OnDestroy {
   readonly profileTypes = PROFILE_TYPES;
   readonly form: FormGroup;
   readonly check: FormCheck;
-  /** The account picker; outside the form, since picking adds to the accounts rather than being saved itself */
+  /** The account picker; outside the form: a pick is added to the profile at once, not with the profile's Save */
   readonly accountPick = new UntypedFormControl(null, [FormValidators.picked]);
+  /** Filters the account table by part of a code or name */
+  readonly accountFilter = new UntypedFormControl('');
+  readonly accountPageSizeOptions = [25, 50, 100];
 
   classifications: ClassificationOption[] = [];
   fields: ProfileFieldOption[] = [];
@@ -52,8 +56,21 @@ export class ProfileDetailComponent implements OnInit, OnDestroy {
   /** Shown after a save, while the form has no newer edits */
   savedNote = '';
 
+  /** One page of the profile's accounts; a profile can have a million, so they are never all loaded */
+  accountRows: ProfileAccount[] = [];
+  /** Accounts matching the filter */
+  accountTotal = 0;
+  accountPageIndex = 0;
+  accountPageSize = 25;
+  accountsLoading = false;
+  /** An add or remove is on its way */
+  accountBusy = false;
+  /** What the last add or remove did */
+  accountNote = '';
+
   private changed = false;
   private request?: Subscription;
+  private accountRequest?: Subscription;
   private readonly subscriptions = new Subscription();
 
   constructor(formBuilder: FormBuilder, private profileService: ProfileService, private alerts: AlertService) {
@@ -63,8 +80,7 @@ export class ProfileDetailComponent implements OnInit, OnDestroy {
       profileTypeCode: new UntypedFormControl('CLASSIFICATION', [Validators.required]),
       levelIds: new UntypedFormControl([]),
       categoryFieldIds: new UntypedFormControl([], [atLeastOne]),
-      securityFieldIds: new UntypedFormControl([], [atLeastOne]),
-      accounts: new UntypedFormControl([])
+      securityFieldIds: new UntypedFormControl([], [atLeastOne])
     });
     this.check = new FormCheck(this.form, [
       ['maxlength', 'Too long'],
@@ -95,6 +111,10 @@ export class ProfileDetailComponent implements OnInit, OnDestroy {
       error: () => undefined
     }));
     this.subscriptions.add(this.accountPick.valueChanges.subscribe(value => this.addAccount(value)));
+    this.subscriptions.add(this.accountFilter.valueChanges.pipe(debounceTime(300), distinctUntilChanged()).subscribe(() => {
+      this.accountPageIndex = 0;
+      this.loadAccounts();
+    }));
     if (this.profileId) {
       this.load();
     } else {
@@ -104,6 +124,7 @@ export class ProfileDetailComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.request?.unsubscribe();
+    this.accountRequest?.unsubscribe();
     this.subscriptions.unsubscribe();
   }
 
@@ -244,8 +265,9 @@ export class ProfileDetailComponent implements OnInit, OnDestroy {
 
   // --- accounts ---
 
-  get accounts(): ProfileAccount[] {
-    return this.form.get('accounts')!.value ?? [];
+  /** All the profile's accounts, whatever the filter */
+  get accountCount(): number {
+    return this.profile?.accountCount ?? 0;
   }
 
   accountLabel(account: ProfileAccount): string {
@@ -254,20 +276,70 @@ export class ProfileDetailComponent implements OnInit, OnDestroy {
     return code && name ? `${code} · ${name}` : code || name || String(account.accountId);
   }
 
-  /** A pick from the account picker joins the list, and the picker clears for the next one */
+  /** The current page of accounts, for the filter; nothing for a profile not saved yet */
+  loadAccounts(): void {
+    this.accountRequest?.unsubscribe();
+    if (this.isNew) {
+      this.accountRows = [];
+      this.accountTotal = 0;
+      return;
+    }
+    this.accountsLoading = true;
+    this.accountRequest = this.profileService.findProfileAccounts(this.profile!.profileId, this.accountFilter.value ?? '',
+      this.accountPageIndex, this.accountPageSize)
+      .pipe(finalize(() => this.accountsLoading = false))
+      .subscribe({
+        next: page => {
+          this.accountRows = page?.content ?? [];
+          this.accountTotal = page?.totalElements ?? 0;
+        },
+        error: () => undefined
+      });
+  }
+
+  onAccountPage(event: PageEvent): void {
+    this.accountPageIndex = event.pageSize !== this.accountPageSize ? 0 : event.pageIndex;
+    this.accountPageSize = event.pageSize;
+    this.loadAccounts();
+  }
+
+  /** A pick from the account picker is added at once, and the picker clears for the next one */
   private addAccount(value: unknown): void {
     const picked = value as { id?: number, displayValue?: string } | null;
     if (!picked || typeof picked !== 'object' || !picked.id) {
       return;
     }
-    if (!this.accounts.some(a => a.accountId === picked.id)) {
-      this.updateControl('accounts', [...this.accounts, {accountId: picked.id, accountName: picked.displayValue ?? null}]);
-    }
     this.accountPick.reset(null, {emitEvent: false});
+    this.changeAccounts({add: [picked.id]}, `Added ${picked.displayValue ?? picked.id}`, 'Already on this profile');
   }
 
-  removeAccount(accountId: number): void {
-    this.updateControl('accounts', this.accounts.filter(a => a.accountId !== accountId));
+  removeAccount(account: ProfileAccount): void {
+    // the last row of a later page: show the page before once it is gone
+    if (this.accountRows.length === 1 && this.accountPageIndex > 0) {
+      this.accountPageIndex--;
+    }
+    this.changeAccounts({remove: [account.accountId]}, `Removed ${this.accountLabel(account)}`, 'Not on this profile');
+  }
+
+  /** Account changes are saved at once (the API checks each id), then the count and the page reload */
+  private changeAccounts(change: ProfileAccountsChange, done: string, unchanged: string): void {
+    if (this.isNew || this.accountBusy) {
+      return;
+    }
+    this.accountBusy = true;
+    this.accountNote = '';
+    this.profileService.changeProfileAccounts(this.profile!.profileId, change)
+      .pipe(finalize(() => this.accountBusy = false))
+      .subscribe({
+        next: result => {
+          this.profile = {...this.profile!, accountCount: result.accountCount};
+          this.accountNote = result.added || result.removed ? done : unchanged;
+          this.changed = true;
+          this.loadAccounts();
+        },
+        // the page alert shows the API's message, e.g. an account that already has another default profile
+        error: () => undefined
+      });
   }
 
   /** Lists edited outside an input still count as edits */
@@ -305,8 +377,7 @@ export class ProfileDetailComponent implements OnInit, OnDestroy {
       profileTypeCode: profile?.profileTypeCode ?? 'CLASSIFICATION',
       levelIds: profile?.levelIds ?? this.defaultLevels(),
       categoryFieldIds: profile?.categoryFieldIds ?? this.standardFieldIds(),
-      securityFieldIds: profile?.securityFieldIds ?? this.standardFieldIds(),
-      accounts: profile?.accounts ?? []
+      securityFieldIds: profile?.securityFieldIds ?? this.standardFieldIds()
     });
     for (const name of ['name', 'description', 'profileTypeCode']) {
       const control = this.form.get(name)!;
@@ -318,6 +389,7 @@ export class ProfileDetailComponent implements OnInit, OnDestroy {
     }
     this.accountPick.reset(null, {emitEvent: false});
     this.check.submitted = false;
+    this.loadAccounts();
   }
 
   /** The form as the API takes it; the loaded last-modified time goes back for the API's check */
@@ -331,7 +403,6 @@ export class ProfileDetailComponent implements OnInit, OnDestroy {
       levelIds: v.levelIds ?? [],
       categoryFieldIds: v.categoryFieldIds ?? [],
       securityFieldIds: v.securityFieldIds ?? [],
-      accounts: (v.accounts ?? []).map((a: ProfileAccount) => ({accountId: a.accountId})),
       lastModifiedDate: this.profile?.lastModifiedDate ?? null
     };
   }
