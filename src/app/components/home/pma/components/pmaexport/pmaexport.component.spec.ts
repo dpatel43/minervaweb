@@ -1,6 +1,6 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 
-import {of} from 'rxjs';
+import {of, Subject} from 'rxjs';
 import {PmaExportService} from '../../services/pmaexport/pma-export.service';
 import {PMAExportComponent} from './pmaexport.component';
 import {PmaReturnChartsComponent} from '../return-charts/pma-return-charts.component';
@@ -43,6 +43,30 @@ describe('PMAExportComponent', () => {
 
     const next = TestBed.createComponent(PMAExportComponent).componentInstance;
     expect(next.percentDecimals).toBe(6);
+  });
+
+  it('clears the last results when Retrieve runs, so a failed request leaves nothing old on the page', () => {
+    const response = {exportRows: [{id: 0, parentId: -1, name: 'Total', accountValues: {YTD: {BaseTotalRor: 2.5}}, benchmarkValues: {}}],
+      warnings: ['old']};
+    const spy = spyOn(TestBed.inject(PmaExportService), 'runPmaSummaryExport').and.returnValue(of(response as any));
+    component.exportForm.patchValue({account: {id: 100010}, profile: {id: 3}, end: new Date(2026, 10, 20)});
+    component.onSubmit();
+    expect(component.dataSource).toBeTruthy();
+    expect(component.warnings).toEqual(['old']);
+
+    const pending = new Subject<any>();
+    spy.and.returnValue(pending);
+    component.onSubmit();
+    fixture.detectChanges();
+    expect(component.dataSource).toBeNull();
+    expect(component.warnings).toEqual([]);
+    expect(component.selectedRow).toBeNull();
+    expect(fixture.nativeElement.querySelector('.results-empty').textContent).toContain('Retrieving');
+
+    // a failed call ends with no data (the HTTP interceptor shows the API's error on the page)
+    pending.complete();
+    fixture.detectChanges();
+    expect(component.dataSource).toBeNull();
   });
 
   describe('benchmark', () => {

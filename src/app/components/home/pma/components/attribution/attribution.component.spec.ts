@@ -8,7 +8,7 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {provideRouter} from '@angular/router';
 import {provideNoopAnimations} from '@angular/platform-browser/animations';
-import {of} from 'rxjs';
+import {of, Subject} from 'rxjs';
 import {AttributionComponent} from './attribution.component';
 import {AttributionChartsComponent} from './attribution-charts.component';
 import {MineraCommonModule} from '../../../../common/minera-common.module';
@@ -97,6 +97,27 @@ describe('AttributionComponent', () => {
     expect(request.period).toBe('C');
     // attribution reads daily results only
     expect(request.attribution).toBeTrue();
+  });
+
+  it('clears the last results when Retrieve runs, so a failed request leaves nothing old on the page', () => {
+    const spy = spyOn(TestBed.inject(PmaExportService), 'runPmaHistory').and.returnValue(of(response as any));
+    fill(100010, 100009);
+    component.onSubmit();
+    expect(component.dataSource).toBeTruthy();
+
+    const pending = new Subject<any>();
+    spy.and.returnValue(pending);
+    component.onSubmit();
+    fixture.detectChanges();
+    expect(component.dataSource).toBeNull();
+    expect(component.selectedNode).toBeNull();
+    expect(component.aiContext).toEqual({});
+    expect(fixture.nativeElement.querySelector('.results-empty').textContent).toContain('Retrieving');
+
+    // a failed call ends with no data (the HTTP interceptor shows the API's error on the page)
+    pending.complete();
+    fixture.detectChanges();
+    expect(component.dataSource).toBeNull();
   });
 
   it('shows returns and effects, the benchmark return from the benchmark values', () => {

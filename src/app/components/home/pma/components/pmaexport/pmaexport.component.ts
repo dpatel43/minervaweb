@@ -238,8 +238,8 @@ export class PMAExportComponent implements OnInit {
     calculationRequest.filterSecurities = !!this.exportForm.value.filterSecurities;
     calculationRequest.filterCategories = !!this.exportForm.value.filterCategories;
 
+    this.clearResults();
     this.loading = true;
-    this.warnings = [];
     this.pmaExportService.runPmaSummaryExport(calculationRequest)
       .pipe(finalize(() => this.loading = false))
       .subscribe((data: PmaSummaryExportResponse) => {
@@ -250,9 +250,25 @@ export class PMAExportComponent implements OnInit {
           accountId: this.exportForm.value.account.id, benchmarkId: benchmark?.id, profileId: this.exportForm.value.profile.id,
           endDate: formatDate(this.exportForm.value.end, 'yyyy-MM-dd', this.locale)
         }, this.tabUrl);
-        console.log(this.dataSource.data);
       }
     );
+  }
+
+  /**
+   * Before a new Retrieve the last results go: a request that fails then leaves an empty page, never results
+   * that look current but belong to the previous request. The assistant stops seeing them too.
+   */
+  private clearResults() {
+    this.dataSource = null;
+    this.warnings = [];
+    this.sourceTree = [];
+    this.viewTree = [];
+    this.selectedRowId = null;
+    this.selectedRow = null;
+    this.selectedParent = null;
+    this.totalRows = 0;
+    this.visibleRows = 0;
+    this.assistant.clear(this.tabUrl);
   }
 
   /** Shows or hides the Benchmark columns; their filters and sort go with them */
