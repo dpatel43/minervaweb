@@ -173,7 +173,9 @@ export class PmaHistoryComponent {
     {key: 'contribution', label: 'Contribution', field: 'CompositeBaseContribution', percent: true},
     // In each security's local currency (FX moves taken out); categories weight their securities by base weight
     {key: 'localReturn', label: 'Local Return', field: 'CompositeLocalTotalRor', percent: true},
-    {key: 'localContribution', label: 'Local Contribution', field: 'CompositeLocalContribution', percent: true}
+    {key: 'localContribution', label: 'Local Contribution', field: 'CompositeLocalContribution', percent: true},
+    {key: 'currencyReturn', label: 'Currency Return', field: 'CurrencyTotalRor', percent: true},
+    {key: 'currencyContribution', label: 'Currency Contribution', field: 'CurrencyContribution', percent: true}
   ];
 
   /** Decimals in percent columns and the charts; the toolbar changes it, remembered per browser */
@@ -259,7 +261,7 @@ export class PmaHistoryComponent {
   private loadColumnWidths(): ColumnWidths {
     const widths: ColumnWidths = {name: 200, startDate: 100, endDate: 100};
     for (const m of this.metrics) {
-      const width = m.key === 'weight' || m.key === 'return' ? 84 : m.key === 'contribution' || m.key === 'localReturn' ? 96 : 125;
+      const width = m.key === 'weight' || m.key === 'return' ? 84 : m.key === 'contribution' || m.key === 'localReturn' || m.key === 'currencyReturn' ? 96 : 125;
       widths['account-' + m.key] = width;
       widths['benchmark-' + m.key] = width;
     }

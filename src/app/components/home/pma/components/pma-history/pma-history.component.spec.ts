@@ -131,7 +131,8 @@ describe('PmaHistoryComponent', () => {
     const row = (id: number, parentId: number, name: string, ror: number, endDate: string) =>
       ({id, parentId, name, startDate: endDate.slice(0, 8) + '01', endDate,
         accountValues: {BaseTotalRor: ror, CompositeBeginWeight: id === 0 ? 100 : 50, CompositeBaseContribution: ror / 4,
-          CompositeLocalTotalRor: ror * 2, CompositeLocalContribution: ror / 2},
+          CompositeLocalTotalRor: ror * 2, CompositeLocalContribution: ror / 2,
+          CurrencyTotalRor: -ror, CurrencyContribution: -ror / 4},
         benchmarkValues: {BaseTotalRor: ror / 2, CompositeBaseContribution: ror / 8, CompositeLocalTotalRor: ror}});
     const periodTree = (end: string, total: number, equities: number, cash: number) =>
       [row(0, -1, 'Total', total, end), row(1, 0, 'Equities', equities, end), row(2, 0, 'Cash', cash, end)];
@@ -197,12 +198,31 @@ describe('PmaHistoryComponent', () => {
       expect(equities.values['benchmark-localReturn']).toBe(0.02);
       // Placed after the base return and contribution
       const keys = component.metrics.map(m => m.key);
-      expect(keys.slice(-4)).toEqual(['return', 'contribution', 'localReturn', 'localContribution']);
+      expect(keys.slice(-6, -2)).toEqual(['return', 'contribution', 'localReturn', 'localContribution']);
 
       fixture.detectChanges();
       const text = fixture.nativeElement.querySelector('.mat-mdc-table')?.textContent ?? '';
       expect(text).toContain('Local Return (%)');
       expect(text).toContain('Local Contribution (%)');
+    });
+
+    it('shows currency return and currency contribution after the local ones, in percent', () => {
+      const t = component.buildExport({scope: 'all', format: 'csv'});
+      expect(t.columns.find(c => c.key === 'account-currencyReturn')).toEqual(jasmine.objectContaining(
+        {header: 'Currency Return', group: 'Portfolio', digits: '.4-4', percent: true}));
+      expect(t.columns.find(c => c.key === 'account-currencyContribution')).toEqual(jasmine.objectContaining(
+        {header: 'Currency Contribution', group: 'Portfolio', percent: true}));
+      const equities = t.rows.find(r => r.values['name'] === 'Equities' && r.values['endDate'] === '2026-08-31');
+      expect(equities.values['account-currencyReturn']).toBe(-0.02);
+      expect(equities.values['account-currencyContribution']).toBe(-0.005);
+      // the benchmark rows in this data have no currency values
+      expect(equities.values['benchmark-currencyReturn']).toBeNull();
+      expect(component.metrics.map(m => m.key).slice(-2)).toEqual(['currencyReturn', 'currencyContribution']);
+
+      fixture.detectChanges();
+      const text = fixture.nativeElement.querySelector('.mat-mdc-table')?.textContent ?? '';
+      expect(text).toContain('Currency Return (%)');
+      expect(text).toContain('Currency Contribution (%)');
     });
 
     it('shows percentages with 4 decimals and amounts with 2', () => {
