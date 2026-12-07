@@ -130,8 +130,9 @@ describe('PmaHistoryComponent', () => {
   describe('export', () => {
     const row = (id: number, parentId: number, name: string, ror: number, endDate: string) =>
       ({id, parentId, name, startDate: endDate.slice(0, 8) + '01', endDate,
-        accountValues: {BaseTotalRor: ror, CompositeBeginWeight: id === 0 ? 100 : 50, CompositeBaseContribution: ror / 4},
-        benchmarkValues: {BaseTotalRor: ror / 2, CompositeBaseContribution: ror / 8}});
+        accountValues: {BaseTotalRor: ror, CompositeBeginWeight: id === 0 ? 100 : 50, CompositeBaseContribution: ror / 4,
+          CompositeLocalTotalRor: ror * 2, CompositeLocalContribution: ror / 2},
+        benchmarkValues: {BaseTotalRor: ror / 2, CompositeBaseContribution: ror / 8, CompositeLocalTotalRor: ror}});
     const periodTree = (end: string, total: number, equities: number, cash: number) =>
       [row(0, -1, 'Total', total, end), row(1, 0, 'Equities', equities, end), row(2, 0, 'Cash', cash, end)];
 
@@ -181,6 +182,27 @@ describe('PmaHistoryComponent', () => {
       fixture.detectChanges();
       const text = fixture.nativeElement.querySelector('.mat-mdc-table')?.textContent ?? '';
       expect(text).toContain('Contribution (%)');
+    });
+
+    it('shows local return and local contribution for the portfolio and benchmark, in percent', () => {
+      const t = component.buildExport({scope: 'all', format: 'csv'});
+      expect(t.columns.find(c => c.key === 'account-localReturn')).toEqual(jasmine.objectContaining(
+        {header: 'Local Return', group: 'Portfolio', digits: '.4-4', percent: true}));
+      expect(t.columns.find(c => c.key === 'account-localContribution')).toEqual(jasmine.objectContaining(
+        {header: 'Local Contribution', group: 'Portfolio', percent: true}));
+      expect(t.columns.find(c => c.key === 'benchmark-localReturn')?.group).toBe('Benchmark');
+      const equities = t.rows.find(r => r.values['name'] === 'Equities' && r.values['endDate'] === '2026-08-31');
+      expect(equities.values['account-localReturn']).toBe(0.04);
+      expect(equities.values['account-localContribution']).toBe(0.01);
+      expect(equities.values['benchmark-localReturn']).toBe(0.02);
+      // Placed after the base return and contribution
+      const keys = component.metrics.map(m => m.key);
+      expect(keys.slice(-4)).toEqual(['return', 'contribution', 'localReturn', 'localContribution']);
+
+      fixture.detectChanges();
+      const text = fixture.nativeElement.querySelector('.mat-mdc-table')?.textContent ?? '';
+      expect(text).toContain('Local Return (%)');
+      expect(text).toContain('Local Contribution (%)');
     });
 
     it('shows percentages with 4 decimals and amounts with 2', () => {
@@ -281,7 +303,7 @@ describe('PmaHistoryComponent', () => {
       expect(component.displayedColumns).toContain('account-emv');
       expect(component.displayedColumns).not.toContain('benchmark-emv');
       expect(component.filterColumns).not.toContain('filter-benchmark-emv');
-      expect(groupHeaders()).toEqual([['Portfolio', '7'], ['Benchmark', '6']]);
+      expect(groupHeaders()).toEqual([['Portfolio', String(component.metrics.length)], ['Benchmark', String(component.metrics.length - 1)]]);
       expect(headers().filter(h => h === 'EMV').length).toBe(1);
     });
 
@@ -289,7 +311,7 @@ describe('PmaHistoryComponent', () => {
       component.toggleGroup('benchmark');
       fixture.detectChanges();
       expect(component.displayedColumns.some(c => c.startsWith('benchmark-'))).toBeFalse();
-      expect(groupHeaders()).toEqual([['Portfolio', '7']]);
+      expect(groupHeaders()).toEqual([['Portfolio', String(component.metrics.length)]]);
       expect(component.groupVisibility('benchmark')).toBe('none');
 
       component.toggleColumn('benchmark', metric('return'));
