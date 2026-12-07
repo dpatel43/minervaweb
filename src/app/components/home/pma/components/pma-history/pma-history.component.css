@@ -144,3 +144,23 @@
     display: none;
   }
 }
+
+/* Column titles wrap onto more lines instead of being cut off with "...", whatever width the column has (the
+   resizable table keeps cells on one line; the sort header's inner elements come from Material, hence ::ng-deep) */
+:host ::ng-deep .mat-mdc-table.resizable-table .mat-mdc-header-row:not(.group-header-row):not(.filter-row) .mat-mdc-header-cell {
+  white-space: normal;
+  text-overflow: clip;
+  line-height: 1.25;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  vertical-align: bottom;
+}
+
+:host ::ng-deep .mat-mdc-table.resizable-table .mat-mdc-header-cell .mat-sort-header-content {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+:host ::ng-deep .mat-mdc-table.resizable-table .mat-mdc-header-cell.num .mat-sort-header-content {
+  text-align: right;
+}
