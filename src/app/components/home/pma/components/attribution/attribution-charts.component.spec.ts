@@ -14,7 +14,8 @@ describe('AttributionChartsComponent', () => {
   let fixture: ComponentFixture<AttributionChartsComponent>;
 
   const node = (key: string, name: string, a: number, s: number, i: number, children: AttributionNode[] = []): AttributionNode =>
-    ({key, name, row: {accountValues: {AllocationEffect: a, SelectionEffect: s, InteractionEffect: i, TotalEffect: a + s + i}}, children});
+    ({key, name, row: {accountValues: {AllocationEffect: a, SelectionEffect: s, InteractionEffect: i, CurrencyEffect: -0.1,
+        TotalEffect: a + s + i - 0.1}}, children});
   const it_ = node('1', 'Information Technology', -0.03, -2.92, -0.54);
   const energy = node('2', 'Energy', -0.62, 0.03, -0.02);
   const health = node('3', 'Health Care', -0.11, 0.88, -0.04);
@@ -31,13 +32,13 @@ describe('AttributionChartsComponent', () => {
     fixture.detectChanges();
   });
 
-  it('shows the row\'s three effects and their total', () => {
+  it('shows the row\'s four effects and their total', () => {
     expect(component.effects.map(e => [e.name, e.display])).toEqual(
-      [['Allocation', '(1.3200)'], ['Selection', '(1.7300)'], ['Interaction', '(0.7800)'], ['Total', '(3.8300)']]);
+      [['Allocation', '(1.3200)'], ['Selection', '(1.7300)'], ['Interaction', '(0.7800)'], ['Currency', '(0.1000)'], ['Total', '(3.9300)']]);
     expect(component.effects.every(e => e.negative)).toBeTrue();
-    expect(component.effects[3].emphasised).toBeTrue();
-    expect(component.effects[3].y).toBeGreaterThan(component.totalRuleY);
-    expect(component.totalRuleY).toBeGreaterThan(component.effects[2].y);
+    expect(component.effects[4].emphasised).toBeTrue();
+    expect(component.effects[4].y).toBeGreaterThan(component.totalRuleY);
+    expect(component.totalRuleY).toBeGreaterThan(component.effects[3].y);
   });
 
   it('ranks the segments by total effect, with the breakdown for the tooltip', () => {

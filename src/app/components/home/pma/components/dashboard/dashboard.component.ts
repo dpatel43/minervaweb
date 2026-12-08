@@ -39,7 +39,8 @@ export interface ReturnTile {
 const EFFECTS = [
   {field: 'AllocationEffect', label: 'Allocation'},
   {field: 'SelectionEffect', label: 'Selection'},
-  {field: 'InteractionEffect', label: 'Interaction'}
+  {field: 'InteractionEffect', label: 'Interaction'},
+  {field: 'CurrencyEffect', label: 'Currency'}
 ];
 
 /**
