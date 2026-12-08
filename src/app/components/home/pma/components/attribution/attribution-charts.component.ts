@@ -41,6 +41,7 @@ const EFFECTS = [
   {field: 'AllocationEffect', label: 'Allocation'},
   {field: 'SelectionEffect', label: 'Selection'},
   {field: 'InteractionEffect', label: 'Interaction'},
+  {field: 'CurrencyEffect', label: 'Currency'},
   {field: 'TotalEffect', label: 'Total'}
 ];
 

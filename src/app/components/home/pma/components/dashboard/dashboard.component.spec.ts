@@ -36,7 +36,8 @@ describe('DashboardComponent', () => {
   const day = (end: string, p: number, b: number | null) =>
     [{id: 0, parentId: -1, name: 'Total', endDate: end, accountValues: {BaseTotalRor: p}, benchmarkValues: b === null ? {} : {BaseTotalRor: b}}];
   const daily = {exportRows: {d1: day('2025-11-20', 0, null), d3: day('2025-11-24', -1, 1), d2: day('2025-11-21', 10, 10)}};
-  const fx = (a: number, s: number, i: number) => ({AllocationEffect: a, SelectionEffect: s, InteractionEffect: i, TotalEffect: a + s + i});
+  const fx = (a: number, s: number, i: number) => ({AllocationEffect: a, SelectionEffect: s, InteractionEffect: i, CurrencyEffect: -0.1,
+    TotalEffect: a + s + i - 0.1});
   const cumulative = {
     exportRows: {
       C: [
@@ -152,10 +153,11 @@ describe('DashboardComponent', () => {
   it('shows the period\'s effects and its top contributing and detracting segments', () => {
     component.buildAttribution(cumulative as any);
     expect(component.periodReturns).toEqual({portfolio: 2.7554, benchmark: 6.5947, excess: -3.8393});
-    expect(component.effects.map(e => e.label)).toEqual(['Allocation', 'Selection', 'Interaction', 'Total']);
-    expect(component.effects[3].value).toBeCloseTo(-3.83, 10);
+    expect(component.effects.map(e => e.label)).toEqual(['Allocation', 'Selection', 'Interaction', 'Currency', 'Total']);
+    expect(component.effects[3].value).toBeCloseTo(-0.1, 10);
+    expect(component.effects[4].value).toBeCloseTo(-3.93, 10);
     expect(component.contributors.map(c => c.label)).toEqual(['Health Care']);
     expect(component.detractors.map(c => c.label)).toEqual(['Information Technology', 'Energy']);
-    expect(component.detractors[0].detail).toBe('Allocation (0.03) · Selection (2.92) · Interaction (0.54)');
+    expect(component.detractors[0].detail).toBe('Allocation (0.03) · Selection (2.92) · Interaction (0.54) · Currency (0.10)');
   });
 });

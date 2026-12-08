@@ -20,8 +20,10 @@ describe('AttributionComponent', () => {
   let component: AttributionComponent;
   let fixture: ComponentFixture<AttributionComponent>;
 
+  // A currency effect of -0.1, split into currency allocation, selection and timing
   const effects = (alloc: number, sel: number, inter: number) =>
-    ({AllocationEffect: alloc, SelectionEffect: sel, InteractionEffect: inter, TotalEffect: alloc + sel + inter});
+    ({AllocationEffect: alloc, SelectionEffect: sel, InteractionEffect: inter, CurrencyEffect: -0.1, TotalEffect: alloc + sel + inter - 0.1,
+      CurrencyAllocation: -0.06, CurrencySelection: -0.01, CurrencyTiming: -0.03});
   const response = {
     exportRows: {
       'C_2025-11-20_2026-11-20': [
@@ -129,12 +131,13 @@ describe('AttributionComponent', () => {
     const cells = (row: HTMLElement) => Array.from(row.querySelectorAll('td')).map(td => td.textContent.trim());
     const it = cells(rows[1]);
     expect(it[0]).toBe('Information Technology');
-    // Weight: Portfolio, Benchmark, Active | Return: Portfolio, Benchmark, Excess | Allocation, Selection, Interaction, Total
+    // Weight: Portfolio, Benchmark, Active | Return: Portfolio, Benchmark, Excess
+    // | Attribution: Allocation, Selection, Interaction, Currency, Total | Currency: Allocation, Selection, Timing
     expect(component.showDates).toBeFalse();
     expect(it.slice(1)).toEqual(['40.6100', '34.7200', '5.8900', '5.1000', '13.3000', '(8.2000)',
-      '(0.0330)', '(2.9170)', '(0.5420)', '(3.4920)']);
-    expect(rows[1].querySelectorAll('td.negative').length).toBe(5);
-    expect(component.groups).toEqual(['Weight', 'Return', 'Attribution']);
+      '(0.0330)', '(2.9170)', '(0.5420)', '(0.1000)', '(3.5920)', '(0.0600)', '(0.0100)', '(0.0300)']);
+    expect(rows[1].querySelectorAll('td.negative').length).toBe(9);
+    expect(component.groups).toEqual(['Weight', 'Return', 'Attribution', 'Currency']);
   });
 
   it('shows the dates when the report has several periods', () => {
@@ -174,8 +177,8 @@ describe('AttributionComponent', () => {
     const cells = Array.from(energy.querySelectorAll('td')).map(td => td.textContent.trim());
     expect(cells[6]).toBe('0.0000');   // Excess
     expect(cells[8]).toBe('0.0000');   // Selection
-    // active weight, allocation, interaction and total; not the zeroed excess and selection
-    expect(energy.querySelectorAll('td.negative').length).toBe(4);
+    // active weight, allocation, interaction, total and the four currency columns; not the zeroed excess and selection
+    expect(energy.querySelectorAll('td.negative').length).toBe(8);
   });
 
   it('sorts segments by total effect among siblings', () => {
@@ -195,7 +198,9 @@ describe('AttributionComponent', () => {
 
     expect(table.title).toBe('Performance Attribution');
     expect(table.columns.map(c => c.header)).toEqual(
-      ['Name', 'Portfolio', 'Benchmark', 'Active', 'Portfolio', 'Benchmark', 'Excess', 'Allocation', 'Selection', 'Interaction', 'Total']);
+      ['Name', 'Portfolio', 'Benchmark', 'Active', 'Portfolio', 'Benchmark', 'Excess', 'Allocation', 'Selection', 'Interaction',
+        'Currency', 'Total', 'Allocation', 'Selection', 'Timing']);
+    expect(table.columns.slice(12).every(c => c.group === 'Currency')).toBeTrue();
     expect(table.columns.slice(1, 4).every(c => c.group === 'Weight')).toBeTrue();
     expect(table.columns.slice(1).every(c => c.percent)).toBeTrue();
     expect(table.details).toContain(['Benchmark', 'S&P 500']);

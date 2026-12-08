@@ -94,7 +94,13 @@ export class AttributionComponent {
     {key: 'allocation', label: 'Allocation', group: 'Attribution', source: 'account', field: 'AllocationEffect'},
     {key: 'selection', label: 'Selection', group: 'Attribution', source: 'account', field: 'SelectionEffect'},
     {key: 'interaction', label: 'Interaction', group: 'Attribution', source: 'account', field: 'InteractionEffect'},
-    {key: 'totalEffect', label: 'Total', group: 'Attribution', source: 'account', field: 'TotalEffect'}
+    // Allocation, selection and interaction are on local returns; the currency effect is the rest of the excess return
+    {key: 'currencyEffect', label: 'Currency', group: 'Attribution', source: 'account', field: 'CurrencyEffect'},
+    {key: 'totalEffect', label: 'Total', group: 'Attribution', source: 'account', field: 'TotalEffect'},
+    // The currency effect split: at the period's begin weights, and timing for changes in exposure during it
+    {key: 'currencyAllocation', label: 'Allocation', group: 'Currency', source: 'account', field: 'CurrencyAllocation'},
+    {key: 'currencySelection', label: 'Selection', group: 'Currency', source: 'account', field: 'CurrencySelection'},
+    {key: 'currencyTiming', label: 'Timing', group: 'Currency', source: 'account', field: 'CurrencyTiming'}
   ];
 
   /** Column groups of the header row above the titles, in table order */
