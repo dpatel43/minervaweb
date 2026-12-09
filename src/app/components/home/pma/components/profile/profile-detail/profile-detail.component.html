@@ -176,8 +176,21 @@
         <div class="card">
           <div class="card-header">Accounts <span class="text-body-secondary">({{ accountCount | number }})</span></div>
           <div class="card-body">
-            <div *ngIf="isNew; else accountEditor" class="text-body-secondary small">
-              Create the profile first, then add its accounts here.
+            <div *ngIf="isNew; else accountEditor">
+              <label class="form-label" for="copyAccountsFrom">Copy accounts from</label>
+              <select [formControl]="copyFrom" class="form-select" id="copyAccountsFrom">
+                <option [ngValue]="null">None: add accounts after saving</option>
+                <option *ngFor="let p of copySources" [ngValue]="p.profileId">
+                  {{ p.name }} ({{ p.accountCount | number }} {{ p.accountCount === 1 ? 'account' : 'accounts' }})
+                </option>
+              </select>
+              <div class="form-text" id="copyAccountsNote" role="note">
+                <ng-container *ngIf="copySource as source; else noCopy">
+                  The {{ source.accountCount | number }} {{ source.accountCount === 1 ? 'account' : 'accounts' }} of
+                  {{ source.name }} are copied when you save. You can add or remove accounts after that.
+                </ng-container>
+                <ng-template #noCopy>Or create the profile first, then add its accounts here.</ng-template>
+              </div>
             </div>
             <ng-template #accountEditor>
               <div class="row g-2 align-items-end">
