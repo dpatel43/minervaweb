@@ -1,4 +1,6 @@
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick, waitForAsync } from '@angular/core/testing';
+import {of} from 'rxjs';
+import {CacheService} from '../../../../services/cache.service';
 
 import { MinervaAutoCompleteComponent } from './minerva-auto-complete.component';
 import {MineraCommonModule} from '../../../common/minera-common.module';
@@ -43,4 +45,18 @@ describe('MinervaAutoCompleteComponent', () => {
     fixture.nativeElement.querySelector('input').dispatchEvent(new Event('blur'));
     expect(touched).toHaveBeenCalled();
   });
+
+  it('asks its search function instead of the cache when it has one', fakeAsync(() => {
+    const cache = spyOn(TestBed.inject(CacheService), 'findResults').and.returnValue(of([]));
+    const search = jasmine.createSpy('search').and.returnValue(of([{id: 100010, displayValue: 'GROWTH · Growth Equity'}]));
+    component.cacheName = 'accountCache';
+    component.search = search;
+
+    component.searchResultCtrl.setValue('gro');
+    tick(500);
+
+    expect(search).toHaveBeenCalledOnceWith('gro');
+    expect(cache).not.toHaveBeenCalled();
+    expect(component.filteredResults).toEqual([{id: 100010, displayValue: 'GROWTH · Growth Equity'}]);
+  }));
 });

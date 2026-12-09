@@ -12,6 +12,8 @@ import {MineraCommonModule} from '../../../common/minera-common.module';
 import {apiTestingProviders} from '../../../../testing/test-providers';
 import {HomeModule} from '../../home.module';
 import {AccountDetail} from '../data/account';
+import {AccountMembersComponent} from '../account-members/account-members.component';
+import {AccountMemberOfComponent} from '../account-member-of/account-member-of.component';
 import {AccountService} from '../services/account.service';
 import {AccountDetailComponent} from './account-detail.component';
 import {AlertService} from '../../../../services/alert.service';
@@ -21,6 +23,8 @@ describe('AccountDetailComponent', () => {
   let fixture: ComponentFixture<AccountDetailComponent>;
   let find: jasmine.Spy;
   let save: jasmine.Spy;
+  let findMembers: jasmine.Spy;
+  let findMemberOf: jasmine.Spy;
 
   const sp500: AccountDetail = {
     accountId: 100009, accountCode: 'SP500', accountName: 'S&P 500', accountTypeId: 'INDEX', styleId: 'LOW_CAP',
@@ -38,7 +42,7 @@ describe('AccountDetailComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [AccountDetailComponent],
+      declarations: [AccountDetailComponent, AccountMembersComponent, AccountMemberOfComponent],
       imports: [MineraCommonModule, HomeModule],
       providers: [...apiTestingProviders, provideNoopAnimations()]
     }).compileComponents();
@@ -50,6 +54,11 @@ describe('AccountDetailComponent', () => {
     spyOn(service, 'findAccountTypes').and.returnValue(of([
       {id: 'ACTY03', name: 'Composite'}, {id: 'ACTY01', name: 'Fund'}, {id: 'ACTY02', name: 'Fund of funds'}, {id: 'INDEX', name: 'Index'}]));
     spyOn(service, 'findCodes').and.returnValue(of([{id: 'DEFAULT', name: 'Default'}, {id: 'ASIA', name: 'Asia'}]));
+    spyOn(service, 'findCurrencies').and.returnValue(of([
+      {currencyId: 2, code: 'EUR', name: 'European Euro'}, {currencyId: 1, code: 'USD', name: 'US Dollar'}]));
+    const emptyPage = {content: [], totalElements: 0, totalPages: 0, last: true, first: true, size: 25, sort: '', numberOfElements: 0};
+    findMembers = spyOn(service, 'findMembers').and.returnValue(of(emptyPage));
+    findMemberOf = spyOn(service, 'findMemberOf').and.returnValue(of(emptyPage));
   });
 
   it('starts a new account as an active Fund with the Default codes and an editable code', () => {
@@ -59,8 +68,8 @@ describe('AccountDetailComponent', () => {
     expect(component.title).toBe('New account');
     expect(component.form.get('accountCode')!.enabled).toBeTrue();
     expect(component.form.getRawValue()).toEqual(jasmine.objectContaining(
-      {accountTypeId: 'ACTY01', styleId: 'DEFAULT', regionId: 'DEFAULT', returnTypeCode: 'DEFAULT', currency: null, active: true}));
-    expect(component.typeOptions.map(t => t.name)).toEqual(['Fund', 'Index']);
+      {accountTypeId: 'ACTY01', styleId: 'DEFAULT', regionId: 'DEFAULT', returnTypeCode: 'DEFAULT', currencyId: 0, active: true}));
+    expect(component.typeOptions.map(t => t.name)).toEqual(['Fund', 'Fund of funds', 'Index']);
     expect(component.canSave).toBeFalse();
   });
 
@@ -70,7 +79,7 @@ describe('AccountDetailComponent', () => {
     expect(find).toHaveBeenCalledOnceWith(100009);
     expect(component.title).toBe('SP500 · S&P 500');
     expect(component.form.get('accountCode')!.disabled).toBeTrue();
-    expect(component.form.value.currency).toEqual({id: 1, displayValue: 'US Dollar'});
+    expect(component.form.value.currencyId).toBe(1);
     expect(fixture.nativeElement.textContent).toContain('ID 100009');
   });
 
@@ -78,12 +87,12 @@ describe('AccountDetailComponent', () => {
     find.and.returnValue(of({...sp500, accountTypeId: 'ACTY03'}));
     create(100009);
 
-    expect(component.typeOptions.map(t => t.name)).toEqual(['Fund', 'Index', 'Composite']);
+    expect(component.typeOptions.map(t => t.name)).toEqual(['Fund', 'Fund of funds', 'Index', 'Composite']);
   });
 
   it('does not save until the fields are valid, and says why', () => {
     create(0);
-    component.form.patchValue({accountCode: 'new fund', accountName: 'x'.repeat(41), currency: 'US D'});
+    component.form.patchValue({accountCode: 'new fund', accountName: 'x'.repeat(41)});
     component.form.markAsDirty();
 
     component.save();
@@ -92,7 +101,7 @@ describe('AccountDetailComponent', () => {
     expect(save).not.toHaveBeenCalled();
     expect(component.check.error('accountCode')).toBe('Up to 20 capital letters, digits and _');
     expect(component.check.error('accountName')).toBe('At most 40 characters');
-    expect(component.check.error('currency')).toBe('Pick one from the list');
+    expect(component.check.error('currencyId')).toBe('Required');
   });
 
   it('upper-cases the code as it is typed', () => {
@@ -106,7 +115,7 @@ describe('AccountDetailComponent', () => {
 
   it('creates the account, then shows it as saved with the code locked', () => {
     create(0);
-    component.form.patchValue({accountCode: 'GROWTH_EQ', accountName: ' Growth Equity ', currency: {id: 1, displayValue: 'US Dollar'}});
+    component.form.patchValue({accountCode: 'GROWTH_EQ', accountName: ' Growth Equity ', currencyId: 1});
     component.form.markAsDirty();
 
     component.save();
@@ -205,5 +214,84 @@ describe('AccountDetailComponent', () => {
 
     create(0);
     expect(component.form.value.perfInceptionDate).toBeNull();
+  });
+
+  it('picks the base currency from a list of codes and names', () => {
+    create(100009);
+    fixture.detectChanges();
+
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector('#accountBaseCurrency');
+    expect(fixture.nativeElement.querySelector('label[for=accountBaseCurrency]').textContent.trim()).toBe('Base Currency');
+    expect(Array.from(select.options).map(o => o.textContent!.trim()))
+      .toEqual(['Pick a currency', 'EUR - European Euro', 'USD - US Dollar']);
+
+    component.form.patchValue({currencyId: 2});
+    component.form.markAsDirty();
+    component.save();
+    expect(save).toHaveBeenCalledOnceWith(jasmine.objectContaining({currencyId: 2}));
+  });
+
+  it("keeps an account's own currency as an option when it is no longer listed", () => {
+    find.and.returnValue(of({...sp500, currencyId: 99, currencyName: 'Old Currency'}));
+    create(100009);
+
+    expect(component.currencyOptions[0]).toEqual({currencyId: 99, code: '', name: 'Old Currency'});
+  });
+
+  it('shows the member funds of a fund of funds, and locks its type while it has some', () => {
+    find.and.returnValue(of({...sp500, accountTypeId: 'ACTY02', memberCount: 2, memberOfCount: 0}));
+    create(100009);
+    fixture.detectChanges();
+
+    expect(component.form.get('accountTypeId')!.disabled).toBeTrue();
+    expect(fixture.nativeElement.querySelector('#typeLock').textContent).toContain('Locked while this fund of funds has members.');
+    expect(fixture.nativeElement.querySelector('app-account-members')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-account-member-of')).toBeNull();
+    expect(findMembers).toHaveBeenCalledWith(100009, '', 0, 25);
+    expect(component.toDetail().accountTypeId).toBe('ACTY02');
+  });
+
+  it("unlocks a fund of funds' type once its last member is removed", () => {
+    find.and.returnValue(of({...sp500, accountTypeId: 'ACTY02', memberCount: 1}));
+    create(100009);
+
+    component.onMemberCountChange(0);
+
+    expect(component.form.get('accountTypeId')!.enabled).toBeTrue();
+  });
+
+  it('asks to save first when an account is turned into a fund of funds', () => {
+    find.and.returnValue(of({...sp500, accountTypeId: 'ACTY01'}));
+    create(100009);
+    component.form.patchValue({accountTypeId: 'ACTY02'});
+    fixture.detectChanges();
+
+    expect(component.memberAccountId).toBe(0);
+    expect(fixture.nativeElement.querySelector('app-account-members').textContent)
+      .toContain('Save the account as a Fund of funds first');
+  });
+
+  it('shows what a Fund is a member of, locks its type while it is one, and opens a fund of funds from there', () => {
+    find.and.returnValue(of({...sp500, accountTypeId: 'ACTY01', memberCount: 0, memberOfCount: 1}));
+    create(100010);
+    fixture.detectChanges();
+
+    expect(component.form.get('accountTypeId')!.disabled).toBeTrue();
+    expect(fixture.nativeElement.querySelector('app-account-member-of')).not.toBeNull();
+    expect(findMemberOf).toHaveBeenCalledWith(100009, 0, 25);
+
+    find.calls.reset();
+    find.and.returnValue(of({...sp500, accountId: 300001, accountCode: 'FOF_TEST', accountTypeId: 'ACTY02', memberCount: 1}));
+    component.openAccount(300001);
+
+    expect(find).toHaveBeenCalledOnceWith(300001);
+    expect(component.title).toContain('FOF_TEST');
+  });
+
+  it('shows no member card for an index', () => {
+    create(100009);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.detail-side')).toBeNull();
   });
 });

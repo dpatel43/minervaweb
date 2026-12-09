@@ -10,10 +10,10 @@ import {formatDate} from '@angular/common';
 import {AbstractControl, FormBuilder, FormGroup, UntypedFormControl, ValidationErrors, Validators} from '@angular/forms';
 import {Subscription} from 'rxjs';
 import {finalize} from 'rxjs/operators';
-import {FormCheck, FormValidators} from '../../common/form-validation/form-validation';
+import {FormCheck} from '../../common/form-validation/form-validation';
 import {
-  ACCOUNT_CODE_PATTERN, ACCOUNT_NAME_MAX_LENGTH, ASSET_CODE_GROUP, AccountDetail, AccountOption, EDITABLE_ACCOUNT_TYPES,
-  REGION_CODE_GROUP, RETURN_TYPE_CODE_GROUP, STYLE_CODE_GROUP
+  ACCOUNT_CODE_PATTERN, ACCOUNT_NAME_MAX_LENGTH, ASSET_CODE_GROUP, AccountDetail, AccountOption, CurrencyOption,
+  EDITABLE_ACCOUNT_TYPES, FUND_OF_FUNDS_TYPE, FUND_TYPE, REGION_CODE_GROUP, RETURN_TYPE_CODE_GROUP, STYLE_CODE_GROUP
 } from '../data/account';
 import {AccountService} from '../services/account.service';
 import {AlertService} from '../../../../services/alert.service';
@@ -53,6 +53,8 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
   assets: AccountOption[] = [];
   regions: AccountOption[] = [];
   returnTypes: AccountOption[] = [];
+  /** Every currency a user can pick, by code */
+  currencies: CurrencyOption[] = [];
 
   /** The account as last loaded or saved; null while a new one isn't saved yet */
   account: AccountDetail | null = null;
@@ -75,14 +77,17 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
       assetId: new UntypedFormControl('', [Validators.required]),
       regionId: new UntypedFormControl('', [Validators.required]),
       returnTypeCode: new UntypedFormControl('', [Validators.required]),
-      currency: new UntypedFormControl(null, [Validators.required, FormValidators.picked]),
+      /** The base currency: positions, transactions and returns are in it. 0 = none picked */
+      currencyId: new UntypedFormControl(0, [Validators.required, Validators.min(1)]),
       active: new UntypedFormControl(true),
       /** A Date, or null for every date */
       perfInceptionDate: new UntypedFormControl(null)
     });
     this.check = new FormCheck(this.form, [
       ['codeFormat', 'Up to 20 capital letters, digits and _'],
-      ['maxlength', `At most ${ACCOUNT_NAME_MAX_LENGTH} characters`]
+      ['maxlength', `At most ${ACCOUNT_NAME_MAX_LENGTH} characters`],
+      // the base currency's "none picked" (0)
+      ['min', 'Required']
     ]);
   }
 
@@ -95,6 +100,7 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
     this.subscriptions.add(this.accountService.findCodes(ASSET_CODE_GROUP).subscribe(options(o => this.assets = o)));
     this.subscriptions.add(this.accountService.findCodes(REGION_CODE_GROUP).subscribe(options(o => this.regions = o)));
     this.subscriptions.add(this.accountService.findCodes(RETURN_TYPE_CODE_GROUP).subscribe(options(o => this.returnTypes = o)));
+    this.subscriptions.add(this.accountService.findCurrencies().subscribe({next: c => this.currencies = c ?? [], error: () => undefined}));
     if (this.accountId) {
       this.load();
     } else {
@@ -119,7 +125,66 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
     return this.form.dirty && !this.saving && !this.loading;
   }
 
-  /** Fund and Index, plus the account's own type when it is one that can no longer be picked */
+  /** The picked currencies, plus the account's own when it isn't one a user can pick (e.g. hidden since) */
+  get currencyOptions(): CurrencyOption[] {
+    const id = this.account?.currencyId;
+    if (id && !this.currencies.some(c => c.currencyId === id)) {
+      return [{currencyId: id, code: '', name: this.account?.currencyName ?? String(id)}, ...this.currencies];
+    }
+    return this.currencies;
+  }
+
+  /** The type as the form has it now, saved or not */
+  get formType(): string {
+    return this.form.get('accountTypeId')!.value;
+  }
+
+  /** A fund of funds keeps its type while it has members, and a Fund while it is a member of a fund of funds */
+  get typeLockReason(): string | null {
+    if (this.account?.accountTypeId === FUND_OF_FUNDS_TYPE && (this.account.memberCount ?? 0) > 0) {
+      return 'Locked while this fund of funds has members.';
+    }
+    if (this.account?.accountTypeId === FUND_TYPE && (this.account.memberOfCount ?? 0) > 0) {
+      return 'Locked while this Fund is a member of a fund of funds.';
+    }
+    return null;
+  }
+
+  /** The Member funds card: for a fund of funds, or an account about to become one */
+  get showMembers(): boolean {
+    return this.formType === FUND_OF_FUNDS_TYPE;
+  }
+
+  /** Members can be changed once the account is saved as a fund of funds; 0 until then */
+  get memberAccountId(): number {
+    return this.account?.accountTypeId === FUND_OF_FUNDS_TYPE ? this.account.accountId : 0;
+  }
+
+  /** The Member of card: for a saved Fund */
+  get showMemberOf(): boolean {
+    return !!this.account && this.account.accountTypeId === FUND_TYPE;
+  }
+
+  onMemberCountChange(count: number): void {
+    if (this.account) {
+      this.account = {...this.account, memberCount: count};
+      this.changed = true;
+      this.updateTypeLock();
+    }
+  }
+
+  /** Opens another account (from Member of), after asking about unsaved edits */
+  openAccount(accountId: number): void {
+    if (this.confirmDiscard()) {
+      this.alerts.clear();
+      this.savedNote = '';
+      this.account = null;
+      this.accountId = accountId;
+      this.load();
+    }
+  }
+
+  /** Fund, Index and Fund of funds, plus the account's own type when it is one that can no longer be picked */
   get typeOptions(): AccountOption[] {
     const editable = this.accountTypes.filter(t => EDITABLE_ACCOUNT_TYPES.includes(t.id));
     const own = this.account?.accountTypeId;
@@ -157,7 +222,7 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
       assetId: value.assetId,
       regionId: value.regionId,
       returnTypeCode: value.returnTypeCode,
-      currency: value.currencyId ? {id: value.currencyId, displayValue: value.currencyName ?? String(value.currencyId)} : null,
+      currencyId: value.currencyId ?? 0,
       active: value.active,
       perfInceptionDate: value.perfInceptionDate ? localDate(value.perfInceptionDate) : null
     });
@@ -167,7 +232,17 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
     } else {
       code.enable({emitEvent: false});
     }
+    this.updateTypeLock();
     this.check.submitted = false;
+  }
+
+  private updateTypeLock(): void {
+    const type = this.form.get('accountTypeId')!;
+    if (this.typeLockReason) {
+      type.disable({emitEvent: false});
+    } else {
+      type.enable({emitEvent: false});
+    }
   }
 
   /** Codes are capitals: what's typed is upper-cased as it goes in */
@@ -193,7 +268,7 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
       assetId: v.assetId,
       regionId: v.regionId,
       returnTypeCode: v.returnTypeCode,
-      currencyId: v.currency?.id ?? 0,
+      currencyId: Number(v.currencyId) || 0,
       active: !!v.active,
       perfInceptionDate: v.perfInceptionDate ? formatDate(v.perfInceptionDate, 'yyyy-MM-dd', this.locale) : null,
       lastModifiedDate: this.account?.lastModifiedDate ?? null

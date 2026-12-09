@@ -1,0 +1,44 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="card">
+  <div class="card-header">Member of <span class="text-body-secondary">({{ total | number }})</span>
+    <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary ms-1" role="status"></span>
+  </div>
+  <div class="card-body">
+    <table *ngIf="rows.length; else none" class="table table-sm table-hover align-middle member-of-table">
+      <thead>
+      <tr>
+        <th scope="col">Fund of funds</th>
+        <th scope="col">Name</th>
+        <th scope="col">Start</th>
+        <th scope="col">End</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr *ngFor="let m of rows">
+        <td>
+          <a (click)="$event.preventDefault(); openAccount.emit(m.accountId)" href="#" title="Open this fund of funds">{{ m.accountCode?.trim() || m.accountId }}</a>
+        </td>
+        <td class="text-truncate" [title]="m.accountName">{{ m.accountName }}</td>
+        <td>{{ m.startDate | date: 'MM/dd/yyyy' }}</td>
+        <td>
+          <ng-container *ngIf="m.endDate; else open">{{ m.endDate | date: 'MM/dd/yyyy' }}</ng-container>
+          <ng-template #open><span class="text-body-secondary">Open</span></ng-template>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+    <mat-paginator (page)="onPage($event)" *ngIf="total > pageSizeOptions[0]" [length]="total" [pageIndex]="pageIndex"
+                   [pageSizeOptions]="pageSizeOptions" [pageSize]="pageSize" aria-label="Member of pages" showFirstLastButtons>
+    </mat-paginator>
+    <ng-template #none>
+      <div *ngIf="!loading" class="text-body-secondary small">Not a member of any fund of funds.</div>
+    </ng-template>
+    <div class="form-text mt-2">Funds of funds hold this Fund's holdings for these dates. Change them on the fund of funds.</div>
+  </div>
+</div>
