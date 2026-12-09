@@ -31,11 +31,15 @@ export class ProfileService {
     return this.httpService.get(`/api/profiles/${profileId}`);
   }
 
-  /** Creates a new profile (id 0) with PUT, or saves an existing one with POST, as the app's other screens do */
-  saveProfile(profile: ProfileDetail): Observable<ProfileDetail> {
-    return profile.profileId
-      ? this.httpService.post(`/api/profiles/${profile.profileId}`, profile)
-      : this.httpService.put('/api/profiles', profile);
+  /**
+   * Creates a new profile (id 0) with PUT, or saves an existing one with POST, as the app's other screens do. A new
+   * profile with copyAccountsFrom gets every account of that profile, copied by the API in the same save.
+   */
+  saveProfile(profile: ProfileDetail, copyAccountsFrom?: number | null): Observable<ProfileDetail> {
+    if (profile.profileId) {
+      return this.httpService.post(`/api/profiles/${profile.profileId}`, profile);
+    }
+    return this.httpService.put(copyAccountsFrom ? `/api/profiles?copyAccountsFrom=${copyAccountsFrom}` : '/api/profiles', profile);
   }
 
   /** One page of the profile's accounts, by code; text matches part of a code or name */

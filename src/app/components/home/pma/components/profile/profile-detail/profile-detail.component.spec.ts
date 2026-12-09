@@ -22,6 +22,7 @@ describe('ProfileDetailComponent', () => {
   let save: jasmine.Spy;
   let findAccounts: jasmine.Spy;
   let changeAccounts: jasmine.Spy;
+  let findProfiles: jasmine.Spy;
 
   const growthAccount = {accountId: 100010, accountCode: 'GROWTH', accountName: 'Growth Equity'};
   const page = (content: object[], totalElements = content.length) => of({content, totalElements} as any);
@@ -53,6 +54,9 @@ describe('ProfileDetailComponent', () => {
     save = spyOn(service, 'saveProfile').and.callFake((p: ProfileDetail) =>
       of({...p, profileId: p.profileId || 100002, systemRecord: false, hasResults: false, lastModifiedDate: '2026-11-30T11:00:00'}));
     findAccounts = spyOn(service, 'findProfileAccounts').and.returnValue(page([growthAccount]));
+    findProfiles = spyOn(service, 'findProfiles').and.returnValue(page([
+      {profileId: 100000, name: 'Account Security', profileTypeCode: 'DEFAULT', accountCount: 2123},
+      {profileId: 100001, name: 'Country and GICS Sector', profileTypeCode: 'CLASSIFICATION', accountCount: 102}]));
     changeAccounts = spyOn(service, 'changeProfileAccounts').and.returnValue(of({added: 1, removed: 0, accountCount: 2}));
     spyOn(service, 'findClassifications').and.returnValue(of([
       {classificationId: 1, alias: 'ACCOUNT', name: 'Account'}, {classificationId: 3, alias: 'COUNTRY', name: 'Country'},
@@ -118,7 +122,7 @@ describe('ProfileDetailComponent', () => {
     create(0);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#profileAccountPick')).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('Create the profile first, then add its accounts here.');
+    expect(fixture.nativeElement.textContent).toContain('Or create the profile first, then add its accounts here.');
     expect(findAccounts).not.toHaveBeenCalled();
 
     component.form.patchValue({name: ' Growth GICS ', description: 'By sector'});
@@ -130,11 +134,42 @@ describe('ProfileDetailComponent', () => {
     expect(save).toHaveBeenCalledOnceWith({
       profileId: 0, name: 'Growth GICS', description: 'By sector', profileTypeCode: 'CLASSIFICATION', levelIds: [1, 4, 2],
       categoryFieldIds: [5, 6, 7], securityFieldIds: [5], lastModifiedDate: null
-    });
+    }, undefined);
     expect(component.savedNote).toBe('Profile created');
     expect(findAccounts).toHaveBeenCalledOnceWith(100002, '', 0, 25);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#profileAccountPick')).toBeTruthy();
+  });
+
+  it("copies another profile's accounts into a new one when it is created", () => {
+    create(0);
+    expect(findProfiles).toHaveBeenCalledOnceWith({}, {page: 0, size: 1000, sort: 'name', direction: 'asc'});
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector('#copyAccountsFrom');
+    expect(Array.from(select.options).map(o => o.textContent!.trim().replace(/\s+/g, ' '))).toEqual([
+      'None: add accounts after saving', 'Account Security (2,123 accounts)', 'Country and GICS Sector (102 accounts)']);
+
+    component.copyFrom.setValue(100001);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#copyAccountsNote').textContent.replace(/\s+/g, ' '))
+      .toContain('The 102 accounts of Country and GICS Sector are copied when you save.');
+
+    save.and.callFake((p: ProfileDetail) => of({...p, profileId: 100002, accountCount: 102, lastModifiedDate: '2026-12-09T11:00:00'}));
+    component.form.patchValue({name: 'Copy', description: 'Copied accounts'});
+    component.form.markAsDirty();
+    component.save();
+
+    expect(save).toHaveBeenCalledOnceWith(jasmine.objectContaining({profileId: 0, name: 'Copy'}), 100001);
+    expect(component.savedNote).toBe('Profile created with 102 accounts from Country and GICS Sector');
+    expect(component.accountCount).toBe(102);
+    expect(findAccounts).toHaveBeenCalledOnceWith(100002, '', 0, 25);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#copyAccountsFrom')).toBeNull();
+  });
+
+  it('does not offer a copy when editing an existing profile', () => {
+    create(100001);
+    expect(findProfiles).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('#copyAccountsFrom')).toBeNull();
   });
 
   it('sends the loaded last-modified time back with an update, and no accounts', () => {

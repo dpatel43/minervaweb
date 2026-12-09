@@ -14,7 +14,7 @@ import {FormCheck, FormValidators} from '../../../../common/form-validation/form
 import {AlertService} from '../../../../../../services/alert.service';
 import {
   ClassificationOption, LEAF_ALIAS, levelLabel, PROFILE_DESCRIPTION_MAX_LENGTH, PROFILE_NAME_MAX_LENGTH, PROFILE_TYPES,
-  ProfileAccount, ProfileAccountsChange, ProfileDetail, ProfileFieldOption, ROOT_ALIAS
+  ProfileAccount, ProfileAccountsChange, ProfileDetail, ProfileFieldOption, ProfileRow, ROOT_ALIAS
 } from '../../../data/profile';
 import {ProfileService} from '../../../services/profile.service';
 
@@ -45,6 +45,10 @@ export class ProfileDetailComponent implements OnInit, OnDestroy {
   /** Filters the account table by part of a code or name */
   readonly accountFilter = new UntypedFormControl('');
   readonly accountPageSizeOptions = [25, 50, 100];
+  /** A new profile only: the profile whose accounts it gets when it is created (an id, or null for none) */
+  readonly copyFrom = new UntypedFormControl(null);
+  /** The profiles a new one can copy its accounts from; profiles are few, unlike accounts */
+  copySources: ProfileRow[] = [];
 
   classifications: ClassificationOption[] = [];
   fields: ProfileFieldOption[] = [];
@@ -119,7 +123,21 @@ export class ProfileDetailComponent implements OnInit, OnDestroy {
       this.load();
     } else {
       this.show(null);
+      this.loadCopySources();
     }
+  }
+
+  private loadCopySources(): void {
+    this.subscriptions.add(this.profileService.findProfiles({}, {page: 0, size: 1000, sort: 'name', direction: 'asc'}).subscribe({
+      next: page => this.copySources = page?.content ?? [],
+      error: () => undefined
+    }));
+  }
+
+  /** The picked profile to copy accounts from, if any */
+  get copySource(): ProfileRow | undefined {
+    const id = Number(this.copyFrom.value);
+    return id ? this.copySources.find(p => p.profileId === id) : undefined;
   }
 
   ngOnDestroy(): void {
@@ -413,14 +431,18 @@ export class ProfileDetailComponent implements OnInit, OnDestroy {
       return;
     }
     this.saving = true;
-    this.profileService.saveProfile(this.toDetail())
+    const created = this.isNew;
+    const copied = created ? this.copySource : undefined;
+    this.profileService.saveProfile(this.toDetail(), copied?.profileId)
       .pipe(finalize(() => this.saving = false))
       .subscribe({
         next: saved => {
-          const created = this.isNew;
           this.show(saved);
+          this.copyFrom.reset(null);
           this.changed = true;
-          this.savedNote = created ? 'Profile created' : 'Changes saved';
+          this.savedNote = !created ? 'Changes saved'
+            : copied ? `Profile created with ${(saved.accountCount ?? 0).toLocaleString()} accounts from ${copied.name}`
+              : 'Profile created';
         },
         // the page alert shows the API's message, e.g. a name that is taken or a newer save by someone else
         error: () => undefined
