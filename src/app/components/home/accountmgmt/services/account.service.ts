@@ -13,7 +13,10 @@ import {HttpService} from '../../../../services/http.service';
 import {CacheService} from '../../../../services/cache.service';
 import {CacheResult} from '../../../../models/cache-result';
 import {Page} from '../../../../models/page';
-import {ACCOUNT_SEARCH_KEYS, AccountDetail, AccountOption, AccountPageRequest, AccountRow, AccountSearch} from '../data/account';
+import {
+  ACCOUNT_SEARCH_KEYS, AccountDetail, AccountMember, AccountMembersChange, AccountMembersChanged, AccountOption,
+  AccountPageRequest, AccountRow, AccountSearch, CurrencyOption, FUND_TYPE
+} from '../data/account';
 
 @Injectable({
   providedIn: 'root'
@@ -47,6 +50,38 @@ export class AccountService {
   findCodes(codeGroup: string): Observable<AccountOption[]> {
     return this.cacheService.findStaticCodes(codeGroup).pipe(
       map((codes: CacheResult<string>[]) => (codes ?? []).map(c => ({id: c.id.trim(), name: c.displayValue}))));
+  }
+
+  /** One page of a fund of funds' membership periods; text matches part of a member's code or name */
+  findMembers(accountId: number, text: string, page: number, size: number): Observable<Page<AccountMember>> {
+    let params = new HttpParams().append('page', String(page)).append('size', String(size));
+    if (text?.trim()) {
+      params = params.append('text', text.trim());
+    }
+    return this.httpService.get(`/api/accounts/${accountId}/members`, params);
+  }
+
+  /** Adds, re-dates and removes membership periods as one change */
+  changeMembers(accountId: number, change: AccountMembersChange): Observable<AccountMembersChanged> {
+    return this.httpService.post(`/api/accounts/${accountId}/members`, change);
+  }
+
+  /** One page of the funds of funds an account is, or was, a member of */
+  findMemberOf(accountId: number, page: number, size: number): Observable<Page<AccountMember>> {
+    return this.httpService.get(`/api/accounts/${accountId}/member-of`,
+      new HttpParams().append('page', String(page)).append('size', String(size)));
+  }
+
+  /** Active Fund accounts matching the text, as picker suggestions ("CODE · Name"); only Funds can be members */
+  findFunds(text: string): Observable<CacheResult<number>[]> {
+    const search: AccountSearch = {text: text?.trim() || undefined, accountTypeId: FUND_TYPE, status: 'active'};
+    return this.findAccounts(search, {page: 0, size: 20, sort: '', direction: ''}).pipe(
+      map(page => (page?.content ?? []).map(a => ({id: a.accountId, displayValue: `${a.accountCode?.trim()} · ${a.accountName}`}))));
+  }
+
+  /** Every currency a user can pick, by code */
+  findCurrencies(): Observable<CurrencyOption[]> {
+    return this.httpService.get('/api/currencies');
   }
 
   /** The search fields that are set as query parameters, plus Spring's page, size and sort=field,direction */

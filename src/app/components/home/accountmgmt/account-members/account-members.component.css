@@ -1,0 +1,38 @@
+.form-label.required::after {
+  content: ' *';
+  color: var(--bs-form-invalid-color);
+}
+
+.field-error {
+  color: var(--bs-form-invalid-color);
+  margin-top: 2px;
+  line-height: 1.2;
+}
+
+.member-table {
+  table-layout: fixed;
+}
+
+/* fixed widths, so the columns don't move from page to page */
+.member-table th:nth-child(1) {
+  width: 100px;
+}
+
+.member-table th:nth-child(3), .member-table th:nth-child(4) {
+  width: 90px;
+}
+
+/* an edited row's datepickers need more room */
+.member-table:has(tr.editing) th:nth-child(3), .member-table:has(tr.editing) th:nth-child(4) {
+  width: 140px;
+}
+
+.member-table th:nth-child(5) {
+  width: 125px;
+}
+
+.member-status {
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+}

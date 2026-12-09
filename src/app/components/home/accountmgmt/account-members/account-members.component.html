@@ -1,0 +1,134 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="card">
+  <div class="card-header">Member funds <span class="text-body-secondary">({{ memberCount | number }})</span></div>
+  <div class="card-body">
+    <div *ngIf="isNew; else memberEditor" class="text-body-secondary small">
+      Save the account as a Fund of funds first, then add its member funds here.
+    </div>
+    <ng-template #memberEditor>
+      <form (ngSubmit)="add()" [formGroup]="addForm" class="row g-2 align-items-start add-row">
+        <div class="col-12">
+          <label class="form-label required" for="memberFundPick">Add a Fund</label>
+          <app-minerva-auto-complete [invalid]="addCheck.invalid('fund')" [search]="findFunds" formControlName="fund"
+                                     inputId="memberFundPick" placeholder="Search Fund">
+          </app-minerva-auto-complete>
+          <div *ngIf="addCheck.error('fund') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
+        <div class="col">
+          <label class="form-label required" for="memberStart">Start</label>
+          <div class="input-group flex-nowrap date-input">
+            <input [class.is-invalid]="addCheck.invalid('start')" [matDatepicker]="addStart" class="form-control"
+                   formControlName="start" id="memberStart" placeholder="MM/DD/YYYY">
+            <mat-datepicker-toggle [for]="addStart"></mat-datepicker-toggle>
+            <mat-datepicker #addStart></mat-datepicker>
+          </div>
+          <div *ngIf="addCheck.error('start') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
+        <div class="col">
+          <label class="form-label" for="memberEnd">End</label>
+          <div class="input-group flex-nowrap date-input">
+            <input [class.is-invalid]="addCheck.invalid('end')" [matDatepicker]="addEnd" [min]="addForm.get('start')!.value"
+                   class="form-control" formControlName="end" id="memberEnd" placeholder="Open">
+            <mat-datepicker-toggle [for]="addEnd"></mat-datepicker-toggle>
+            <mat-datepicker #addEnd></mat-datepicker>
+          </div>
+          <div *ngIf="addCheck.error('end') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
+        <div class="col-auto">
+          <label aria-hidden="true" class="form-label invisible d-block">Add</label>
+          <button [disabled]="busy" class="btn btn-primary" id="memberAdd" type="submit">
+            <i aria-hidden="true" class="bi bi-plus-lg me-1"></i>Add
+          </button>
+        </div>
+      </form>
+
+      <div class="row g-2 align-items-end mt-1">
+        <div class="col">
+          <label class="form-label" for="memberFilter">Find in this fund of funds</label>
+          <input [formControl]="filter" class="form-control" id="memberFilter" placeholder="Code or name" type="search">
+        </div>
+        <div class="col-auto member-status">
+          <span *ngIf="loading || busy" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary"
+                role="status"></span>
+          <span *ngIf="note && !busy" class="text-success small" id="memberNote" role="status">{{ note }}</span>
+        </div>
+      </div>
+
+      <table *ngIf="rows.length; else noMembers" class="table table-sm table-hover align-middle mt-2 member-table">
+        <thead>
+        <tr>
+          <th scope="col">Code</th>
+          <th scope="col">Name</th>
+          <th scope="col">Start</th>
+          <th scope="col">End</th>
+          <th class="text-end" scope="col"><span class="visually-hidden">Actions</span></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr *ngFor="let m of rows" [class.editing]="editingId === m.configId">
+          <td>{{ m.accountCode?.trim() || m.accountId }}</td>
+          <td class="text-truncate" [title]="m.accountName">{{ m.accountName }}</td>
+          <ng-container *ngIf="editingId !== m.configId; else editDates">
+            <td>{{ m.startDate | date: 'MM/dd/yyyy' }}</td>
+            <td>
+              <ng-container *ngIf="m.endDate; else open">{{ m.endDate | date: 'MM/dd/yyyy' }}</ng-container>
+              <ng-template #open><span class="text-body-secondary">Open</span></ng-template>
+            </td>
+            <td class="text-end text-nowrap">
+              <button (click)="edit(m)" [attr.aria-label]="'Change the dates of ' + label(m)" [disabled]="busy"
+                      class="btn btn-sm btn-outline-secondary me-1" title="Change the dates" type="button">Edit
+              </button>
+              <button (click)="remove(m)" [attr.aria-label]="'Remove ' + label(m)" [disabled]="busy"
+                      class="btn btn-sm btn-outline-danger" title="Take this Fund out of the fund of funds" type="button">Remove
+              </button>
+            </td>
+          </ng-container>
+          <ng-template #editDates>
+            <td [formGroup]="editForm">
+              <div class="input-group input-group-sm flex-nowrap date-input">
+                <input [attr.aria-label]="'Start of ' + label(m)" [class.is-invalid]="editCheck.invalid('start')"
+                       [matDatepicker]="editStart" class="form-control" formControlName="start" placeholder="MM/DD/YYYY">
+                <mat-datepicker-toggle [for]="editStart"></mat-datepicker-toggle>
+                <mat-datepicker #editStart></mat-datepicker>
+              </div>
+              <div *ngIf="editCheck.error('start') as message" class="small field-error" role="alert">{{ message }}</div>
+            </td>
+            <td [formGroup]="editForm">
+              <div class="input-group input-group-sm flex-nowrap date-input">
+                <input [attr.aria-label]="'End of ' + label(m)" [class.is-invalid]="editCheck.invalid('end')"
+                       [matDatepicker]="editEnd" [min]="editForm.get('start')!.value" class="form-control" formControlName="end"
+                       placeholder="Open">
+                <mat-datepicker-toggle [for]="editEnd"></mat-datepicker-toggle>
+                <mat-datepicker #editEnd></mat-datepicker>
+              </div>
+              <div *ngIf="editCheck.error('end') as message" class="small field-error" role="alert">{{ message }}</div>
+            </td>
+            <td class="text-end text-nowrap">
+              <button (click)="saveEdit(m)" [disabled]="busy" class="btn btn-sm btn-primary me-1" type="button">Save</button>
+              <button (click)="cancelEdit()" [disabled]="busy" class="btn btn-sm btn-outline-secondary" type="button">Cancel</button>
+            </td>
+          </ng-template>
+        </tr>
+        </tbody>
+      </table>
+      <mat-paginator (page)="onPage($event)" *ngIf="total > pageSizeOptions[0]" [length]="total" [pageIndex]="pageIndex"
+                     [pageSizeOptions]="pageSizeOptions" [pageSize]="pageSize" aria-label="Member pages" showFirstLastButtons>
+      </mat-paginator>
+      <ng-template #noMembers>
+        <div *ngIf="!loading" class="text-body-secondary small mt-2">
+          {{ memberCount && filter.value?.trim() ? 'No member matches.' : 'No member funds yet: this fund of funds holds nothing.' }}
+        </div>
+      </ng-template>
+    </ng-template>
+    <div class="form-text mt-2">A fund of funds holds all of each member's holdings from its start date to its end date
+      (both included); leave the end empty while it stays in. Only Funds can be members, and one Fund's periods can't
+      overlap. Adding, changing or removing a member is saved at once.
+    </div>
+  </div>
+</div>

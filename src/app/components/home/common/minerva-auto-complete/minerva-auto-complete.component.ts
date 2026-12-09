@@ -11,6 +11,7 @@ import {ControlValueAccessor, NG_VALUE_ACCESSOR, UntypedFormControl} from "@angu
 import {CacheResult} from "../../../../models/cache-result";
 import {debounceTime, finalize, switchMap, tap} from "rxjs/operators";
 import {CacheService} from "../../../../services/cache.service";
+import {Observable} from "rxjs";
 
 @Component({
   selector: 'app-minerva-auto-complete',
@@ -65,6 +66,12 @@ export class MinervaAutoCompleteComponent<T> implements OnInit, ControlValueAcce
   /** Shows the input with the invalid style; the form decides when */
   @Input() invalid = false;
 
+  /**
+   * Finds the suggestions for the typed text instead of the cache named by cacheName, e.g. a filtered API list.
+   * When it is set, cacheName isn't used.
+   */
+  @Input() search?: (text: string) => Observable<CacheResult<T>[]>;
+
   @ViewChild(MatAutocompleteTrigger) private trigger: MatAutocompleteTrigger;
 
   /**
@@ -110,7 +117,7 @@ export class MinervaAutoCompleteComponent<T> implements OnInit, ControlValueAcce
           this.filteredResults = [];
           this.isLoading = true;
         }),
-        switchMap(value => this.cacheService.findResults(this.cacheName, value)
+        switchMap(value => (this.search ? this.search(typeof value === 'string' ? value : '') : this.cacheService.findResults(this.cacheName, value))
           .pipe(
             finalize(() => {
               this.isLoading = false

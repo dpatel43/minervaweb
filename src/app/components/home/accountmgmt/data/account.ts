@@ -84,11 +84,53 @@ export interface AccountDetail {
   createDate?: string | null;
   /** Sent back on save as loaded, so the API can tell whether someone else saved since */
   lastModifiedDate?: string | null;
+  /** Read only: a fund of funds' membership periods */
+  memberCount?: number;
+  /** Read only: the account's membership periods in funds of funds, at any time */
+  memberOfCount?: number;
 }
 
-/** Types the detail form can set; Composite and Fund of funds need child accounts, which can't be edited yet */
-export const EDITABLE_ACCOUNT_TYPES = ['ACTY01', 'INDEX'];
+export const FUND_TYPE = 'ACTY01';
+export const FUND_OF_FUNDS_TYPE = 'ACTY02';
+export const INDEX_TYPE = 'INDEX';
+/** Types the detail form can set; Composite needs child accounts, which can't be edited yet */
+export const EDITABLE_ACCOUNT_TYPES = [FUND_TYPE, INDEX_TYPE, FUND_OF_FUNDS_TYPE];
 export const RETURN_TYPE_CODE_GROUP = 'RETURN_TYPE';
 /** Codes are set once: feeds find accounts by code */
 export const ACCOUNT_CODE_PATTERN = /^[A-Z0-9_]{1,20}$/;
 export const ACCOUNT_NAME_MAX_LENGTH = 40;
+
+/**
+ * One fund of funds membership period (GET /api/accounts/{id}/members and /member-of), with the account on the
+ * other side: the member Fund in a fund of funds' list, the fund of funds in a Fund's "member of" list.
+ * Dates are yyyy-MM-dd and inclusive; a null end date means the member is still in.
+ */
+export interface AccountMember {
+  configId: number;
+  accountId: number;
+  accountCode: string;
+  accountName: string;
+  startDate: string;
+  endDate: string | null;
+}
+
+/** POST /api/accounts/{id}/members: applied as one change; dates are yyyy-MM-dd */
+export interface AccountMembersChange {
+  add?: { childAccountId: number, startDate: string, endDate: string | null }[];
+  update?: { configId: number, startDate: string, endDate: string | null }[];
+  remove?: number[];
+}
+
+export interface AccountMembersChanged {
+  added: number;
+  updated: number;
+  removed: number;
+  memberCount: number;
+}
+
+/** A currency a user can pick (GET /api/currencies) */
+export interface CurrencyOption {
+  currencyId: number;
+  code: string;
+  name: string;
+}

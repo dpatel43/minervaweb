@@ -6,12 +6,15 @@ import { AccountComponent } from './account/account.component';
 import { AccountListComponent } from './account-list/account-list.component';
 import { AccountDetailComponent } from './account-detail/account-detail.component';
 import { AccountmgmtComponent } from './accountmgmt.component';
+import {AccountMembersComponent} from './account-members/account-members.component';
+import {AccountMemberOfComponent} from './account-member-of/account-member-of.component';
 
 @NgModule({
-  declarations: [AccountmgmtComponent, AccountComponent, AccountListComponent, AccountDetailComponent],
+  declarations: [AccountmgmtComponent, AccountComponent, AccountListComponent, AccountDetailComponent, AccountMembersComponent,
+    AccountMemberOfComponent],
   imports: [
       MineraCommonModule,
-      // the currency autocomplete
+      // the account autocomplete
       HomeModule,
       AccountMgmtRoutingModule
   ]
