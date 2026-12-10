@@ -132,8 +132,19 @@ export class HomeComponent implements OnInit {
     this.menuGroups = [...top.values()].sort((a, b) => a.sequenceNumber - b.sequenceNumber);
   }
 
-  openModule(module: ModuleVO) {
-    this.tabService.open(this.moduleUrl(module), module.name);
+  /** Ctrl- or Cmd-click opens another tab of the screen when it is already open */
+  openModule(module: ModuleVO, event?: MouseEvent) {
+    const url = this.moduleUrl(module);
+    if ((event?.ctrlKey || event?.metaKey) && this.tabService.tabs.some(t => t.url === url)) {
+      this.tabService.openCopy(url);
+    } else {
+      this.tabService.open(url, module.name);
+    }
+  }
+
+  openCopy(tab: AppTab, event: Event) {
+    event.stopPropagation();
+    this.tabService.openCopy(tab.url);
   }
 
   /**

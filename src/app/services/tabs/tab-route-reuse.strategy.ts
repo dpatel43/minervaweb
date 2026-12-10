@@ -8,6 +8,7 @@
 import {Injectable} from '@angular/core';
 import {ActivatedRouteSnapshot, DetachedRouteHandle, RouteReuseStrategy} from '@angular/router';
 import {TabHandleStore} from './tab-handle-store';
+import {segmentText} from './tab-urls';
 
 /**
  * Keeps each open tab's screen alive while another tab is shown.
@@ -100,14 +101,14 @@ function isTabRoot(route: ActivatedRouteSnapshot): boolean {
   return !!parent?.routeConfig?.data?.['tabHost'];
 }
 
-/** Full URL of the screen shown by this route, including its child routes. */
+/** Full URL of the screen shown by this route, including its child routes and a copy's matrix parameter. */
 export function tabUrl(route: ActivatedRouteSnapshot): string {
   const segments: string[] = [];
   for (const r of route.pathFromRoot) {
-    segments.push(...r.url.map(s => s.path));
+    segments.push(...r.url.map(segmentText));
   }
   for (let child = route.firstChild; child; child = child.firstChild) {
-    segments.push(...child.url.map(s => s.path));
+    segments.push(...child.url.map(segmentText));
   }
   return '/' + segments.filter(Boolean).join('/');
 }
