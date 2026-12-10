@@ -17,7 +17,7 @@ import {IborLinkService} from '../../../../../services/ibor-link.service';
 
 import {PmaHistoryRequest} from '../../data/pma-history/pma-history-request';
 import {PmaExportService} from '../../services/pmaexport/pma-export.service';
-import {MatTreeFlatDataSource, MatTreeFlattener} from '@angular/material/tree';
+import {MatTreeFlattener} from '@angular/material/tree';
 import {PmaHistoryRow} from '../../data/pma-history/pma-history-row';
 import {PmaHistoryResponse} from '../../data/pma-history/pma-history-response';
 import {FlatTreeControl} from '@angular/cdk/tree';
@@ -26,7 +26,8 @@ import {ColumnWidths} from '../../../../common/column-resize.directive';
 import {Sort} from '@angular/material/sort';
 import {ChartPeriod, findWithParent, ReturnNode} from '../return-charts/pma-return-charts.component';
 import {
-  buildRowFilter, compareValues, countTree, FilterContext, filterTreeMatches, HiddenRowKinds, hideRowKinds, rowKindsPresent, sortTree
+  buildRowFilter, compareValues, countTree, FilterContext, filterTreeMatches, HiddenRowKinds, hideRowKinds, rowKindsPresent, showFlatTree,
+  sortTree, visibleFlatRows
 } from '../../../../common/tree-table.utils';
 import {
   buildExportFile, downloadBlob, ExportColumn, exportFileName, ExportRequest, exportValues, flattenForExport, isoDate,
@@ -125,7 +126,8 @@ export class PmaHistoryComponent {
 
   treeControl = new FlatTreeControl<ExampleFlatNode>(
     node => node.level, node => node.expandable);
-  dataSource: MatTreeFlatDataSource<any, any>;
+  /** The table's rows (see showFlatTree); null until a response is loaded */
+  dataSource: ExampleFlatNode[] | null;
 
   /** Tree as returned by the API; sorting and filtering always start from this */
   private sourceTree: PmaHistoryRowView[] = [];
@@ -597,7 +599,7 @@ export class PmaHistoryComponent {
     node => node.expandable, node => node.children);
 
   private convertResponse(pmaExportResponse: PmaHistoryResponse) {
-    this.dataSource = new MatTreeFlatDataSource(this.treeControl, this.treeFlattener);
+    this.dataSource = [];
 
     let rootTreeView = [];
     const byKey = new Map<string, PmaHistoryRowView>();
@@ -701,6 +703,7 @@ export class PmaHistoryComponent {
 
   toggle(node: ExampleFlatNode) {
     this.treeControl.toggle(node);
+    this.dataSource = visibleFlatRows(this.treeFlattener, this.treeControl);
     if (this.treeControl.isExpanded(node)) {
       this.collapsedKeys.delete(node.key);
     } else {
@@ -782,15 +785,12 @@ export class PmaHistoryComponent {
 
     this.visibleRows = countTree(tree);
     this.viewTree = tree;
-    this.dataSource.data = tree;
-    // Setting data fills treeControl.dataNodes. Expand everything except rows
-    // the user collapsed; while filtering, expand all so matches are visible.
-    for (const node of this.treeControl.dataNodes) {
-      if (filter || !this.collapsedKeys.has(node.key)) {
-        this.treeControl.expand(node);
-      }
-    }
+    // Expand everything except rows the user collapsed; while filtering, expand all so matches are visible
+    this.dataSource = showFlatTree(tree, this.treeFlattener, this.treeControl, node => filter || !this.collapsedKeys.has(node.key));
   }
+
+  /** Keeps a row's DOM when the rows are rebuilt (toggles, sort, filters): only rows that come or go are rendered */
+  readonly trackRow = (_: number, node: ExampleFlatNode) => node.key;
 
   /** Note under "Current view" in the export menu */
   get exportViewNote(): string {
