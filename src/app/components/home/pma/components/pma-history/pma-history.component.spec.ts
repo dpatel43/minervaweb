@@ -87,6 +87,67 @@ describe('PmaHistoryComponent', () => {
     expect(fixture.nativeElement.querySelector('.results-empty').textContent).toContain('select Retrieve');
   });
 
+  describe('rows', () => {
+    const row = (id: number, parentId: number, name: string, securityId?: number) =>
+      ({id, parentId, name, securityId, startDate: '2026-08-01', endDate: '2026-08-31', accountValues: {}, benchmarkValues: {}});
+    const names = () => [...fixture.nativeElement.querySelectorAll('tr.mat-mdc-row .tree-cell span')]
+      .map((s: HTMLElement) => s.textContent.trim());
+    const rowKindButton = (label: string): HTMLButtonElement =>
+      fixture.nativeElement.querySelector(`button.row-kind-toggle[aria-label="${label}"]`);
+
+    beforeEach(() => {
+      (component as any).convertResponse({
+        exportRows: {
+          '2026-08-31': [row(0, -1, 'Total'), row(1, 0, 'Equities'), row(2, 1, 'Apple', 101), row(3, 1, 'Microsoft', 102),
+            row(4, 0, 'Cash'), row(5, 4, 'USD Cash', 103)]
+        }
+      });
+      fixture.detectChanges();
+    });
+
+    it('shows every row expanded', () => {
+      expect(names()).toEqual(['Total', 'Equities', 'Apple', 'Microsoft', 'Cash', 'USD Cash']);
+    });
+
+    it('collapses and expands a row from its toggle', () => {
+      const toggle = () => {
+        fixture.nativeElement.querySelector('button[aria-label="Toggle Equities"]').click();
+        fixture.detectChanges();
+      };
+      toggle();
+      expect(names()).toEqual(['Total', 'Equities', 'Cash', 'USD Cash']);
+      toggle();
+      expect(names()).toEqual(['Total', 'Equities', 'Apple', 'Microsoft', 'Cash', 'USD Cash']);
+    });
+
+    it('hides and shows security and category rows, keeping a row the user collapsed collapsed', () => {
+      fixture.nativeElement.querySelector('button[aria-label="Toggle Cash"]').click();
+      fixture.detectChanges();
+
+      rowKindButton('Security rows').click();
+      fixture.detectChanges();
+      expect(names()).toEqual(['Total', 'Equities', 'Cash']);
+
+      rowKindButton('Security rows').click();
+      rowKindButton('Category rows').click();
+      fixture.detectChanges();
+      expect(names()).toEqual(['Total', 'Apple', 'Microsoft', 'USD Cash']);
+
+      rowKindButton('Category rows').click();
+      fixture.detectChanges();
+      expect(names()).toEqual(['Total', 'Equities', 'Apple', 'Microsoft', 'Cash']);
+    });
+
+    it('keeps the DOM of rows that stay when other rows are hidden', () => {
+      const apple = () => [...fixture.nativeElement.querySelectorAll('tr.mat-mdc-row')]
+        .find((r: HTMLElement) => r.textContent.includes('Apple'));
+      const before = apple();
+      rowKindButton('Category rows').click();
+      fixture.detectChanges();
+      expect(apple()).toBe(before);
+    });
+  });
+
   describe('charts', () => {
     const row = (id: number, parentId: number, name: string, ror: number, endDate: string) =>
       ({id, parentId, name, startDate: '2026-08-01', endDate, accountValues: {BaseTotalRor: ror}, benchmarkValues: {}});

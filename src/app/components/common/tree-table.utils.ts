@@ -5,10 +5,14 @@
  *
  */
 
+import {FlatTreeControl} from '@angular/cdk/tree';
+import {MatTreeFlattener} from '@angular/material/tree';
+
 /**
- * Helpers for sorting and filtering nested tree data before it is handed to a
- * MatTreeFlatDataSource. Both return new arrays and node copies; the source
- * tree is never mutated, so the original order can always be restored.
+ * Helpers for sorting and filtering nested tree data before it is flattened
+ * into a tree table's rows (showFlatTree). They return new arrays and node
+ * copies; the source tree is never mutated, so the original order can always
+ * be restored.
  */
 
 export interface TreeNode<T> {
@@ -206,4 +210,23 @@ export function compareValues(a: unknown, b: unknown, direction: 'asc' | 'desc')
     ? a - b
     : String(a).localeCompare(String(b), undefined, {sensitivity: 'base', numeric: true});
   return direction === 'asc' ? result : -result;
+}
+
+/**
+ * The rows a flat tree table shows for a nested tree: the tree flattened, with the rows `expand` accepts expanded and
+ * the descendants of the others left out. The table gets this plain array, not a MatTreeFlatDataSource: that data
+ * source renders the table again on every expansion change, so expanding thousands of rows one by one after
+ * setting its data rendered the table thousands of times (seconds for a 10-year security-level History).
+ */
+export function showFlatTree<T, F>(tree: T[], flattener: MatTreeFlattener<T, F>, control: FlatTreeControl<F>,
+                                   expand: (node: F) => boolean): F[] {
+  const flat = flattener.flattenNodes(tree ?? []);
+  control.dataNodes = flat;
+  control.expansionModel.setSelection(...flat.filter(node => control.isExpandable(node) && expand(node)));
+  return flattener.expandFlattenedNodes(flat, control);
+}
+
+/** The rows a flat tree table shows after a row was expanded or collapsed in `control` */
+export function visibleFlatRows<T, F>(flattener: MatTreeFlattener<T, F>, control: FlatTreeControl<F>): F[] {
+  return flattener.expandFlattenedNodes(control.dataNodes ?? [], control);
 }

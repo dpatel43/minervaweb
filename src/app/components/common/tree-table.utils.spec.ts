@@ -5,7 +5,9 @@
  *
  */
 
-import {hideRowKinds, rowKindsPresent} from './tree-table.utils';
+import {FlatTreeControl} from '@angular/cdk/tree';
+import {MatTreeFlattener} from '@angular/material/tree';
+import {hideRowKinds, rowKindsPresent, showFlatTree, visibleFlatRows} from './tree-table.utils';
 
 interface Node {
   name: string;
@@ -49,5 +51,36 @@ describe('hideRowKinds', () => {
     expect(rowKindsPresent([{name: 'Total', children: [{name: 'Apple', security: true}]}], isSecurity))
       .toEqual({categories: false, securities: true});
     expect(rowKindsPresent([{name: 'Total'}], isSecurity)).toEqual({categories: false, securities: false});
+  });
+});
+
+describe('showFlatTree', () => {
+  interface Nested { name: string; children?: Nested[] }
+  interface Flat { name: string; level: number; expandable: boolean }
+  const control = new FlatTreeControl<Flat>(n => n.level, n => n.expandable);
+  const flattener = new MatTreeFlattener<Nested, Flat>(
+    (n, level) => ({name: n.name, level, expandable: !!n.children?.length}), n => n.level, n => n.expandable, n => n.children);
+  const tree: Nested[] = [{name: 'Total', children: [{name: 'Equities', children: [{name: 'Apple'}]}, {name: 'Cash', children: [{name: 'USD'}]}]}];
+  const names = (rows: Flat[]) => rows.map(r => r.name);
+
+  it('expands the rows it is told to and leaves out the children of the others', () => {
+    expect(names(showFlatTree(tree, flattener, control, () => true))).toEqual(['Total', 'Equities', 'Apple', 'Cash', 'USD']);
+    expect(names(showFlatTree(tree, flattener, control, n => n.name !== 'Equities'))).toEqual(['Total', 'Equities', 'Cash', 'USD']);
+    expect(names(showFlatTree(tree, flattener, control, n => n.name !== 'Total'))).toEqual(['Total']);
+    expect(showFlatTree([], flattener, control, () => true)).toEqual([]);
+  });
+
+  it('changes the expanded rows in one step, so a table listening to them renders once', () => {
+    let changes = 0;
+    const subscription = control.expansionModel.changed.subscribe(() => changes++);
+    showFlatTree(tree, flattener, control, () => true);
+    subscription.unsubscribe();
+    expect(changes).toBe(1);
+  });
+
+  it('gives the rows to show after a row is toggled', () => {
+    showFlatTree(tree, flattener, control, () => true);
+    control.toggle(control.dataNodes.find(n => n.name === 'Cash')!);
+    expect(names(visibleFlatRows(flattener, control))).toEqual(['Total', 'Equities', 'Apple', 'Cash']);
   });
 });

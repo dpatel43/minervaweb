@@ -9,7 +9,7 @@ import {Component, Inject, LOCALE_ID} from '@angular/core';
 import {formatDate} from '@angular/common';
 import {FormBuilder, FormGroup, UntypedFormControl, Validators} from '@angular/forms';
 import {FormCheck, FormValidators, today} from '../../../common/form-validation/form-validation';
-import {MatTreeFlatDataSource, MatTreeFlattener} from '@angular/material/tree';
+import {MatTreeFlattener} from '@angular/material/tree';
 import {FlatTreeControl} from '@angular/cdk/tree';
 import {Sort} from '@angular/material/sort';
 import {finalize} from 'rxjs/operators';
@@ -17,7 +17,8 @@ import {formatValue} from '../../../../common/pipes/number-format';
 import {fixedDigits, loadDecimals, saveDecimals} from '../../../../common/decimals-control/decimals-control.component';
 import {ColumnWidths} from '../../../../common/column-resize.directive';
 import {
-  buildRowFilter, compareValues, countTree, FilterContext, filterTreeMatches, HiddenRowKinds, hideRowKinds, rowKindsPresent, sortTree
+  buildRowFilter, compareValues, countTree, FilterContext, filterTreeMatches, HiddenRowKinds, hideRowKinds, rowKindsPresent, showFlatTree,
+  sortTree, visibleFlatRows
 } from '../../../../common/tree-table.utils';
 import {
   buildExportFile, downloadBlob, ExportColumn, exportFileName, ExportRequest, exportValues, flattenForExport, isoDate,
@@ -129,7 +130,8 @@ export class AttributionComponent {
   readonly maxDate = today();
 
   treeControl = new FlatTreeControl<FlatNode>(node => node.level, node => node.expandable);
-  dataSource: MatTreeFlatDataSource<any, any>;
+  /** The table's rows (see showFlatTree); null until a response is loaded */
+  dataSource: FlatNode[] | null;
 
   /** Tree as returned by the API; sorting and filtering always start from this */
   private sourceTree: AttributionRowView[] = [];
@@ -275,7 +277,7 @@ export class AttributionComponent {
 
   /** One tree per period end date; the roots (id 0) are listed in period order */
   private convertResponse(response: PmaHistoryResponse) {
-    this.dataSource = new MatTreeFlatDataSource(this.treeControl, this.treeFlattener);
+    this.dataSource = [];
     const roots: AttributionRowView[] = [];
     for (const [period, rows] of Object.entries(response.exportRows ?? {}) as [string, PmaHistoryRow[]][]) {
       const byId = new Map<number, AttributionRowView>();
@@ -348,6 +350,7 @@ export class AttributionComponent {
 
   toggle(node: FlatNode) {
     this.treeControl.toggle(node);
+    this.dataSource = visibleFlatRows(this.treeFlattener, this.treeControl);
     if (this.treeControl.isExpanded(node)) {
       this.collapsedKeys.delete(node.key);
     } else {
@@ -449,13 +452,11 @@ export class AttributionComponent {
     }
     this.visibleRows = countTree(tree);
     this.viewTree = tree;
-    this.dataSource.data = tree;
-    for (const node of this.treeControl.dataNodes) {
-      if (rowFilter || !this.collapsedKeys.has(node.key)) {
-        this.treeControl.expand(node);
-      }
-    }
+    this.dataSource = showFlatTree(tree, this.treeFlattener, this.treeControl, node => !!rowFilter || !this.collapsedKeys.has(node.key));
   }
+
+  /** Keeps a row's DOM when the rows are rebuilt (toggles, sort, filters): only rows that come or go are rendered */
+  readonly trackRow = (_: number, node: FlatNode) => node.key;
 
   get exportViewNote(): string {
     return this.hasFilters || this.hidingRows ? `${this.visibleRows} of ${this.totalRows} rows, sorted as shown` : '';

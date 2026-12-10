@@ -135,7 +135,7 @@
 
       <div *ngIf="dataSource" class="report-split">
         <div class="report-split-table">
-          <table (matSortChange)="onSortChange($event)" [dataSource]="dataSource" [matSortActive]="sort.active"
+          <table (matSortChange)="onSortChange($event)" [dataSource]="dataSource" [trackBy]="trackRow" [matSortActive]="sort.active"
                  [matSortDirection]="sort.direction" [style.minWidth.px]="totalWidth"
                  class="grid-lines resizable-table" mat-table matSort>
             <colgroup>
