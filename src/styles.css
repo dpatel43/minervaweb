@@ -462,6 +462,18 @@ app-root {
   color: var(--bs-body-color);
 }
 
+/* "Open another" sits beside the close button; shown on the active tab and on hover so the strip stays quiet */
+.app-tab-copy {
+  font-size: 11px;
+  visibility: hidden;
+}
+
+.app-tab.active .app-tab-copy,
+.app-tab:hover .app-tab-copy,
+.app-tab-copy:focus-visible {
+  visibility: visible;
+}
+
 /* <router-outlet> renders nothing itself (screens are inserted after it), but as a
    flex item it would add an extra gap above every screen */
 .main-content > router-outlet {

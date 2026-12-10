@@ -11,6 +11,7 @@ import {BehaviorSubject, combineLatest, Observable} from 'rxjs';
 import {distinctUntilChanged, map} from 'rxjs/operators';
 import {TabService} from '../tabs/tab.service';
 import {AiContext} from './ai.service';
+import {segmentText} from '../tabs/tab-urls';
 
 /** What a screen shares with the assistant: its name (as the backend's prompt catalogue knows it) and selection */
 export interface ScreenContext {
@@ -53,7 +54,7 @@ export class AssistantContextService {
    * has moved to another tab.
    */
   static tabUrlOf(route: ActivatedRoute): string {
-    const parts = route.snapshot.pathFromRoot.map(r => r.url.map(s => s.path).join('/')).filter(p => p);
+    const parts = route.snapshot.pathFromRoot.map(r => r.url.map(segmentText).join('/')).filter(p => p);
     return '/' + parts.join('/');
   }
 

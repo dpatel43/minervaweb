@@ -24,7 +24,7 @@
           </a>
           <ul [attr.aria-labelledby]="'moduleGroup' + i" class="dropdown-menu">
             <li *ngFor="let module of moduleGroup.modules">
-              <a (click)="openModule(module); $event.preventDefault()" [attr.href]="'#' + moduleUrl(module)"
+              <a (click)="openModule(module, $event); $event.preventDefault()" [attr.href]="'#' + moduleUrl(module)"
                  class="dropdown-item">{{ module.name }}</a>
             </li>
             <ng-container *ngIf="subGroups.get(moduleGroup.id) as children">
@@ -38,7 +38,7 @@
                 </a>
                 <ul [class.show]="openSubGroup === child.id" class="dropdown-menu">
                   <li *ngFor="let module of child.modules">
-                    <a (click)="openSubGroup = null; openModule(module); $event.preventDefault()"
+                    <a (click)="openSubGroup = null; openModule(module, $event); $event.preventDefault()"
                        [attr.href]="'#' + moduleUrl(module)" class="dropdown-item">{{ module.name }}</a>
                   </li>
                 </ul>
@@ -88,6 +88,10 @@
        tabindex="0">
     <i *ngIf="!tab.closable" class="bi bi-house-door"></i>
     <span class="app-tab-title">{{ tab.title }}</span>
+    <!-- Another tab of the same screen, e.g. a second Performance History to compare two accounts -->
+    <button (click)="openCopy(tab, $event)" *ngIf="tab.copyable" [attr.aria-label]="'Open another ' + tab.title"
+            [title]="'Open another ' + tab.title" class="app-tab-close app-tab-copy" type="button">
+      <i class="bi bi-copy"></i></button>
     <button (click)="closeTab(tab, $event)" *ngIf="tab.closable" [attr.aria-label]="'Close ' + tab.title"
             class="app-tab-close" type="button"><i class="bi bi-x"></i></button>
   </div>

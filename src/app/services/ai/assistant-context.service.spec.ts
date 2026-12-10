@@ -15,7 +15,7 @@ describe('AssistantContextService', () => {
   let service: AssistantContextService;
   let active: ScreenContext | null;
 
-  const tab = (url: string): AppTab => ({url, title: url, closable: url !== '/home'});
+  const tab = (url: string): AppTab => ({url, title: url, closable: url !== '/home', copyable: false});
 
   beforeEach(() => {
     activeUrl = new BehaviorSubject('/home');
