@@ -112,4 +112,37 @@ describe('PMAExportComponent', () => {
       expect(table.details).toContain(['Benchmark', 'S&P 500']);
     });
   });
+
+  it('shows the income or principal part of the return when chosen, in the cells and the export', () => {
+    const response = {
+      exportRows: [{id: 0, parentId: -1, name: 'Total',
+        accountValues: {YTD: {BaseTotalRor: 2.5, CompositeIncomeTotalRor: 0.75, PrincipalTotalRor: 1.75}}, benchmarkValues: {}}]
+    };
+    spyOn(TestBed.inject(PmaExportService), 'runPmaSummaryExport').and.returnValue(of(response as any));
+    component.exportForm.patchValue({account: {id: 100010, displayValue: 'Growth Equity'}, profile: {id: 3, displayValue: 'Gics'},
+      end: new Date(2026, 10, 20)});
+    component.onSubmit();
+    fixture.detectChanges();
+    const ytdCell = () => {
+      const ytd = component.displayedColumns.indexOf('YTD');
+      return (fixture.nativeElement.querySelectorAll('tr.mat-mdc-row td')[ytd] as HTMLElement).textContent.trim();
+    };
+    expect(ytdCell()).toBe('2.5000');
+
+    const select = fixture.nativeElement.querySelector('select[aria-label="Return shown"]') as HTMLSelectElement;
+    select.value = 'income';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(ytdCell()).toBe('0.7500');
+    let table = component.buildExport({scope: 'all', format: 'csv'} as any);
+    expect(table.details).toContain(['Return', 'Income']);
+    expect(table.columns[1].group).toBe('Income Return');
+    expect(table.rows[0].values['YTD']).toBe(0.75);
+
+    component.onReturnTypeChange('principal');
+    fixture.detectChanges();
+    expect(ytdCell()).toBe('1.7500');
+    table = component.buildExport({scope: 'all', format: 'csv'} as any);
+    expect(table.rows[0].values['YTD']).toBe(1.75);
+  });
 });

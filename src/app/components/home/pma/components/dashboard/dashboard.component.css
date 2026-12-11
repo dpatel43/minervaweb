@@ -45,6 +45,14 @@
   color: var(--bs-body-color);
 }
 
+.tile-split {
+  margin: -2px 0 4px;
+  font-size: 0.8rem;
+  color: var(--app-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .tile-compare {
   display: grid;
   grid-template-columns: auto 1fr;

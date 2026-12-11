@@ -106,6 +106,14 @@
           <span *ngIf="hasFilters" aria-hidden="true" class="filter-count">{{ activeFilterCount }}</span>
         </button>
         <span aria-hidden="true" class="toolbar-divider"></span>
+        <label class="return-type" title="Total return, or its income part (dividends, coupons, accrued interest) or principal part; income + principal = total">
+          <span class="return-type-label">Return</span>
+          <select (change)="onReturnTypeChange($any($event.target).value)" [value]="returnType"
+                  aria-label="Return shown" class="form-select form-select-sm">
+            <option *ngFor="let t of returnTypes" [value]="t.key">{{ t.label }}</option>
+          </select>
+        </label>
+        <span aria-hidden="true" class="toolbar-divider"></span>
         <app-decimals-control (decimalsChange)="onPercentDecimalsChange($event)" [decimals]="percentDecimals"
                               label="Return columns"></app-decimals-control>
         <span aria-hidden="true" class="toolbar-divider"></span>
@@ -162,9 +170,9 @@
                   [class.group-start]="showBenchmark" arrowPosition="before" class="num" mat-header-cell
                   mat-sort-header>{{ showBenchmark ? 'Portfolio' : period.label + ' (%)' }}</th>
               <td *matCellDef="let data" mat-cell [class.group-start]="showBenchmark"
-                  [class.negative]="data.pmaExportRow.accountValues[period.key]?.BaseTotalRor < 0"
+                  [class.negative]="data.pmaExportRow.accountValues[period.key]?.[returnField] < 0"
                   class="num">
-                {{ data.pmaExportRow.accountValues[period.key]?.BaseTotalRor | numberValue:percentDigits }}
+                {{ data.pmaExportRow.accountValues[period.key]?.[returnField] | numberValue:percentDigits }}
               </td>
             </ng-container>
 
@@ -174,9 +182,9 @@
                   (resized)="saveColumnWidths()" arrowPosition="before" class="num" mat-header-cell
                   mat-sort-header>Benchmark</th>
               <td *matCellDef="let data" mat-cell
-                  [class.negative]="data.pmaExportRow.benchmarkValues?.[period.key]?.BaseTotalRor < 0"
+                  [class.negative]="data.pmaExportRow.benchmarkValues?.[period.key]?.[returnField] < 0"
                   class="num">
-                {{ data.pmaExportRow.benchmarkValues?.[period.key]?.BaseTotalRor | numberValue:percentDigits }}
+                {{ data.pmaExportRow.benchmarkValues?.[period.key]?.[returnField] | numberValue:percentDigits }}
               </td>
             </ng-container>
             <ng-container *ngFor="let period of periods" [matColumnDef]="'filter-' + benchmarkColumn(period.key)">

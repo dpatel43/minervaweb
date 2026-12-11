@@ -4,3 +4,21 @@
   flex: 1 1 auto;
   min-height: 0;
 }
+
+/* Return type picker in the toolbar: total, income or principal */
+.return-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.return-type-label {
+  color: var(--app-muted);
+}
+
+.return-type select {
+  width: auto;
+  min-width: 96px;
+}

@@ -76,6 +76,11 @@
         <div *ngFor="let t of tiles" class="card tile">
           <div class="tile-label">{{ t.label }}</div>
           <div [class.negative]="t.portfolio < 0" class="tile-value">{{ format(t.portfolio) }}</div>
+          <div *ngIf="t.income !== null || t.principal !== null" class="tile-split"
+               title="The portfolio return's income (dividends, coupons, accrued interest) and principal parts">
+            Income <span [class.negative]="t.income < 0">{{ format(t.income) }}</span>
+            · Principal <span [class.negative]="t.principal < 0">{{ format(t.principal) }}</span>
+          </div>
           <dl class="tile-compare">
             <dt>Benchmark</dt>
             <dd [class.negative]="t.benchmark < 0">{{ format(t.benchmark) }}</dd>

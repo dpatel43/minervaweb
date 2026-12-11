@@ -24,7 +24,8 @@ describe('DashboardComponent', () => {
   const summary = {
     exportRows: [
       {id: 0, parentId: -1, name: 'Total',
-        accountValues: {'1D': {BaseTotalRor: -4.1076, ExcessReturn: -0.4085}, ITD: {BaseTotalRor: 2.7554, ExcessReturn: -3.8393}},
+        accountValues: {'1D': {BaseTotalRor: -4.1076, ExcessReturn: -0.4085},
+          ITD: {BaseTotalRor: 2.7554, ExcessReturn: -3.8393, CompositeIncomeTotalRor: 1.1, PrincipalTotalRor: 1.6554}},
         benchmarkValues: {'1D': {BaseTotalRor: -3.6991}, ITD: {BaseTotalRor: 6.5947}}},
       {id: 1, parentId: 0, name: 'Energy',
         accountValues: {'1D': {CompositeBeginWeight: 1.0295}}, benchmarkValues: {'1D': {CompositeBeginWeight: 3.5648}}},
@@ -131,8 +132,11 @@ describe('DashboardComponent', () => {
   it('fills the tiles from the Total row, excess from the API', () => {
     component.buildTiles(summary as any);
     const itd = component.tiles.find(t => t.key === 'ITD');
-    expect(itd).toEqual({key: 'ITD', label: 'Since Inception', portfolio: 2.7554, benchmark: 6.5947, excess: -3.8393});
+    expect(itd).toEqual({key: 'ITD', label: 'Since Inception', portfolio: 2.7554, benchmark: 6.5947, excess: -3.8393,
+      income: 1.1, principal: 1.6554});
     expect(component.tiles.find(t => t.key === 'MTD').portfolio).toBeNull();
+    // results calculated before income existed have none: the tile leaves the line out
+    expect(component.tiles.find(t => t.key === '1D').income).toBeNull();
   });
 
   it('ranks the segments by active weight, leaving out ones neither side holds', () => {
