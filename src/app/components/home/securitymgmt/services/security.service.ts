@@ -11,7 +11,7 @@ import {Observable} from 'rxjs';
 import {HttpService} from '../../../../services/http.service';
 import {Page} from '../../../../models/page';
 import {
-  SECURITY_SEARCH_KEYS, SectorOption, SecurityDetail, SecurityPageRequest, SecurityRow, SecuritySearch, SecurityTypeOption
+  Coupon, SECURITY_SEARCH_KEYS, SectorOption, SecurityDetail, SecurityPageRequest, SecurityRow, SecuritySearch, SecurityTypeOption
 } from '../data/security';
 
 @Injectable({
@@ -35,6 +35,11 @@ export class SecurityService {
     return security.securityId
       ? this.httpService.post(`/api/securities/${security.securityId}`, security)
       : this.httpService.put('/api/securities', security);
+  }
+
+  /** A bond's coupons, worked out by the API from its saved terms */
+  findCoupons(securityId: number): Observable<Coupon[]> {
+    return this.httpService.get(`/api/securities/${securityId}/coupons`);
   }
 
   findSecurityTypes(): Observable<SecurityTypeOption[]> {

@@ -5,17 +5,38 @@
  *
  */
 
-import {Component, EventEmitter, Input, OnDestroy, OnInit, Output} from '@angular/core';
+import {Component, EventEmitter, Inject, Input, LOCALE_ID, OnDestroy, OnInit, Output} from '@angular/core';
+import {formatDate} from '@angular/common';
 import {AbstractControl, FormBuilder, FormGroup, UntypedFormControl, ValidationErrors, Validators} from '@angular/forms';
 import {Subscription} from 'rxjs';
 import {finalize} from 'rxjs/operators';
 import {FormCheck, FormValidators} from '../../common/form-validation/form-validation';
 import {AlertService} from '../../../../services/alert.service';
-import {SECURITY_NAME_MAX_LENGTH, SectorOption, SecurityDetail, SecurityTypeOption, TICKER_PATTERN} from '../data/security';
+import {
+  BOND_TYPE_ALIAS, BondTerms, Coupon, COUPON_FREQUENCIES, DAY_COUNTS, SECURITY_NAME_MAX_LENGTH, SectorOption, SecurityDetail,
+  SecurityTypeOption, TICKER_PATTERN
+} from '../data/security';
 import {SecurityService} from '../services/security.service';
 
 const tickerFormat = (control: AbstractControl): ValidationErrors | null =>
   control.value && !TICKER_PATTERN.test(control.value) ? {tickerFormat: true} : null;
+
+/** On the bond group: the maturity is after the issue date */
+const maturityAfterIssue = (group: AbstractControl): ValidationErrors | null => {
+  const issue = group.get('issueDate')?.value;
+  const maturity = group.get('maturityDate')?.value;
+  return issue instanceof Date && maturity instanceof Date && maturity <= issue ? {maturityOrder: true} : null;
+};
+
+/** On the bond group: a zero-coupon bond has a rate of 0, and a bond with coupons a rate above 0 */
+const rateMatchesFrequency = (group: AbstractControl): ValidationErrors | null => {
+  const rate = group.get('couponRate')?.value;
+  const frequency = group.get('couponFrequency')?.value;
+  if (rate === null || rate === '' || rate === undefined) {
+    return null;
+  }
+  return (Number(frequency) === 0) !== (Number(rate) === 0) ? {rateFrequency: true} : null;
+};
 
 /**
  * One security, new or existing, on the Security screen. The ticker is set once, on create, since feeds find
@@ -40,6 +61,11 @@ export class SecurityDetailComponent implements OnInit, OnDestroy {
 
   securityTypes: SecurityTypeOption[] = [];
   sectors: SectorOption[] = [];
+  readonly frequencies = COUPON_FREQUENCIES;
+  readonly dayCounts = DAY_COUNTS;
+  /** The saved bond's coupons, worked out by the API; empty for any other security */
+  coupons: Coupon[] = [];
+  couponsLoading = false;
 
   /** The security as last loaded or saved; null while a new one isn't saved yet */
   security: SecurityDetail | null = null;
@@ -50,9 +76,11 @@ export class SecurityDetailComponent implements OnInit, OnDestroy {
 
   private changed = false;
   private request?: Subscription;
+  private couponRequest?: Subscription;
   private readonly subscriptions = new Subscription();
 
-  constructor(formBuilder: FormBuilder, private securityService: SecurityService, private alerts: AlertService) {
+  constructor(formBuilder: FormBuilder, private securityService: SecurityService, private alerts: AlertService,
+              @Inject(LOCALE_ID) private locale: string) {
     this.form = formBuilder.group({
       ticker: new UntypedFormControl('', [Validators.required, tickerFormat]),
       securityName: new UntypedFormControl('', [Validators.required, Validators.maxLength(SECURITY_NAME_MAX_LENGTH)]),
@@ -60,20 +88,34 @@ export class SecurityDetailComponent implements OnInit, OnDestroy {
       sectorCode: new UntypedFormControl(''),
       country: new UntypedFormControl(null, [Validators.required, FormValidators.picked]),
       currency: new UntypedFormControl(null, [Validators.required, FormValidators.picked]),
-      active: new UntypedFormControl(true)
+      active: new UntypedFormControl(true),
+      // checked only for a bond: disabled for every other type
+      bond: formBuilder.group({
+        couponRate: new UntypedFormControl(null, [Validators.required, Validators.min(0), Validators.max(100)]),
+        couponFrequency: new UntypedFormControl(2, [Validators.required]),
+        dayCount: new UntypedFormControl(DAY_COUNTS[0], [Validators.required]),
+        issueDate: new UntypedFormControl(null, [Validators.required]),
+        firstCouponDate: new UntypedFormControl(null),
+        maturityDate: new UntypedFormControl(null, [Validators.required])
+      }, {validators: [maturityAfterIssue, rateMatchesFrequency]})
     });
     this.check = new FormCheck(this.form, [
       ['tickerFormat', 'Capitals, digits and . & _ -, up to 20'],
-      ['maxlength', `At most ${SECURITY_NAME_MAX_LENGTH} characters`]
+      ['maxlength', `At most ${SECURITY_NAME_MAX_LENGTH} characters`],
+      ['min', 'At least 0'],
+      ['max', 'At most 100']
     ]);
+    this.subscriptions.add(this.form.get('securityTypeId')!.valueChanges.subscribe(() => this.enableBond()));
   }
 
   ngOnInit(): void {
     // a message about another security's save doesn't apply here
     this.alerts.clear();
+    this.enableBond();
     this.subscriptions.add(this.securityService.findSecurityTypes().subscribe({
       next: types => {
         this.securityTypes = types ?? [];
+        this.enableBond();
         // a new security starts as the first type that can be set (Common Stock)
         if (!this.security && !this.form.get('securityTypeId')!.value) {
           this.form.get('securityTypeId')!.reset(this.typeOptions[0]?.securityTypeId ?? '');
@@ -91,6 +133,7 @@ export class SecurityDetailComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.request?.unsubscribe();
+    this.couponRequest?.unsubscribe();
     this.subscriptions.unsubscribe();
   }
 
@@ -106,12 +149,49 @@ export class SecurityDetailComponent implements OnInit, OnDestroy {
     return this.form.dirty && !this.saving && !this.loading;
   }
 
+  /** Whether the type picked is Bond, which has bond terms */
+  get isBond(): boolean {
+    const id = Number(this.form.get('securityTypeId')!.value);
+    return this.securityTypes.some(t => t.securityTypeId === id && t.alias === BOND_TYPE_ALIAS);
+  }
+
+  /** The bond's errors that belong to no one field, for under the dates */
+  get bondError(): string | null {
+    const group = this.form.get('bond')!;
+    if (!this.isBond || !(group.touched || this.check.submitted)) {
+      return null;
+    }
+    if (group.errors?.['maturityOrder']) {
+      return 'The maturity date must be after the issue date.';
+    }
+    if (group.errors?.['rateFrequency']) {
+      return 'A zero-coupon bond has a rate of 0, and a bond with coupons a rate above 0.';
+    }
+    return null;
+  }
+
+  /** Coupons still to be paid, from today */
+  get upcomingCoupons(): Coupon[] {
+    const today = formatDate(new Date(), 'yyyy-MM-dd', this.locale);
+    return this.coupons.filter(c => c.paymentDate >= today);
+  }
+
+  /** The bond's terms are checked only when the type is Bond */
+  private enableBond(): void {
+    const bond = this.form.get('bond')!;
+    if (this.isBond && bond.disabled) {
+      bond.enable({emitEvent: false});
+    } else if (!this.isBond && bond.enabled) {
+      bond.disable({emitEvent: false});
+    }
+  }
+
   /** The types that can be set, plus the security's own type when it is a system one */
   get typeOptions(): SecurityTypeOption[] {
     const editable = this.securityTypes.filter(t => t.editable);
     const own = this.security?.securityTypeId;
     if (own != null && !editable.some(t => t.securityTypeId === own)) {
-      editable.push(this.securityTypes.find(t => t.securityTypeId === own) ?? {securityTypeId: own, name: String(own), editable: false});
+      editable.push(this.securityTypes.find(t => t.securityTypeId === own) ?? {securityTypeId: own, alias: '', name: String(own), editable: false});
     }
     return editable;
   }
@@ -142,8 +222,18 @@ export class SecurityDetailComponent implements OnInit, OnDestroy {
       sectorCode: security?.sectorCode ?? '',
       country: security?.countryId ? {id: security.countryId, displayValue: security.countryName ?? String(security.countryId)} : null,
       currency: security?.currencyId ? {id: security.currencyId, displayValue: security.currencyName ?? String(security.currencyId)} : null,
-      active: security?.active ?? true
+      active: security?.active ?? true,
+      bond: {
+        couponRate: security?.bond?.couponRate ?? null,
+        couponFrequency: security?.bond?.couponFrequency ?? 2,
+        dayCount: security?.bond?.dayCount ?? DAY_COUNTS[0],
+        issueDate: security?.bond?.issueDate ? localDate(security.bond.issueDate) : null,
+        firstCouponDate: security?.bond?.firstCouponDate ? localDate(security.bond.firstCouponDate) : null,
+        maturityDate: security?.bond?.maturityDate ? localDate(security.bond.maturityDate) : null
+      }
     });
+    this.enableBond();
+    this.loadCoupons();
     const ticker = this.form.get('ticker')!;
     if (security) {
       ticker.disable({emitEvent: false});
@@ -151,6 +241,19 @@ export class SecurityDetailComponent implements OnInit, OnDestroy {
       ticker.enable({emitEvent: false});
     }
     this.check.submitted = false;
+  }
+
+  /** The saved bond's coupons; none for any other security */
+  private loadCoupons(): void {
+    this.couponRequest?.unsubscribe();
+    this.coupons = [];
+    if (!this.security?.securityId || !this.security.bond) {
+      return;
+    }
+    this.couponsLoading = true;
+    this.couponRequest = this.securityService.findCoupons(this.security.securityId)
+      .pipe(finalize(() => this.couponsLoading = false))
+      .subscribe({next: coupons => this.coupons = coupons ?? [], error: () => undefined});
   }
 
   /** Tickers are capitals: what's typed is upper-cased as it goes in */
@@ -176,7 +279,20 @@ export class SecurityDetailComponent implements OnInit, OnDestroy {
       countryId: v.country?.id ?? 0,
       currencyId: v.currency?.id ?? 0,
       active: !!v.active,
-      lastModifiedDate: this.security?.lastModifiedDate ?? null
+      lastModifiedDate: this.security?.lastModifiedDate ?? null,
+      bond: this.isBond ? this.toBond(v.bond) : null
+    };
+  }
+
+  private toBond(v: any): BondTerms {
+    const iso = (date: Date | null) => date ? formatDate(date, 'yyyy-MM-dd', this.locale) : null;
+    return {
+      couponRate: Number(v.couponRate),
+      couponFrequency: Number(v.couponFrequency),
+      dayCount: v.dayCount,
+      issueDate: iso(v.issueDate)!,
+      firstCouponDate: iso(v.firstCouponDate),
+      maturityDate: iso(v.maturityDate)!
     };
   }
 
@@ -216,4 +332,10 @@ export class SecurityDetailComponent implements OnInit, OnDestroy {
   private confirmDiscard(): boolean {
     return !this.form.dirty || window.confirm('Discard your changes to this security?');
   }
+}
+
+/** A yyyy-MM-dd date as local midnight, as the datepicker uses */
+function localDate(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
 }

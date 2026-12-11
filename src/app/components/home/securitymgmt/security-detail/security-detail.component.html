@@ -91,8 +91,100 @@
             <div *ngIf="check.error('currency') as message" class="small field-error" role="alert">{{ message }}</div>
           </div>
         </div>
-        <div class="form-text mt-2">Performance results group by sector and country when they are calculated, so a change
-          shows in them after the next calculation.</div>
+        <div class="form-text mt-2">Performance results group by sector, country and asset class (from the type: a bond is
+          Fixed Income) when they are calculated, so a change shows in them after the next calculation.</div>
+      </div>
+    </div>
+
+    <div *ngIf="isBond" class="card" formGroupName="bond">
+      <div class="card-header">Bond</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-6 col-md-3">
+            <label class="form-label required" for="couponRate">Coupon rate (%)</label>
+            <input [class.is-invalid]="check.invalid('bond.couponRate')" autocomplete="off" class="form-control" formControlName="couponRate"
+                   id="couponRate" max="100" min="0" placeholder="e.g. 4.25" step="0.001" type="number">
+            <div *ngIf="check.error('bond.couponRate') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label required" for="couponFrequency">Coupons a year</label>
+            <select class="form-select" formControlName="couponFrequency" id="couponFrequency">
+              <option *ngFor="let f of frequencies" [ngValue]="f.value">{{ f.label }}</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label required" for="dayCount">Day count</label>
+            <select class="form-select" formControlName="dayCount" id="dayCount">
+              <option *ngFor="let d of dayCounts" [ngValue]="d">{{ d }}</option>
+            </select>
+          </div>
+        </div>
+        <div class="row g-3 mt-0">
+          <div class="col-12 col-md-3">
+            <label class="form-label required" for="issueDate">Issue date</label>
+            <div class="input-group flex-nowrap date-input">
+              <input [class.is-invalid]="check.invalid('bond.issueDate')" [matDatepicker]="issuePicker" class="form-control"
+                     formControlName="issueDate" id="issueDate" placeholder="MM/DD/YYYY">
+              <mat-datepicker-toggle [for]="issuePicker"></mat-datepicker-toggle>
+              <mat-datepicker #issuePicker></mat-datepicker>
+            </div>
+            <div *ngIf="check.error('bond.issueDate') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-12 col-md-3">
+            <label class="form-label" for="firstCouponDate">First coupon date</label>
+            <div class="input-group flex-nowrap date-input">
+              <input [class.is-invalid]="check.invalid('bond.firstCouponDate')" [matDatepicker]="firstCouponPicker" class="form-control"
+                     formControlName="firstCouponDate" id="firstCouponDate" placeholder="MM/DD/YYYY">
+              <mat-datepicker-toggle [for]="firstCouponPicker"></mat-datepicker-toggle>
+              <mat-datepicker #firstCouponPicker></mat-datepicker>
+            </div>
+            <div *ngIf="check.error('bond.firstCouponDate') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-12 col-md-3">
+            <label class="form-label required" for="maturityDate">Maturity date</label>
+            <div class="input-group flex-nowrap date-input">
+              <input [class.is-invalid]="check.invalid('bond.maturityDate') || !!bondError" [matDatepicker]="maturityPicker"
+                     class="form-control" formControlName="maturityDate" id="maturityDate" placeholder="MM/DD/YYYY">
+              <mat-datepicker-toggle [for]="maturityPicker"></mat-datepicker-toggle>
+              <mat-datepicker #maturityPicker></mat-datepicker>
+            </div>
+            <div *ngIf="check.error('bond.maturityDate') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+        </div>
+        <div *ngIf="bondError" class="small field-error mt-2" role="alert">{{ bondError }}</div>
+        <div class="form-text mt-2">Coupons are paid on the maturity's day of the month, counted back from the maturity.
+          Leave the first coupon date empty unless the first coupon skips a regular date (a long first coupon). Coupons
+          and accrued interest are worked out from these terms.</div>
+
+        <div *ngIf="security?.bond && !form.dirty" class="mt-3">
+          <div class="coupons-title">
+            Coupons per 100 of face
+            <span *ngIf="couponsLoading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary ms-1" role="status"></span>
+            <span *ngIf="coupons.length" class="text-body-secondary small ms-2">
+              {{ coupons.length }} in all · {{ upcomingCoupons.length }} still to be paid
+            </span>
+          </div>
+          <div *ngIf="coupons.length" class="coupons-scroll">
+          <table class="table table-sm mb-0">
+            <thead>
+            <tr>
+              <th scope="col">Accrues from</th>
+              <th scope="col">Paid on</th>
+              <th class="num" scope="col">Amount</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr *ngFor="let c of coupons" [class.paid]="upcomingCoupons.indexOf(c) < 0">
+              <td>{{ c.accrualStart | date: 'MM/dd/yyyy' }}</td>
+              <td>{{ c.paymentDate | date: 'MM/dd/yyyy' }}</td>
+              <td class="num">{{ c.amount | number: '1.4-6' }}</td>
+            </tr>
+            </tbody>
+          </table>
+          </div>
+          <div *ngIf="!couponsLoading && !coupons.length" class="text-body-secondary small">No coupons: a zero-coupon bond
+            pays only its face at maturity.</div>
+        </div>
       </div>
     </div>
 

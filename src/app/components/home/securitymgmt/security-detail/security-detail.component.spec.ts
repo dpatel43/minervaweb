@@ -21,6 +21,15 @@ describe('SecurityDetailComponent', () => {
   let fixture: ComponentFixture<SecurityDetailComponent>;
   let find: jasmine.Spy;
   let save: jasmine.Spy;
+  let coupons: jasmine.Spy;
+
+  const note: SecurityDetail = {
+    securityId: 110001, ticker: 'UST_4.25_2034-11', securityName: 'US Treasury 4.25% 15 Nov 2034', securityTypeId: 4,
+    sectorCode: null, countryId: 1, countryName: 'United States Of America', currencyId: 1, currencyName: 'US Dollar',
+    active: true, lastModifiedDate: '2026-12-11T11:50:40',
+    bond: {couponRate: 4.25, couponFrequency: 2, dayCount: 'ACT/ACT', issueDate: '2024-11-15', firstCouponDate: null,
+      maturityDate: '2034-11-15'}
+  };
 
   const amd: SecurityDetail = {
     securityId: 103537, ticker: 'AMD', securityName: 'Advanced Micro Devices', securityTypeId: 1, sectorCode: '45',
@@ -48,7 +57,12 @@ describe('SecurityDetailComponent', () => {
       of({...s, securityId: s.securityId || 300001, countryName: 'United States Of America', currencyName: 'US Dollar',
         lastModifiedDate: '2026-11-30T09:00:00'}));
     spyOn(service, 'findSecurityTypes').and.returnValue(of([
-      {securityTypeId: 1, name: 'Common Stock', editable: true}, {securityTypeId: 3, name: 'Currency', editable: false}]));
+      {securityTypeId: 1, alias: 'COM', name: 'Common Stock', editable: true},
+      {securityTypeId: 4, alias: 'BOND', name: 'Bond', editable: true},
+      {securityTypeId: 3, alias: 'CURRENCY', name: 'Currency', editable: false}]));
+    coupons = spyOn(service, 'findCoupons').and.returnValue(of([
+      {accrualStart: '2024-11-15', paymentDate: '2025-05-15', amount: 2.125},
+      {accrualStart: '2034-05-15', paymentDate: '2034-11-15', amount: 2.125}]));
     spyOn(service, 'findSectors').and.returnValue(of([{code: '45', name: 'Information Technology'}, {code: '40', name: 'Financials'}]));
   });
 
@@ -59,7 +73,7 @@ describe('SecurityDetailComponent', () => {
     expect(component.title).toBe('New security');
     expect(component.form.get('ticker')!.enabled).toBeTrue();
     expect(component.form.getRawValue()).toEqual(jasmine.objectContaining({securityTypeId: 1, sectorCode: '', country: null, active: true}));
-    expect(component.typeOptions.map(t => t.name)).toEqual(['Common Stock']);
+    expect(component.typeOptions.map(t => t.name)).toEqual(['Common Stock', 'Bond']);
     expect(component.canSave).toBeFalse();
   });
 
@@ -152,5 +166,80 @@ describe('SecurityDetailComponent', () => {
     component.back();
     expect(clear).toHaveBeenCalled();
     expect(closed).toHaveBeenCalledOnceWith(true);
+  });
+
+  it('shows the bond terms only for a bond, and checks them only then', () => {
+    create(0);
+    expect(component.isBond).toBeFalse();
+    expect(fixture.nativeElement.querySelector('#couponRate')).toBeNull();
+    expect(component.form.get('bond')!.disabled).toBeTrue();
+
+    component.form.patchValue({securityTypeId: 4});
+    fixture.detectChanges();
+
+    expect(component.isBond).toBeTrue();
+    expect(component.form.get('bond')!.enabled).toBeTrue();
+    expect(fixture.nativeElement.querySelector('#couponRate')).not.toBeNull();
+  });
+
+  it('does not save a bond without its terms, or one that matures before it is issued', () => {
+    create(0);
+    component.form.patchValue({ticker: 'UST_X', securityName: 'Note', securityTypeId: 4,
+      country: {id: 1, displayValue: 'United States Of America'}, currency: {id: 1, displayValue: 'US Dollar'}});
+    component.form.markAsDirty();
+
+    component.save();
+    expect(save).not.toHaveBeenCalled();
+    expect(component.check.error('bond.couponRate')).toBe('Required');
+    expect(component.check.error('bond.maturityDate')).toBe('Required');
+
+    component.form.patchValue({bond: {couponRate: 4, issueDate: new Date(2030, 0, 15), maturityDate: new Date(2025, 0, 15)}});
+    component.save();
+    expect(save).not.toHaveBeenCalled();
+    expect(component.bondError).toBe('The maturity date must be after the issue date.');
+
+    component.form.patchValue({bond: {couponRate: 4, couponFrequency: 0, issueDate: new Date(2025, 0, 15), maturityDate: new Date(2030, 0, 15)}});
+    component.save();
+    expect(save).not.toHaveBeenCalled();
+    expect(component.bondError).toContain('zero-coupon');
+  });
+
+  it('sends a bond with its terms as dates, and no terms for a stock', () => {
+    create(0);
+    component.form.patchValue({ticker: 'UST_Y', securityName: 'Note', securityTypeId: 4,
+      country: {id: 1, displayValue: 'United States Of America'}, currency: {id: 1, displayValue: 'US Dollar'},
+      bond: {couponRate: '4.25', couponFrequency: 2, issueDate: new Date(2024, 10, 15), maturityDate: new Date(2034, 10, 15)}});
+    component.form.markAsDirty();
+
+    component.save();
+
+    expect(save).toHaveBeenCalledOnceWith(jasmine.objectContaining({securityTypeId: 4, bond: {couponRate: 4.25,
+      couponFrequency: 2, dayCount: 'ACT/ACT', issueDate: '2024-11-15', firstCouponDate: null, maturityDate: '2034-11-15'}}));
+
+    save.calls.reset();
+    component.form.patchValue({securityTypeId: 1, ticker: 'STOCK'});
+    component.form.markAsDirty();
+    component.save();
+    expect(save.calls.mostRecent().args[0].bond).toBeNull();
+  });
+
+  it('loads a bond with its terms and lists its coupons', () => {
+    find.and.returnValue(of(note));
+    create(110001);
+
+    expect(component.form.getRawValue().bond).toEqual(jasmine.objectContaining({couponRate: 4.25, couponFrequency: 2,
+      issueDate: new Date(2024, 10, 15), maturityDate: new Date(2034, 10, 15), firstCouponDate: null}));
+    expect(coupons).toHaveBeenCalledOnceWith(110001);
+    expect(component.coupons.length).toBe(2);
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('2 in all');
+    expect(text).toContain('11/15/2034');
+  });
+
+  it('asks for no coupons for a stock', () => {
+    create(103537);
+
+    expect(coupons).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('#couponRate')).toBeNull();
   });
 });
