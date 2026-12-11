@@ -177,7 +177,12 @@ export class PmaHistoryComponent {
     {key: 'localReturn', label: 'Local Return', field: 'CompositeLocalTotalRor', percent: true},
     {key: 'localContribution', label: 'Local Contribution', field: 'CompositeLocalContribution', percent: true},
     {key: 'currencyReturn', label: 'Currency Return', field: 'CurrencyTotalRor', percent: true},
-    {key: 'currencyContribution', label: 'Currency Contribution', field: 'CurrencyContribution', percent: true}
+    {key: 'currencyContribution', label: 'Currency Contribution', field: 'CurrencyContribution', percent: true},
+    // Return = income + principal: income is dividends, coupons and the change in accrued interest
+    {key: 'incomeReturn', label: 'Income Return', field: 'CompositeIncomeTotalRor', percent: true},
+    {key: 'incomeContribution', label: 'Income Contribution', field: 'CompositeIncomeContribution', percent: true},
+    {key: 'principalReturn', label: 'Principal Return', field: 'PrincipalTotalRor', percent: true},
+    {key: 'principalContribution', label: 'Principal Contribution', field: 'PrincipalContribution', percent: true}
   ];
 
   /** Decimals in percent columns and the charts; the toolbar changes it, remembered per browser */
@@ -263,7 +268,8 @@ export class PmaHistoryComponent {
   private loadColumnWidths(): ColumnWidths {
     const widths: ColumnWidths = {name: 200, startDate: 100, endDate: 100};
     for (const m of this.metrics) {
-      const width = m.key === 'weight' || m.key === 'return' ? 84 : m.key === 'contribution' || m.key === 'localReturn' || m.key === 'currencyReturn' ? 96 : 125;
+      const width = m.key === 'weight' || m.key === 'return' ? 84 : ['contribution', 'localReturn', 'currencyReturn', 'incomeReturn'].includes(m.key) ? 96
+        : m.key === 'principalReturn' ? 104 : 125;
       widths['account-' + m.key] = width;
       widths['benchmark-' + m.key] = width;
     }

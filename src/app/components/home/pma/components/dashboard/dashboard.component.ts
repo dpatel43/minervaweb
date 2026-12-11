@@ -34,6 +34,9 @@ export interface ReturnTile {
   portfolio: number | null;
   benchmark: number | null;
   excess: number | null;
+  /** The portfolio return's income part (dividends, coupons, accrued interest) and the rest; income + principal = portfolio */
+  income: number | null;
+  principal: number | null;
 }
 
 const EFFECTS = [
@@ -201,7 +204,8 @@ export class DashboardComponent {
       const portfolio = this.num(account[p.key]?.BaseTotalRor);
       const bench = this.num(benchmark[p.key]?.BaseTotalRor);
       const excess = this.num(account[p.key]?.ExcessReturn) ?? (portfolio !== null && bench !== null ? portfolio - bench : null);
-      return {key: p.key, label: p.label, portfolio, benchmark: bench, excess};
+      return {key: p.key, label: p.label, portfolio, benchmark: bench, excess,
+        income: this.num(account[p.key]?.CompositeIncomeTotalRor), principal: this.num(account[p.key]?.PrincipalTotalRor)};
     });
   }
 

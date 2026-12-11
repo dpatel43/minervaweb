@@ -193,7 +193,9 @@ describe('PmaHistoryComponent', () => {
       ({id, parentId, name, startDate: endDate.slice(0, 8) + '01', endDate,
         accountValues: {BaseTotalRor: ror, CompositeBeginWeight: id === 0 ? 100 : 50, CompositeBaseContribution: ror / 4,
           CompositeLocalTotalRor: ror * 2, CompositeLocalContribution: ror / 2,
-          CurrencyTotalRor: -ror, CurrencyContribution: -ror / 4},
+          CurrencyTotalRor: -ror, CurrencyContribution: -ror / 4,
+          CompositeIncomeTotalRor: ror / 4, CompositeIncomeContribution: ror / 16,
+          PrincipalTotalRor: ror * 3 / 4, PrincipalContribution: ror * 3 / 16},
         benchmarkValues: {BaseTotalRor: ror / 2, CompositeBaseContribution: ror / 8, CompositeLocalTotalRor: ror}});
     const periodTree = (end: string, total: number, equities: number, cash: number) =>
       [row(0, -1, 'Total', total, end), row(1, 0, 'Equities', equities, end), row(2, 0, 'Cash', cash, end)];
@@ -259,7 +261,8 @@ describe('PmaHistoryComponent', () => {
       expect(equities.values['benchmark-localReturn']).toBe(0.02);
       // Placed after the base return and contribution
       const keys = component.metrics.map(m => m.key);
-      expect(keys.slice(-6, -2)).toEqual(['return', 'contribution', 'localReturn', 'localContribution']);
+      const at = keys.indexOf('return');
+      expect(keys.slice(at, at + 4)).toEqual(['return', 'contribution', 'localReturn', 'localContribution']);
 
       fixture.detectChanges();
       const text = fixture.nativeElement.querySelector('.mat-mdc-table')?.textContent ?? '';
@@ -278,12 +281,35 @@ describe('PmaHistoryComponent', () => {
       expect(equities.values['account-currencyContribution']).toBe(-0.005);
       // the benchmark rows in this data have no currency values
       expect(equities.values['benchmark-currencyReturn']).toBeNull();
-      expect(component.metrics.map(m => m.key).slice(-2)).toEqual(['currencyReturn', 'currencyContribution']);
+      const keys = component.metrics.map(m => m.key);
+      expect(keys.slice(keys.indexOf('localContribution') + 1, keys.indexOf('localContribution') + 3))
+        .toEqual(['currencyReturn', 'currencyContribution']);
 
       fixture.detectChanges();
       const text = fixture.nativeElement.querySelector('.mat-mdc-table')?.textContent ?? '';
       expect(text).toContain('Currency Return (%)');
       expect(text).toContain('Currency Contribution (%)');
+    });
+
+    it('shows income and principal return and contribution last, in percent', () => {
+      const t = component.buildExport({scope: 'all', format: 'csv'});
+      expect(t.columns.find(c => c.key === 'account-incomeReturn')).toEqual(jasmine.objectContaining(
+        {header: 'Income Return', group: 'Portfolio', digits: '.4-4', percent: true}));
+      expect(t.columns.find(c => c.key === 'account-principalContribution')).toEqual(jasmine.objectContaining(
+        {header: 'Principal Contribution', group: 'Portfolio', percent: true}));
+      const equities = t.rows.find(r => r.values['name'] === 'Equities' && r.values['endDate'] === '2026-08-31');
+      // income + principal = the return
+      const value = (key: string) => equities.values[key] as number;
+      expect(value('account-incomeReturn') + value('account-principalReturn')).toBeCloseTo(value('account-return'), 12);
+      expect(equities.values['account-incomeContribution']).toBe(0.00125);
+      expect(equities.values['benchmark-incomeReturn']).toBeNull();
+      expect(component.metrics.map(m => m.key).slice(-4))
+        .toEqual(['incomeReturn', 'incomeContribution', 'principalReturn', 'principalContribution']);
+
+      fixture.detectChanges();
+      const text = fixture.nativeElement.querySelector('.mat-mdc-table')?.textContent ?? '';
+      expect(text).toContain('Income Return (%)');
+      expect(text).toContain('Principal Contribution (%)');
     });
 
     it('shows percentages with 4 decimals and amounts with 2', () => {

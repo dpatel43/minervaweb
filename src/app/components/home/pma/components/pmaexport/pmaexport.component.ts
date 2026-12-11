@@ -55,6 +55,9 @@ interface ExampleFlatNode {
 }
 
 
+/** The return a Summary column shows */
+export type ReturnType = 'total' | 'income' | 'principal';
+
 @Component({
   selector: 'app-pmaexport',
   templateUrl: './pmaexport.component.html',
@@ -122,6 +125,28 @@ export class PMAExportComponent implements OnInit {
 
   get percentDigits(): string {
     return fixedDigits(this.percentDecimals);
+  }
+
+  /** Which return the period columns show: total, or its income or principal part (income + principal = total) */
+  readonly returnTypes: { key: ReturnType; label: string; field: string }[] = [
+    {key: 'total', label: 'Total', field: 'BaseTotalRor'},
+    {key: 'income', label: 'Income', field: 'CompositeIncomeTotalRor'},
+    {key: 'principal', label: 'Principal', field: 'PrincipalTotalRor'}
+  ];
+  returnType: ReturnType = 'total';
+
+  get returnField(): string {
+    return this.returnTypes.find(t => t.key === this.returnType).field;
+  }
+
+  get returnLabel(): string {
+    return this.returnTypes.find(t => t.key === this.returnType).label;
+  }
+
+  onReturnTypeChange(type: ReturnType) {
+    this.returnType = type;
+    // Sorting and text filters work on the shown numbers, which just changed
+    this.applyView();
   }
 
   onPercentDecimalsChange(decimals: number) {
@@ -474,7 +499,7 @@ export class PMAExportComponent implements OnInit {
       // (no flatMap: the app's TypeScript lib predates ES2019)
       ...([] as ExportColumn[]).concat(...this.periods.map(p => this.showBenchmark
         ? [percentColumn(p.key, 'Portfolio', p.label), percentColumn(this.benchmarkColumn(p.key), 'Benchmark', p.label)]
-        : [percentColumn(p.key, p.label, 'Return')]))
+        : [percentColumn(p.key, p.label, this.returnLabel + ' Return')]))
     ];
     const view = scope === 'view';
     const rows = flattenForExport(
@@ -487,6 +512,7 @@ export class PMAExportComponent implements OnInit {
       ['Account', account?.displayValue ?? ''],
       ['Benchmark', this.showBenchmark ? benchmark?.displayValue ?? '' : 'None'],
       ['Profile', profile?.displayValue ?? ''],
+      ['Return', this.returnLabel],
       ['As of', isoDate(end)],
       ['Rows', view ? this.describeView() : `All data, ${this.totalRows} rows`],
       ['Exported', formatDate(new Date(), 'yyyy-MM-dd HH:mm', this.locale)]
@@ -529,7 +555,7 @@ export class PMAExportComponent implements OnInit {
     // The values are typed as Maps but arrive as plain JSON objects, keyed by period
     const benchmark = column.startsWith('bench-');
     const values = (benchmark ? node.pmaExportRow?.benchmarkValues : node.pmaExportRow?.accountValues) as any;
-    const value = values?.[benchmark ? column.slice('bench-'.length) : column]?.BaseTotalRor;
+    const value = values?.[benchmark ? column.slice('bench-'.length) : column]?.[this.returnField];
     return {value, display: formatValue(value, this.locale, this.percentDigits)};
   }
 
