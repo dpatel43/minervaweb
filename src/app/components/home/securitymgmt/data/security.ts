@@ -50,6 +50,8 @@ export interface SecurityPageRequest {
 /** A security type; only editable ones can be set (Currency is a system type) */
 export interface SecurityTypeOption {
   securityTypeId: number;
+  /** COM, BOND, CURRENCY...: what the form tells types apart by */
+  alias: string;
   name: string;
   editable: boolean;
 }
@@ -79,6 +81,42 @@ export interface SecurityDetail {
   createDate?: string | null;
   /** Sent back on save as loaded, so the API can tell whether someone else saved since */
   lastModifiedDate?: string | null;
+  /** A bond's terms: required for type Bond, null for every other type */
+  bond?: BondTerms | null;
+}
+
+/** The security type whose securities have bond terms */
+export const BOND_TYPE_ALIAS = 'BOND';
+
+/** A bond's terms; dates are yyyy-MM-dd */
+export interface BondTerms {
+  /** Annual rate in percent of face: 4.25 is 4.25% */
+  couponRate: number;
+  /** Coupons a year: 0 (zero coupon), 1, 2, 4 or 12 */
+  couponFrequency: number;
+  dayCount: string;
+  issueDate: string;
+  /** Only when the first coupon isn't the regular date after the issue date (a long first coupon) */
+  firstCouponDate: string | null;
+  maturityDate: string;
+}
+
+export const COUPON_FREQUENCIES: {value: number; label: string}[] = [
+  {value: 2, label: 'Semi-annual (2)'},
+  {value: 1, label: 'Annual (1)'},
+  {value: 4, label: 'Quarterly (4)'},
+  {value: 12, label: 'Monthly (12)'},
+  {value: 0, label: 'Zero coupon (0)'}
+];
+
+/** The accrual conventions the API knows; ACT/ACT is the US Treasury one */
+export const DAY_COUNTS = ['ACT/ACT'];
+
+/** One coupon (GET /api/securities/{id}/coupons): amount per 100 of face */
+export interface Coupon {
+  accrualStart: string;
+  paymentDate: string;
+  amount: number;
 }
 
 /** Tickers are set once (feeds find securities by them): capitals, digits and . & _ -, as in BRK.B or 0700.HK */

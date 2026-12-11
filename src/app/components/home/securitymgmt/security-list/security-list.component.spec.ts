@@ -38,7 +38,7 @@ describe('SecurityListComponent', () => {
 
     const service = TestBed.inject(SecurityService);
     find = spyOn(service, 'findSecurities').and.returnValue(of(page([row, {...row, securityId: 9, sectorCode: null, sectorName: null}], 2190)));
-    spyOn(service, 'findSecurityTypes').and.returnValue(of([{securityTypeId: 1, name: 'Common Stock', editable: true}]));
+    spyOn(service, 'findSecurityTypes').and.returnValue(of([{securityTypeId: 1, alias: 'COM', name: 'Common Stock', editable: true}]));
     spyOn(service, 'findSectors').and.returnValue(of([{code: '45', name: 'Information Technology'}]));
     fixture = TestBed.createComponent(SecurityListComponent);
     component = fixture.componentInstance;
