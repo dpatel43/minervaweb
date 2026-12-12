@@ -5,7 +5,8 @@
   min-height: 0;
 }
 
-/* the page scrolls: the summary on top, then the drill-down at a usable height */
+/* the page scrolls: the summary on top, then the drill-down at a usable height; scrolled to the end, the last card
+   ends where the workspace's rail does */
 .dq-page {
   display: flex;
   flex-direction: column;
@@ -13,7 +14,6 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding-bottom: 8px;
 }
 
 .form-label.required::after {
@@ -79,6 +79,23 @@
 .rule-body {
   max-height: 260px;
   overflow-y: auto;
+}
+
+/* the rule's bar fills the row; its edit link sits on the right */
+.rule-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.rule-edit {
+  flex: none;
+  color: var(--bs-secondary-color);
+  padding: 4px 6px;
+}
+
+.rule-edit:hover, .rule-edit:focus-visible {
+  color: var(--app-accent);
 }
 
 .rule-bars {

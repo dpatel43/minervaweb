@@ -157,4 +157,21 @@ describe('DataQualityComponent', () => {
     expect(component.account).toBeNull();
     expect(query().status).toBe('OPEN');
   });
+
+  it('shows a rule asked for by the Rules section, keeping the date', async () => {
+    await create();
+    component.showRule(8, 'DAILY');
+    expect(query()).toEqual(jasmine.objectContaining({frequency: 'DAILY', date: '2026-10-30', ruleId: 8}));
+
+    component.showRule(7, 'MONTHLY');
+    expect(query()).toEqual(jasmine.objectContaining({frequency: 'MONTHLY', date: '2026-10-30', ruleId: 7}));
+  });
+
+  it('asks the workspace to open a rule from the rule card', async () => {
+    await create();
+    const edit = jasmine.createSpy('editRule');
+    component.editRule.subscribe(edit);
+    (fixture.nativeElement.querySelectorAll('.rule-edit')[1] as HTMLElement).click();
+    expect(edit).toHaveBeenCalledWith(8);
+  });
 });

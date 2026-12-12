@@ -39,6 +39,7 @@ import {DqRuleListComponent} from './components/dq-rules/dq-rule-list/dq-rule-li
 import {DqRuleDetailComponent} from './components/dq-rules/dq-rule-detail/dq-rule-detail.component';
 import {DqConditionGroupComponent} from './components/dq-rules/dq-condition-group/dq-condition-group.component';
 import {DataQualityComponent} from './components/data-quality/data-quality.component';
+import {DqWorkspaceComponent} from './components/data-quality/dq-workspace/dq-workspace.component';
 import {DqRunsComponent} from './components/data-quality/dq-runs/dq-runs.component';
 import {DqBreakAccountsComponent} from './components/data-quality/dq-break-accounts/dq-break-accounts.component';
 import {DqBreaksComponent} from './components/data-quality/dq-breaks/dq-breaks.component';
@@ -48,7 +49,7 @@ import {DqBreakPanelComponent} from './components/data-quality/dq-break-panel/dq
   declarations: [PmaComponent, FieldComponent, FieldListComponent, FieldDetailComponent, TimeFieldComponent, TransactionFieldComponent, ProcessorComponent, PMAExportComponent, PmaReturnChartsComponent, PmaHistoryComponent, AttributionComponent, AttributionChartsComponent, DashboardComponent, DivergingBarsComponent,
     CumulativeReturnChartComponent, ProfileComponent, ProfileListComponent, ProfileDetailComponent,
     DqRulesComponent, DqRuleListComponent, DqRuleDetailComponent, DqConditionGroupComponent,
-    DataQualityComponent, DqRunsComponent, DqBreakAccountsComponent, DqBreaksComponent, DqBreakPanelComponent],
+    DataQualityComponent, DqRunsComponent, DqBreakAccountsComponent, DqBreaksComponent, DqBreakPanelComponent, DqWorkspaceComponent],
   imports: [
     MineraCommonModule,
     PmaRoutingModule,

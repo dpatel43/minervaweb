@@ -97,4 +97,12 @@ describe('DqBreakPanelComponent', () => {
     expect(component.comment.value).toBe('');
     expect(commented).toHaveBeenCalledWith(added);
   });
+
+  it('opens the break\'s rule from its name', () => {
+    show(dqBreak());
+    const edit = jasmine.createSpy('editRule');
+    component.editRule.subscribe(edit);
+    (fixture.nativeElement.querySelector('.rule-link') as HTMLElement).click();
+    expect(edit).toHaveBeenCalledWith(7);
+  });
 });

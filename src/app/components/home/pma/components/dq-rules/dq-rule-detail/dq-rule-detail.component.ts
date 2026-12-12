@@ -31,6 +31,8 @@ export class DqRuleDetailComponent implements OnInit, OnDestroy {
   @Input({required: true}) ruleId!: number;
   /** Back to the list; true when anything was saved, so the list reloads */
   @Output() closed = new EventEmitter<boolean>();
+  /** Show this saved rule's breaks in the workspace's Overview */
+  @Output() showBreaks = new EventEmitter<DataQualityRule>();
 
   readonly nameMaxLength = RULE_NAME_MAX_LENGTH;
   readonly descriptionMaxLength = RULE_DESCRIPTION_MAX_LENGTH;

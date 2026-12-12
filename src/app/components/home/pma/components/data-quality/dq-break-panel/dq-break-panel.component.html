@@ -16,7 +16,8 @@
   <div class="card-body">
     <dl class="facts">
       <dt>Rule</dt>
-      <dd>{{ item.ruleName }}</dd>
+      <dd><button (click)="editRule.emit(item.ruleId)" class="btn btn-link btn-sm p-0 align-baseline rule-link"
+                  title="Open the rule" type="button">{{ item.ruleName }}</button></dd>
       <dt>Breaks when</dt>
       <dd>{{ conditionText }}</dd>
       <dt>Account</dt>

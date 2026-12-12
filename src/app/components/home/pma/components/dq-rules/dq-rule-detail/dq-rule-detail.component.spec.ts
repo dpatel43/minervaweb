@@ -142,4 +142,16 @@ describe('DqRuleDetailComponent', () => {
     expect(component.form.get('excludeCash')!.disabled).toBeTrue();
     expect(component.toRule().excludeCash).toBeFalse();
   });
+
+  it('offers Show breaks for a saved rule only', () => {
+    create(0);
+    expect(fixture.nativeElement.textContent).not.toContain('Show breaks');
+
+    create(7);
+    const show = jasmine.createSpy('showBreaks');
+    component.showBreaks.subscribe(show);
+    const button = [...fixture.nativeElement.querySelectorAll('button')].find((b: HTMLElement) => b.textContent!.includes('Show breaks'));
+    button.click();
+    expect(show).toHaveBeenCalledWith(jasmine.objectContaining({ruleId: 7}));
+  });
 });

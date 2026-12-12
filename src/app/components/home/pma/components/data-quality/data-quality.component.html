@@ -98,7 +98,7 @@
       <div class="card-body rule-body">
         <div *ngIf="summary && !ruleRows.length" class="text-body-secondary">No active rules for this frequency.</div>
         <ul class="rule-bars">
-          <li *ngFor="let r of ruleRows; trackBy: trackRule">
+          <li *ngFor="let r of ruleRows; trackBy: trackRule" class="rule-row">
             <button (click)="pickRule(r)" [attr.aria-pressed]="query?.ruleId === r.ruleId" [class.picked]="query?.ruleId === r.ruleId"
                     [title]="(query?.ruleId === r.ruleId ? 'Show every rule' : 'Show only this rule') + ': ' + r.open + ' open, ' + r.approved + ' approved, ' + r.cleared + ' cleared'"
                     class="rule-bar" type="button">
@@ -112,6 +112,8 @@
               <span class="rule-counts"><span [class.open-value]="r.open > 0">{{ r.open | number }} open</span>
                 · {{ r.approved | number }} approved · {{ r.cleared | number }} cleared</span>
             </button>
+            <button (click)="editRule.emit(r.ruleId)" [attr.aria-label]="'Open the rule ' + r.name" class="btn btn-sm btn-link rule-edit"
+                    title="Open the rule" type="button"><i aria-hidden="true" class="bi bi-pencil"></i></button>
           </li>
         </ul>
       </div>
@@ -152,7 +154,7 @@
         Accounts with {{ query.status ? statusText(query.status) + ' ' : '' }}breaks
       </span>
     </app-dq-break-accounts>
-    <app-dq-breaks (changed)="onBreaksChanged()" *ngIf="account" [account]="account" [query]="query" [values]="values">
+    <app-dq-breaks (changed)="onBreaksChanged()" (editRule)="editRule.emit($event)" *ngIf="account" [account]="account" [query]="query" [values]="values">
       <nav aria-label="Drill-down" class="breadcrumb-nav" toolbarStart>
         <button (click)="backToAccounts()" class="btn btn-link btn-sm p-0" type="button">
           <i aria-hidden="true" class="bi bi-arrow-left me-1"></i>All accounts</button>

@@ -5,10 +5,12 @@
  *
  */
 
-import {Component, ViewChild} from '@angular/core';
+import {Component, EventEmitter, Output, ViewChild} from '@angular/core';
+import {DataQualityRule} from '../../data/data-quality';
+import {DqRuleDetailComponent} from './dq-rule-detail/dq-rule-detail.component';
 import {DqRuleListComponent} from './dq-rule-list/dq-rule-list.component';
 
-/** PMA > Setup > Data Quality Rules: the rule list, and one rule's detail in its place */
+/** The Data Quality workspace's Rules section: the rule list, and one rule's detail in its place */
 @Component({
   selector: 'app-dq-rules',
   templateUrl: './dq-rules.component.html',
@@ -17,6 +19,9 @@ import {DqRuleListComponent} from './dq-rule-list/dq-rule-list.component';
 })
 export class DqRulesComponent {
   @ViewChild(DqRuleListComponent) private list?: DqRuleListComponent;
+  @ViewChild(DqRuleDetailComponent) private detail?: DqRuleDetailComponent;
+  /** A saved rule's Show breaks */
+  @Output() showBreaks = new EventEmitter<DataQualityRule>();
 
   /** The open rule's id, 0 for a new one, or null while the list shows */
   editId: number | null = null;
@@ -25,8 +30,25 @@ export class DqRulesComponent {
     return this.editId !== null;
   }
 
+  /** One element while a detail shows, so a different rule gets a new detail (it loads its rule once) */
+  get detailIds(): number[] {
+    return this.editId === null ? [] : [this.editId];
+  }
+
   open(ruleId: number): void {
     this.editId = ruleId;
+  }
+
+  /**
+   * A link from elsewhere in the workspace asks for a rule. Another rule with unsaved changes stays open, so nothing
+   * typed is lost; false then.
+   */
+  openFromLink(ruleId: number): boolean {
+    if (this.editId !== null && this.editId !== ruleId && this.detail?.form.dirty) {
+      return false;
+    }
+    this.editId = ruleId;
+    return true;
   }
 
   createNew(): void {

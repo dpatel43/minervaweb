@@ -44,6 +44,8 @@ export class DqBreakPanelComponent implements OnChanges, OnDestroy {
   @Output() closed = new EventEmitter<void>();
   /** A comment was added: the list can update its count and last comment */
   @Output() commented = new EventEmitter<BreakComment>();
+  /** Open the break's rule in the workspace's Rules section */
+  @Output() editRule = new EventEmitter<number>();
 
   readonly commentMaxLength = COMMENT_MAX_LENGTH;
   readonly comment = new UntypedFormControl('');

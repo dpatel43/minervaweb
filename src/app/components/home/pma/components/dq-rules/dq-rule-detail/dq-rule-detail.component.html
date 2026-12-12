@@ -14,6 +14,10 @@
     <span *ngIf="rule && !rule.active" class="badge text-bg-secondary">Inactive</span>
     <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
     <div class="ms-auto d-flex align-items-center gap-2">
+      <button (click)="showBreaks.emit(rule)" *ngIf="rule && !isNew" class="btn btn-outline-secondary"
+              title="Show this rule's breaks in the Overview" type="button">
+        <i aria-hidden="true" class="bi bi-exclamation-triangle me-1"></i>Show breaks
+      </button>
       <span *ngIf="savedNote && !form.dirty" class="text-body-secondary saved-note" role="status">
         <i aria-hidden="true" class="bi bi-check-circle me-1"></i>{{ savedNote }}
       </span>

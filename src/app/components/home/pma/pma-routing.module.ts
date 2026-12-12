@@ -15,8 +15,7 @@ import {PmaHistoryComponent} from "./components/pma-history/pma-history.componen
 import {AttributionComponent} from './components/attribution/attribution.component';
 import {ProfileComponent} from "./components/profile/profile.component";
 import {DashboardComponent} from "./components/dashboard/dashboard.component";
-import {DqRulesComponent} from "./components/dq-rules/dq-rules.component";
-import {DataQualityComponent} from "./components/data-quality/data-quality.component";
+import {DqWorkspaceComponent} from "./components/data-quality/dq-workspace/dq-workspace.component";
 
 
 let routes: Routes = [
@@ -30,8 +29,7 @@ let routes: Routes = [
       {path: 'attribution', component: AttributionComponent},
       {path: 'profile', component: ProfileComponent},
       {path: 'dashboard', component: DashboardComponent},
-      {path: 'dq-rules', component: DqRulesComponent},
-      {path: 'data-quality', component: DataQualityComponent}
+      {path: 'data-quality', component: DqWorkspaceComponent}
     ]
   }
 ];

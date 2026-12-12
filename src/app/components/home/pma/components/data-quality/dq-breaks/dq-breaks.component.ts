@@ -51,6 +51,8 @@ export class DqBreaksComponent implements OnChanges, OnDestroy {
   @Input({required: true}) values: RuleValue[] = [];
   /** Breaks were approved, reopened or commented on: the dashboard's counts may have changed */
   @Output() changed = new EventEmitter<void>();
+  /** The panel's rule link */
+  @Output() editRule = new EventEmitter<number>();
 
   readonly columns = BREAK_COLUMNS;
   readonly displayedColumns = BREAK_COLUMNS.map(c => c.key);

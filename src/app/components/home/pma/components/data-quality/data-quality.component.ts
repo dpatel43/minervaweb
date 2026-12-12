@@ -6,7 +6,7 @@
  */
 
 import {formatDate} from '@angular/common';
-import {Component, Inject, LOCALE_ID, OnDestroy, OnInit, ViewChild} from '@angular/core';
+import {Component, EventEmitter, Inject, LOCALE_ID, OnDestroy, OnInit, Output, ViewChild} from '@angular/core';
 import {FormBuilder, FormGroup, UntypedFormControl, Validators} from '@angular/forms';
 import {forkJoin, Subscription} from 'rxjs';
 import {finalize} from 'rxjs/operators';
@@ -44,6 +44,8 @@ export function parseDay(day: string): Date {
 })
 export class DataQualityComponent implements OnInit, OnDestroy {
   @ViewChild(DqRunsComponent) private runsCard?: DqRunsComponent;
+  /** A rule's edit link (the rule card or a break's panel): the workspace opens it in Rules */
+  @Output() editRule = new EventEmitter<number>();
   @ViewChild(DqBreakAccountsComponent) private accountList?: DqBreakAccountsComponent;
   @ViewChild(DqBreaksComponent) private breakList?: DqBreaksComponent;
 
@@ -167,6 +169,20 @@ export class DataQualityComponent implements OnInit, OnDestroy {
       return;
     }
     this.query = {...this.query, ruleId: this.form.get('ruleId')!.value ?? null, status: this.form.get('status')!.value || null};
+  }
+
+  /**
+   * The workspace's Rules section asks for a rule's breaks: filter by it, switching to the rule's frequency (keeping
+   * the date) when another one is shown.
+   */
+  showRule(ruleId: number, frequency: RuleFrequency): void {
+    if (this.query && this.query.frequency === frequency) {
+      this.form.get('ruleId')!.setValue(ruleId);
+      this.loadSummary();
+      return;
+    }
+    this.form.patchValue({frequency, ruleId});
+    this.retrieve();
   }
 
   /** The rule card's rows filter the lists; picking the shown rule again clears it */

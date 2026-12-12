@@ -117,7 +117,7 @@
           [class.picked]="selected.has(row.breakId)" class="break-row" mat-row tabindex="0"></tr>
     </table>
   </div>
-  <app-dq-break-panel (closed)="focused = null" (commented)="onCommented($event)" *ngIf="focused" [item]="focused"
+  <app-dq-break-panel (closed)="focused = null" (commented)="onCommented($event)" (editRule)="editRule.emit($event)" *ngIf="focused" [item]="focused"
                       [values]="values"></app-dq-break-panel>
 </div>
 <mat-paginator (page)="onPage($event)" *ngIf="totalRows" [length]="totalRows" [pageIndex]="pageIndex" [pageSizeOptions]="pageSizeOptions"
