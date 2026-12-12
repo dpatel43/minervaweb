@@ -291,3 +291,178 @@ function nodeText(node: RuleCondition | EditNode, values: RuleValue[], outer: bo
   const shown = 'kind' in c ? (c.number?.trim() || '?') : toShown(c.number, percentage) || '?';
   return `${c.value ? valueLabel(values, c.value) : '?'} ${operatorSymbol(c.op)} ${shown}${percentage && shown !== '?' ? '%' : ''}`;
 }
+
+// --- the dashboard: /api/dq/summary, trend, break-accounts, breaks, runs ---
+
+export type BreakStatus = 'OPEN' | 'APPROVED' | 'CLEARED';
+
+export const BREAK_STATUSES: { code: BreakStatus, name: string }[] = [
+  {code: 'OPEN', name: 'Open'},
+  {code: 'APPROVED', name: 'Approved'},
+  {code: 'CLEARED', name: 'Cleared'}
+];
+
+export function statusName(code: string | null | undefined): string {
+  return BREAK_STATUSES.find(s => s.code === code)?.name ?? code ?? '';
+}
+
+export type RunStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED' | 'CANCELLED';
+
+export interface DataQualityRun {
+  runId: number;
+  frequency: RuleFrequency;
+  /** yyyy-MM-dd */
+  periodStart: string;
+  asOfDate: string;
+  status: RunStatus;
+  rulesTotal: number;
+  rulesDone: number;
+  currentRuleId: number | null;
+  /** Summed over the rules: an account checked by two rules counts twice */
+  accountsChecked: number;
+  accountsNoData: number;
+  breaksFound: number;
+  cancelRequested: boolean;
+  attempts: number;
+  errorMessage: string | null;
+  traceId?: string | null;
+  requestedBy: string | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  updatedAt: string | null;
+}
+
+export function isActiveRun(run: DataQualityRun | null | undefined): boolean {
+  return run?.status === 'QUEUED' || run?.status === 'RUNNING';
+}
+
+export interface RuleSummary {
+  ruleId: number;
+  name: string;
+  level: RuleLevel;
+  active: boolean;
+  open: number;
+  approved: number;
+  cleared: number;
+  accountsWithOpen: number;
+}
+
+/** Breaks by status as they stand now, for a frequency and date (a month for MONTHLY) */
+export interface DataQualitySummary {
+  frequency: RuleFrequency;
+  periodStart: string;
+  asOfDate: string;
+  open: number;
+  approved: number;
+  cleared: number;
+  accountsWithOpen: number;
+  rules: RuleSummary[];
+  /** The latest run for the date; null when there was none */
+  lastRun: DataQualityRun | null;
+}
+
+export interface DataQualityTrendPoint {
+  date: string;
+  open: number;
+  approved: number;
+  cleared: number;
+}
+
+export interface BreakAccount {
+  accountId: number;
+  accountCode: string;
+  accountName: string;
+  open: number;
+  approved: number;
+  cleared: number;
+  /** How many rules the account broke */
+  rules: number;
+}
+
+export interface DataQualityBreak {
+  breakId: number;
+  ruleId: number;
+  ruleName: string;
+  level: RuleLevel;
+  frequency: RuleFrequency;
+  periodStart: string;
+  breakDate: string;
+  accountId: number;
+  accountCode: string;
+  accountName: string;
+  /** 0: the account's total */
+  securityId: number;
+  securityName: string | null;
+  ticker: string | null;
+  longShortCode: string | null;
+  breakValueName: string;
+  /** What the last run that found it saw; percentage values are fractions */
+  breakValue: number | null;
+  condition: RuleCondition;
+  rowValues: Record<string, number | null>;
+  /** The row's values stored now, every value; empty when the row is no longer stored */
+  storedValues: Record<string, number | null>;
+  status: BreakStatus;
+  approvedValue: number | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  firstRunId: number;
+  lastRunId: number;
+  updatedAt: string | null;
+  commentCount: number;
+  lastComment: string | null;
+}
+
+export type CommentAction = 'COMMENT' | 'APPROVE' | 'REOPEN' | 'SYSTEM';
+
+export interface BreakComment {
+  commentId: number;
+  breakId: number;
+  action: CommentAction;
+  text: string;
+  /** null for a run's note */
+  createdBy: string | null;
+  createdAt: string;
+}
+
+export interface BreakActionResult {
+  changed: number[];
+  unchanged: number[];
+}
+
+/** A page of a server-sorted list: Spring's page, size and sort=key,direction */
+export interface DqPageRequest {
+  page: number;
+  size: number;
+  sort: string;
+  direction: 'asc' | 'desc' | '';
+}
+
+/** At most this many breaks per approve or reopen (the API's limit) */
+export const MAX_BREAK_ACTION = 1000;
+
+/**
+ * A value as the dashboard shows it: percentage values in percent with 4 decimals and a % sign (a break list mixes
+ * returns with amounts, so the unit stays with the number), amounts with 2; negatives in accounting brackets.
+ */
+export function formatRuleValue(values: RuleValue[], name: string | null | undefined, value: number | null | undefined,
+                                locale = 'en-US'): string {
+  if (value === null || value === undefined || !isFinite(value)) {
+    return '';
+  }
+  const percentage = isPercentage(values, name ?? undefined);
+  const shown = percentage ? value * 100 : value;
+  const text = Math.abs(shown).toLocaleString(locale, {
+    minimumFractionDigits: percentage ? 4 : 2, maximumFractionDigits: percentage ? 4 : 2
+  }) + (percentage ? '%' : '');
+  return shown < 0 ? `(${text})` : text;
+}
+
+/** The same value within the tolerance an approval uses */
+export function sameValue(a: number | null | undefined, b: number | null | undefined): boolean {
+  if (a === null || a === undefined || b === null || b === undefined) {
+    return a === b;
+  }
+  return Math.abs(a - b) <= 1e-9;
+}

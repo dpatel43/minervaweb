@@ -1,0 +1,124 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="card-header results-toolbar table-toolbar">
+  <ng-content select="[toolbarStart]"></ng-content>
+  <span class="text-body-secondary row-count">{{ pageRangeNote }}</span>
+  <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+  <span *ngIf="error" class="text-danger" role="alert">{{ error }}</span>
+  <span *ngIf="actionNote" class="text-success action-note" role="status"><i aria-hidden="true" class="bi bi-check-circle me-1"></i>{{ actionNote }}</span>
+  <div class="table-toolbar-actions">
+    <button (click)="startAction('approve')" [disabled]="!actionable('approve').length || acting" class="btn btn-sm btn-primary"
+            title="Accept the picked open breaks at their value: they stay approved while the value stays the same" type="button">
+      <i aria-hidden="true" class="bi bi-check2 me-1"></i>Approve<ng-container *ngIf="actionable('approve').length"> ({{ actionable('approve').length }})</ng-container>
+    </button>
+    <button (click)="startAction('reopen')" [disabled]="!actionable('reopen').length || acting" class="btn btn-sm btn-outline-secondary"
+            title="Open the picked approved breaks again" type="button">
+      <i aria-hidden="true" class="bi bi-arrow-counterclockwise me-1"></i>Reopen<ng-container *ngIf="actionable('reopen').length"> ({{ actionable('reopen').length }})</ng-container>
+    </button>
+  </div>
+</div>
+
+<form (ngSubmit)="confirmAction()" *ngIf="pendingAction" class="action-bar">
+  <label class="form-label required mb-0" for="dqActionComment">
+    {{ pendingAction === 'approve' ? 'Approve' : 'Reopen' }} {{ actionable(pendingAction).length }}
+    {{ actionable(pendingAction).length === 1 ? 'break' : 'breaks' }}: why?
+  </label>
+  <div class="action-input">
+    <input [class.is-invalid]="actionCommentMissing" [formControl]="actionComment" [maxlength]="commentMaxLength" autocomplete="off"
+           class="form-control form-control-sm" id="dqActionComment"
+           [placeholder]="pendingAction === 'approve' ? 'e.g. Confirmed with the custodian: corporate action' : 'e.g. Price was corrected'">
+    <div *ngIf="actionCommentMissing" class="small field-error" role="alert">Say why: it goes into each break's history</div>
+  </div>
+  <button [disabled]="acting" class="btn btn-sm btn-primary" type="submit">{{ acting ? 'Saving…' : (pendingAction === 'approve' ? 'Approve' : 'Reopen') }}</button>
+  <button (click)="cancelAction()" class="btn btn-sm btn-link" type="button">Cancel</button>
+</form>
+
+<div class="breaks-body">
+  <div class="breaks-table">
+    <div *ngIf="loaded && !totalRows && !loading" class="results-empty">{{ emptyNote }}</div>
+    <table (matSortChange)="onSort($event)" *ngIf="totalRows" [class.loading]="loading" [dataSource]="rows" [matSortActive]="sort.active"
+           [matSortDirection]="sort.direction" [trackBy]="trackRow" class="grid-lines" mat-table matSort>
+      <ng-container matColumnDef="select">
+        <th *matHeaderCellDef class="select-col" mat-header-cell>
+          <input #all (change)="toggleAll(all.checked)" [checked]="allSelected" [indeterminate]="someSelected" aria-label="Pick every break on this page"
+                 class="form-check-input" type="checkbox">
+        </th>
+        <td (click)="$event.stopPropagation()" *matCellDef="let row" class="select-col" mat-cell>
+          <input #pick (change)="toggle(row, pick.checked)" [attr.aria-label]="'Pick break ' + row.breakId" [checked]="selected.has(row.breakId)"
+                 class="form-check-input" type="checkbox">
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="rule">
+        <th *matHeaderCellDef mat-header-cell mat-sort-header>Rule</th>
+        <td *matCellDef="let row" mat-cell><span [title]="row.ruleName" class="clip">{{ row.ruleName }}</span></td>
+      </ng-container>
+      <ng-container matColumnDef="security">
+        <th *matHeaderCellDef mat-header-cell mat-sort-header>Security</th>
+        <td *matCellDef="let row" mat-cell>
+          <span [class.total]="!row.securityId" [title]="securityLabel(row)" class="clip">{{ securityLabel(row) }}<span *ngIf="row.ticker"
+                class="text-body-secondary"> {{ row.ticker }}</span></span>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="value">
+        <th *matHeaderCellDef class="num" mat-header-cell mat-sort-header>Break value</th>
+        <td *matCellDef="let row" class="num" mat-cell>
+          <span [class.negative]="isNegative(row.breakValue)">{{ formatValue(row, row.breakValue) }}</span>
+          <div class="value-name text-body-secondary">{{ valueName(row) }}</div>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="now">
+        <th *matHeaderCellDef class="num" mat-header-cell title="The break value as stored now">Now</th>
+        <td *matCellDef="let row" class="num" mat-cell>
+          <ng-container *ngIf="storedNow(row) !== undefined; else notStored">
+            <span *ngIf="changedSinceRun(row); else same" [class.negative]="isNegative(storedNow(row))" class="changed"
+                  title="Changed since the run: the next check will look at it again">{{ formatValue(row, storedNow(row)) }}<i aria-hidden="true"
+                  class="bi bi-exclamation-triangle-fill ms-1"></i></span>
+            <ng-template #same><span class="text-body-secondary" title="The same as at the run">same</span></ng-template>
+          </ng-container>
+          <ng-template #notStored><span class="text-body-secondary" title="The row isn't stored any more">–</span></ng-template>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="condition">
+        <th *matHeaderCellDef mat-header-cell>Breaks when</th>
+        <td *matCellDef="let row" mat-cell><span [title]="conditionText(row)" class="clip">{{ conditionText(row) }}</span></td>
+      </ng-container>
+      <ng-container matColumnDef="status">
+        <th *matHeaderCellDef mat-header-cell mat-sort-header>Status</th>
+        <td *matCellDef="let row" mat-cell>
+          <span [ngClass]="'status-' + row.status.toLowerCase()" class="badge status-badge"
+                [title]="row.status === 'APPROVED' ? 'Approved' + (row.approvedBy ? ' by ' + row.approvedBy : '') + ' at ' + formatValue(row, row.approvedValue) : ''">
+            {{ statusName(row.status) }}</span>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="comments">
+        <th *matHeaderCellDef mat-header-cell>Comments</th>
+        <td *matCellDef="let row" mat-cell>
+          <span class="clip comment-cell" [title]="row.lastComment ?? ''">
+            <span *ngIf="row.commentCount" class="badge rounded-pill text-bg-light me-1">{{ row.commentCount }}</span>{{ row.lastComment }}
+          </span>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="actions">
+        <th *matHeaderCellDef class="actions-col" mat-header-cell><span class="visually-hidden">Actions</span></th>
+        <td *matCellDef="let row" class="actions-col" mat-cell>
+          <button (click)="openInIbor(row, $event)" [attr.aria-label]="'Open ' + securityLabel(row) + ' in IBOR Workspace'"
+                  class="btn btn-sm btn-link p-0 row-link" title="Open in IBOR Workspace" type="button">
+            <i aria-hidden="true" class="bi bi-box-arrow-up-right"></i></button>
+        </td>
+      </ng-container>
+      <tr *matHeaderRowDef="displayedColumns; sticky: true" mat-header-row></tr>
+      <tr (click)="focus(row)" (keydown.enter)="focus(row)" *matRowDef="let row; columns: displayedColumns"
+          [attr.aria-label]="'Show break ' + row.breakId" [class.focused]="focused?.breakId === row.breakId"
+          [class.picked]="selected.has(row.breakId)" class="break-row" mat-row tabindex="0"></tr>
+    </table>
+  </div>
+  <app-dq-break-panel (closed)="focused = null" (commented)="onCommented($event)" *ngIf="focused" [item]="focused"
+                      [values]="values"></app-dq-break-panel>
+</div>
+<mat-paginator (page)="onPage($event)" *ngIf="totalRows" [length]="totalRows" [pageIndex]="pageIndex" [pageSizeOptions]="pageSizeOptions"
+               [pageSize]="pageSize" aria-label="Break pages" showFirstLastButtons></mat-paginator>

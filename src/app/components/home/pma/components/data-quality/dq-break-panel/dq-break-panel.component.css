@@ -1,0 +1,102 @@
+:host {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+}
+
+.break-panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.break-panel .card-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.panel-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.close-panel {
+  color: var(--bs-secondary-color);
+  padding: 0 4px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin-bottom: 8px;
+}
+
+.facts dt {
+  font-weight: normal;
+  color: var(--bs-secondary-color);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.panel-heading {
+  font-size: inherit;
+  font-weight: 600;
+  margin: 8px 0 4px;
+}
+
+.values-table th {
+  font-weight: 500;
+}
+
+.values-table tr.used td:first-child {
+  font-weight: 500;
+}
+
+.values-table td.changed {
+  color: var(--app-negative);
+  font-weight: 600;
+}
+
+.break-flag {
+  color: var(--app-accent);
+}
+
+.thread {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.thread-item {
+  border-left: 3px solid var(--app-border);
+  padding: 2px 0 2px 8px;
+}
+
+.thread-item.action-approve {
+  border-left-color: var(--chart-positive);
+}
+
+.thread-item.action-reopen, .thread-item.action-system {
+  border-left-color: var(--app-negative);
+}
+
+.thread-head {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.thread-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

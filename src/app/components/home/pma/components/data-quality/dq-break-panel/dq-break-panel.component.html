@@ -1,0 +1,77 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<aside [attr.aria-label]="'Break ' + item.breakId" class="card break-panel">
+  <div class="card-header d-flex align-items-center gap-2">
+    <span class="fw-medium panel-title" [title]="securityLabel">{{ securityLabel }}</span>
+    <span *ngIf="item.ticker" class="text-body-secondary">{{ item.ticker }}</span>
+    <span [ngClass]="'status-' + item.status.toLowerCase()" class="badge status-badge">{{ statusName(item.status) }}</span>
+    <button (click)="closed.emit()" aria-label="Close" class="btn btn-sm btn-link ms-auto close-panel" title="Close" type="button">
+      <i aria-hidden="true" class="bi bi-x-lg"></i></button>
+  </div>
+  <div class="card-body">
+    <dl class="facts">
+      <dt>Rule</dt>
+      <dd>{{ item.ruleName }}</dd>
+      <dt>Breaks when</dt>
+      <dd>{{ conditionText }}</dd>
+      <dt>Account</dt>
+      <dd>{{ item.accountCode }} · {{ item.accountName }}</dd>
+      <ng-container *ngIf="item.status === 'APPROVED'">
+        <dt>Approved</dt>
+        <dd>{{ format(item.breakValueName, item.approvedValue) }}
+          <span class="text-body-secondary"><ng-container *ngIf="item.approvedBy">by {{ item.approvedBy }}</ng-container>
+            {{ item.approvedAt | date: 'MM/dd/yyyy HH:mm' }}</span></dd>
+      </ng-container>
+    </dl>
+
+    <h3 class="panel-heading">Values</h3>
+    <div *ngIf="notStored" class="small text-body-secondary mb-1" role="note">The row isn't stored any more: only what the run saw is shown.</div>
+    <table class="table table-sm values-table mb-2">
+      <thead>
+      <tr>
+        <th scope="col">Value</th>
+        <th class="num" scope="col" title="What the last run that found the break saw">At the run</th>
+        <th class="num" scope="col" title="As stored now">Now</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr *ngFor="let v of valueLines" [class.used]="v.used" [class.text-body-secondary]="!v.used">
+        <td>{{ v.label }}<i *ngIf="v.breakValue" aria-label="The break value" class="bi bi-flag-fill ms-1 break-flag" role="img"
+                             title="The break value: an approval holds while it stays the same"></i></td>
+        <td class="num">{{ v.atRun }}</td>
+        <td [class.changed]="v.changed" class="num"
+            [title]="v.changed ? 'Changed since the run: the next check will look at it again' : ''">{{ v.now }}</td>
+      </tr>
+      </tbody>
+    </table>
+
+    <h3 class="panel-heading">History</h3>
+    <div *ngIf="loading" class="text-body-secondary small">Loading…</div>
+    <div *ngIf="error" class="text-danger small" role="alert">{{ error }}</div>
+    <ol class="thread">
+      <li *ngFor="let c of comments; trackBy: trackComment" [ngClass]="'action-' + c.action.toLowerCase()" class="thread-item">
+        <div class="thread-head">
+          <span class="fw-medium">{{ actionLabel(c) }}</span>
+          <span class="text-body-secondary">{{ c.createdBy ?? 'system' }} · {{ c.createdAt | date: 'MM/dd/yyyy HH:mm' }}</span>
+        </div>
+        <div class="thread-text">{{ c.text }}</div>
+      </li>
+      <li *ngIf="!loading && !comments.length && !error" class="text-body-secondary small">No comments yet.</li>
+    </ol>
+
+    <form (ngSubmit)="addComment()" class="add-comment">
+      <label class="form-label" for="dqCommentText">Add a comment</label>
+      <textarea [formControl]="comment" [maxlength]="commentMaxLength" class="form-control" id="dqCommentText" rows="2"
+                placeholder="What you found, or who is looking at it"></textarea>
+      <div class="d-flex justify-content-end mt-1">
+        <button [disabled]="saving || !comment.value?.trim()" class="btn btn-sm btn-primary" type="submit">
+          {{ saving ? 'Adding…' : 'Add comment' }}</button>
+      </div>
+    </form>
+  </div>
+</aside>

@@ -6,8 +6,8 @@
  */
 
 import {
-  conditionProblem, conditionText, EditGroup, newComparison, newGroup, RuleCondition, RuleValue, toApi, toEditable, toShown, toStored,
-  usedValues
+  conditionProblem, conditionText, EditGroup, formatRuleValue, newComparison, newGroup, RuleCondition, RuleValue, sameValue, toApi,
+  toEditable, toShown, toStored, usedValues
 } from './data-quality';
 
 export const RULE_VALUES: RuleValue[] = [
@@ -78,5 +78,21 @@ describe('data quality conditions', () => {
 
     const many = newGroup('any', Array.from({length: 21}, () => ({...newComparison('weight'), number: '1'})));
     expect(conditionProblem(many, RULE_VALUES)).toBe('A rule can have at most 20 conditions');
+  });
+});
+
+describe('data quality values on the dashboard', () => {
+  it('shows percentage values in percent with 4 decimals and a % sign, amounts with 2, negatives in brackets', () => {
+    expect(formatRuleValue(RULE_VALUES, 'baseReturn', -0.058428)).toBe('(5.8428%)');
+    expect(formatRuleValue(RULE_VALUES, 'weight', 0.010336)).toBe('1.0336%');
+    expect(formatRuleValue(RULE_VALUES, 'beginMv', 29463415.125)).toBe('29,463,415.13');
+    expect(formatRuleValue(RULE_VALUES, 'beginMv', null)).toBe('');
+  });
+
+  it('compares values with the approval tolerance', () => {
+    expect(sameValue(0.2, 0.2 + 1e-10)).toBeTrue();
+    expect(sameValue(0.2, 0.200000002)).toBeFalse();
+    expect(sameValue(null, null)).toBeTrue();
+    expect(sameValue(0.2, undefined)).toBeFalse();
   });
 });
