@@ -1,0 +1,70 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div [class.nested]="!isOuter" class="cond-group" role="group"
+     [attr.aria-label]="(group.match === 'all' ? 'All' : 'Any') + ' of these conditions'">
+  <div class="cond-group-head">
+    <span *ngIf="isOuter" class="text-body-secondary">A row breaks when</span>
+    <div class="btn-group btn-group-sm" role="radiogroup" aria-label="Match">
+      <button (click)="setMatch('all')" [attr.aria-checked]="group.match === 'all'" [class.active]="group.match === 'all'"
+              [disabled]="disabled" class="btn btn-outline-secondary" role="radio" title="Every condition below is true (AND)"
+              type="button">ALL
+      </button>
+      <button (click)="setMatch('any')" [attr.aria-checked]="group.match === 'any'" [class.active]="group.match === 'any'"
+              [disabled]="disabled" class="btn btn-outline-secondary" role="radio" title="At least one condition below is true (OR)"
+              type="button">ANY
+      </button>
+    </div>
+    <span class="text-body-secondary">of these are true</span>
+    <button (click)="remove.emit()" *ngIf="!isOuter && !disabled" aria-label="Remove this group" class="btn btn-sm btn-link ms-auto remove-group"
+            title="Remove this group" type="button"><i aria-hidden="true" class="bi bi-x-lg"></i></button>
+  </div>
+
+  <ng-container *ngFor="let node of group.items; let i = index; trackBy: trackIndex">
+    <div *ngIf="i > 0" class="join-word" aria-hidden="true">{{ joinWord(i) }}</div>
+    <ng-container *ngIf="isGroup(node); else comparison">
+      <app-dq-condition-group (changed)="changed.emit()" (remove)="removeAt(i)" [canAddComparison]="canAddComparison"
+                              [depth]="depth + 1" [disabled]="disabled" [group]="asGroup(node)" [idPrefix]="idPrefix + '-' + i"
+                              [showErrors]="showErrors" [values]="values"></app-dq-condition-group>
+    </ng-container>
+    <ng-template #comparison>
+      <ng-container *ngIf="asComparison(node) as row">
+        <div class="cond-row">
+          <select #valueSelect (change)="setValue(row, valueSelect.value)" [attr.aria-label]="'Condition value'" [disabled]="disabled"
+                  [class.is-invalid]="problem(row) && !row.value" [id]="idPrefix + '-' + i + '-value'" class="form-select form-select-sm cond-value">
+            <option [selected]="!row.value" disabled value="">Choose a value…</option>
+            <option *ngFor="let v of values" [selected]="v.name === row.value" [value]="v.name">{{ v.label }}</option>
+          </select>
+          <select #opSelect (change)="setOp(row, opSelect.value)" [attr.aria-label]="'Comparison'" [disabled]="disabled"
+                  class="form-select form-select-sm cond-op">
+            <option *ngFor="let o of operators" [selected]="o.op === row.op" [title]="o.name" [value]="o.op">{{ o.symbol }}</option>
+          </select>
+          <div class="input-group input-group-sm cond-number">
+            <input #numberInput (input)="setNumber(row, numberInput.value)" [attr.aria-label]="'Number' + (isPercentage(row) ? ' in percent' : '')"
+                   [class.is-invalid]="problem(row) && row.value" [disabled]="disabled" [value]="row.number" autocomplete="off"
+                   class="form-control num" inputmode="decimal" type="text">
+            <span *ngIf="isPercentage(row)" class="input-group-text">%</span>
+          </div>
+          <button (click)="removeAt(i)" *ngIf="!disabled && (group.items.length > 1 || !isOuter)" aria-label="Remove this condition"
+                  class="btn btn-sm btn-link remove-row" title="Remove this condition" type="button">
+            <i aria-hidden="true" class="bi bi-trash"></i></button>
+          <span *ngIf="problem(row) as message" class="small field-error" role="alert">{{ message }}</span>
+        </div>
+      </ng-container>
+    </ng-template>
+  </ng-container>
+
+  <div *ngIf="!disabled" class="cond-actions">
+    <button (click)="addComparison()" [disabled]="!canAddComparison" class="btn btn-sm btn-outline-secondary" type="button">
+      <i aria-hidden="true" class="bi bi-plus-lg me-1"></i>Condition
+    </button>
+    <button (click)="addGroup()" *ngIf="canNest" [disabled]="!canAddComparison" class="btn btn-sm btn-outline-secondary"
+            title="A group of conditions joined the other way, e.g. (return > 10% OR return < -10%)" type="button">
+      <i aria-hidden="true" class="bi bi-plus-lg me-1"></i>Group
+    </button>
+  </div>
+</div>

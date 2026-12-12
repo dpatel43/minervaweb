@@ -1,0 +1,47 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.detail-page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 1100px;
+  overflow-y: auto;
+}
+
+.form-label.required::after {
+  content: ' *';
+  color: var(--bs-form-invalid-color);
+}
+
+.field-error {
+  color: var(--bs-form-invalid-color);
+  margin-top: 2px;
+  line-height: 1.2;
+}
+
+.saved-note {
+  white-space: nowrap;
+}
+
+.record-note {
+  padding: 0 2px;
+}
+
+.preview {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  padding: 6px 8px;
+  border: 1px dashed var(--app-border);
+  border-radius: 4px;
+}
+
+.preview-text {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}

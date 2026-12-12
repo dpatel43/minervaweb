@@ -34,10 +34,15 @@ import {AgGridAngular} from "@ag-grid-community/angular";
 import {ProfileComponent} from './components/profile/profile.component';
 import {ProfileListComponent} from './components/profile/profile-list/profile-list.component';
 import {ProfileDetailComponent} from './components/profile/profile-detail/profile-detail.component';
+import {DqRulesComponent} from './components/dq-rules/dq-rules.component';
+import {DqRuleListComponent} from './components/dq-rules/dq-rule-list/dq-rule-list.component';
+import {DqRuleDetailComponent} from './components/dq-rules/dq-rule-detail/dq-rule-detail.component';
+import {DqConditionGroupComponent} from './components/dq-rules/dq-condition-group/dq-condition-group.component';
 
 @NgModule({
   declarations: [PmaComponent, FieldComponent, FieldListComponent, FieldDetailComponent, TimeFieldComponent, TransactionFieldComponent, ProcessorComponent, PMAExportComponent, PmaReturnChartsComponent, PmaHistoryComponent, AttributionComponent, AttributionChartsComponent, DashboardComponent, DivergingBarsComponent,
-    CumulativeReturnChartComponent, ProfileComponent, ProfileListComponent, ProfileDetailComponent],
+    CumulativeReturnChartComponent, ProfileComponent, ProfileListComponent, ProfileDetailComponent,
+    DqRulesComponent, DqRuleListComponent, DqRuleDetailComponent, DqConditionGroupComponent],
   imports: [
     MineraCommonModule,
     PmaRoutingModule,

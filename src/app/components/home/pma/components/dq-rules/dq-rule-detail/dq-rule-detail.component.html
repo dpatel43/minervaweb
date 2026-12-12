@@ -1,0 +1,134 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="report-page">
+  <div class="detail-toolbar">
+    <button (click)="back()" class="btn btn-outline-secondary" type="button">
+      <i aria-hidden="true" class="bi bi-arrow-left me-1"></i>Back to list
+    </button>
+    <span class="detail-title">{{ title }}</span>
+    <span *ngIf="rule && !rule.active" class="badge text-bg-secondary">Inactive</span>
+    <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+    <div class="ms-auto d-flex align-items-center gap-2">
+      <span *ngIf="savedNote && !form.dirty" class="text-body-secondary saved-note" role="status">
+        <i aria-hidden="true" class="bi bi-check-circle me-1"></i>{{ savedNote }}
+      </span>
+      <button (click)="reload()" [disabled]="isNew || loading" class="btn btn-outline-secondary"
+              title="Discard changes and load the saved rule again" type="button">
+        <i aria-hidden="true" class="bi bi-arrow-clockwise me-1"></i>Reload
+      </button>
+      <button (click)="save()" [disabled]="!canSave" class="btn btn-primary" type="button">
+        <i aria-hidden="true" class="bi bi-check-lg me-1"></i>{{ saving ? 'Saving…' : 'Save' }}
+      </button>
+    </div>
+  </div>
+
+  <form (ngSubmit)="save()" [formGroup]="form" class="detail-page">
+    <div class="card">
+      <div class="card-header">Rule</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-12 col-md-5">
+            <label class="form-label required" for="dqRuleName">Name</label>
+            <input [class.is-invalid]="check.invalid('name')" [maxlength]="nameMaxLength" autocomplete="off" class="form-control"
+                   formControlName="name" id="dqRuleName">
+            <div *ngIf="check.error('name') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-12 col-md-7">
+            <label class="form-label" for="dqRuleDescription">Description</label>
+            <input [class.is-invalid]="check.invalid('description')" [maxlength]="descriptionMaxLength" autocomplete="off"
+                   class="form-control" formControlName="description" id="dqRuleDescription" placeholder="What the rule catches, for the reviewers">
+            <div *ngIf="check.error('description') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-12 col-md-3">
+            <label class="form-label required" for="dqRuleLevel">Level</label>
+            <select class="form-select" formControlName="level" id="dqRuleLevel">
+              <option *ngFor="let l of levels" [value]="l.code">{{ l.name }}</option>
+            </select>
+            <div class="form-text">{{ levelNote }}</div>
+          </div>
+          <div class="col-12 col-md-3">
+            <label class="form-label required" for="dqRuleFrequency">Frequency</label>
+            <select class="form-select" formControlName="frequency" id="dqRuleFrequency">
+              <option *ngFor="let f of frequencies" [value]="f.code">{{ f.name }}</option>
+            </select>
+            <div class="form-text">{{ frequencyNote }}</div>
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="dqRuleProfile">Accounts</label>
+            <select class="form-select" formControlName="profileId" id="dqRuleProfile">
+              <option [ngValue]="null">{{ allFunds }}</option>
+              <option *ngFor="let p of profiles" [ngValue]="p.profileId">Accounts of profile {{ p.name }}</option>
+              <option *ngIf="missingProfile as p" [ngValue]="p.profileId">Accounts of profile {{ p.name }}</option>
+            </select>
+            <div class="form-text">The accounts the rule checks.</div>
+          </div>
+          <div class="col-12 col-md-2">
+            <label aria-hidden="true" class="form-label invisible d-block">Options</label>
+            <div class="form-check">
+              <input class="form-check-input" formControlName="active" id="dqRuleActive" type="checkbox">
+              <label class="form-check-label" for="dqRuleActive">Active</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" formControlName="excludeCash" id="dqRuleExcludeCash" type="checkbox">
+              <label [class.text-body-secondary]="!isSecurityLevel" class="form-check-label" for="dqRuleExcludeCash"
+                     [title]="isSecurityLevel ? 'Skip the cash position' : 'Only for security rules'">Exclude cash</label>
+            </div>
+          </div>
+        </div>
+        <div *ngIf="!isNew" class="form-text mt-2" role="note">
+          <i aria-hidden="true" class="bi bi-info-circle me-1"></i>Once the rule has found breaks its level and frequency can't
+          change; create a new rule instead. A rule is never deleted: untick Active to stop checking it.
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header d-flex align-items-center">
+        <span>Condition</span>
+        <span class="text-body-secondary ms-2">({{ comparisonCount }} of at most {{ maxComparisons }})</span>
+      </div>
+      <div class="card-body">
+        <app-dq-condition-group (changed)="onConditionChanged()" *ngIf="valuesLoaded; else loadingValues" [canAddComparison]="canAddComparison"
+                                [group]="condition" [showErrors]="check.submitted" [values]="values"></app-dq-condition-group>
+        <ng-template #loadingValues>
+          <span class="text-body-secondary">Loading the values…</span>
+        </ng-template>
+        <div *ngIf="conditionError as message" class="small field-error mt-1" id="dqConditionError" role="alert">{{ message }}</div>
+
+        <div class="preview mt-3">
+          <span class="text-body-secondary">Breaks when:</span>
+          <span class="preview-text" id="dqConditionPreview">{{ preview }}</span>
+        </div>
+
+        <div class="row g-2 mt-2 align-items-start">
+          <div class="col-12 col-md-4">
+            <label class="form-label required" for="dqRuleBreakValue">Break value</label>
+            <select [class.is-invalid]="breakValueError !== null" class="form-select" formControlName="breakValue" id="dqRuleBreakValue">
+              <option *ngIf="!breakValueOptions.length" [ngValue]="null" disabled>Choose a value in the condition first</option>
+              <option *ngFor="let v of breakValueOptions" [ngValue]="v.name">{{ v.label }}</option>
+            </select>
+            <div *ngIf="breakValueError as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-12 col-md-8">
+            <label aria-hidden="true" class="form-label invisible d-block">Note</label>
+            <div class="form-text mt-0">A break shows its {{ breakValueLabel || 'break value' }}, and an approval holds only
+              while it stays the same: if a later run finds another value, the break opens again.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="rule" class="text-body-secondary small record-note">
+      ID {{ rule.ruleId }}
+      <ng-container *ngIf="rule.createdAt"> · Created {{ rule.createdAt | date: 'MM/dd/yyyy HH:mm' }}<ng-container
+        *ngIf="rule.createdBy"> by {{ rule.createdBy }}</ng-container></ng-container>
+      <ng-container *ngIf="rule.updatedAt"> · Last changed {{ rule.updatedAt | date: 'MM/dd/yyyy HH:mm' }}<ng-container
+        *ngIf="rule.updatedBy"> by {{ rule.updatedBy }}</ng-container></ng-container>
+    </div>
+  </form>
+</div>
