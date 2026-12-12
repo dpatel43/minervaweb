@@ -1,0 +1,38 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="dq-workspace">
+  <nav [class.collapsed]="railCollapsed" aria-label="Data quality" class="card dq-rail">
+    <ul class="rail-links">
+      <li *ngFor="let s of sections">
+        <button (click)="show(s.section)" [attr.aria-current]="section === s.section ? 'page' : null"
+                [attr.aria-label]="railCollapsed ? s.name : null" [class.active]="section === s.section"
+                [title]="railCollapsed ? s.name + ': ' + s.title : s.title" class="rail-link" type="button">
+          <i [ngClass]="s.icon" aria-hidden="true" class="bi"></i><span *ngIf="!railCollapsed" class="rail-name">{{ s.name }}</span>
+        </button>
+      </li>
+    </ul>
+    <button (click)="toggleRail()" [attr.aria-expanded]="!railCollapsed" [title]="railCollapsed ? 'Show the section names' : 'Hide the section names'"
+            class="rail-link rail-toggle" type="button">
+      <i [ngClass]="railCollapsed ? 'bi-chevron-double-right' : 'bi-chevron-double-left'" aria-hidden="true" class="bi"></i>
+      <span *ngIf="!railCollapsed" class="rail-name">Collapse</span>
+    </button>
+  </nav>
+
+  <div class="dq-section">
+    <app-data-quality (editRule)="editRule($event)" [hidden]="section !== 'overview'"></app-data-quality>
+    <ng-container *ngIf="rulesOpened">
+      <div [hidden]="section !== 'rules'" class="rules-section">
+        <div *ngIf="rulesNote" class="alert alert-warning py-2 mb-2 d-flex align-items-center" role="alert">
+          <span>{{ rulesNote }}</span>
+          <button (click)="rulesNote = ''" aria-label="Close" class="btn-close ms-auto" type="button"></button>
+        </div>
+        <app-dq-rules (showBreaks)="showBreaks($event)"></app-dq-rules>
+      </div>
+    </ng-container>
+  </div>
+</div>

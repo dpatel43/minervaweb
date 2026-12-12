@@ -1,0 +1,79 @@
+:host {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* the rail on the left, the shown section fills the rest */
+.dq-workspace {
+  display: flex;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+.dq-rail {
+  flex: none;
+  width: 140px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 4px;
+}
+
+.dq-rail.collapsed {
+  width: 38px;
+}
+
+.rail-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rail-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: var(--bs-body-color);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.rail-link:hover {
+  background: var(--bs-tertiary-bg);
+}
+
+.rail-link.active {
+  border-left-color: var(--app-accent);
+  background: var(--bs-secondary-bg);
+  color: var(--app-accent);
+  font-weight: 500;
+}
+
+.rail-link .bi {
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.rail-toggle {
+  color: var(--bs-secondary-color);
+}
+
+.dq-section, .rules-section {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}

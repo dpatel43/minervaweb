@@ -1,0 +1,255 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* the page scrolls: the summary on top, then the drill-down at a usable height; scrolled to the end, the last card
+   ends where the workspace's rail does */
+.dq-page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.form-label.required::after {
+  content: ' *';
+  color: var(--bs-form-invalid-color);
+}
+
+.field-error {
+  color: var(--bs-form-invalid-color);
+  margin-top: 2px;
+  line-height: 1.2;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+}
+
+.tile {
+  padding: 10px 12px;
+}
+
+.tile-label {
+  color: var(--app-muted);
+}
+
+.tile-value {
+  margin: 2px 0 4px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.tile-value-sm {
+  font-size: 15px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.run-when {
+  font-size: 11px;
+  font-weight: normal;
+}
+
+.tile-note {
+  color: var(--app-muted);
+}
+
+.open-value {
+  color: var(--app-negative);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 8px;
+  align-items: stretch;
+}
+
+.rule-body {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+/* the rule's bar fills the row; its edit link sits on the right */
+.rule-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.rule-edit {
+  flex: none;
+  color: var(--bs-secondary-color);
+  padding: 4px 6px;
+}
+
+.rule-edit:hover, .rule-edit:focus-visible {
+  color: var(--app-accent);
+}
+
+.rule-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rule-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+.rule-bar:hover {
+  background: var(--bs-tertiary-bg);
+}
+
+.rule-bar.picked {
+  border-color: var(--app-accent);
+  background: var(--bs-tertiary-bg);
+}
+
+.rule-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.bar-track {
+  display: flex;
+  height: 8px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--chart-grid);
+}
+
+.bar {
+  display: block;
+  height: 100%;
+}
+
+/* open = attention, approved = the charts' blue, cleared = muted; the counts beside them carry the numbers */
+.bar-open {
+  background: var(--app-negative);
+}
+
+.bar-approved {
+  background: var(--chart-positive);
+}
+
+.bar-cleared {
+  background: var(--chart-baseline);
+}
+
+.rule-counts {
+  color: var(--app-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-columns {
+  display: flex;
+  align-items: flex-end;
+  /* few points: narrow columns, the latest on the right */
+  justify-content: flex-end;
+  gap: 2px;
+  height: 160px;
+  border-bottom: 1px solid var(--chart-baseline);
+}
+
+.trend-column {
+  flex: 1 1 0;
+  min-width: 4px;
+  max-width: 40px;
+  height: 100%;
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.trend-column:hover {
+  background: var(--bs-tertiary-bg);
+}
+
+.trend-column.shown {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 1px;
+}
+
+.seg {
+  display: block;
+  width: 100%;
+}
+
+/* the columns sit on the right (narrow when there are few), so the range is one line under them */
+.trend-axis {
+  text-align: right;
+  margin-top: 2px;
+}
+
+.legend {
+  display: flex;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+
+.results-card {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  height: 620px;
+  min-height: 0;
+}
+
+.results-card > * {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.results-card > [hidden] {
+  display: none;
+}
+
+.breadcrumb-nav {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.account-name {
+  margin-left: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

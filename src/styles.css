@@ -1760,3 +1760,20 @@ ag-grid-angular.ag-theme-balham {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* Data quality break statuses: open is the attention colour, approved the blue of the charts, cleared muted.
+   Used by the dashboard's badges, bars and trend (pma/components/data-quality/) */
+.status-badge.status-open {
+  background-color: var(--app-negative);
+  color: #fff;
+}
+
+.status-badge.status-approved {
+  background-color: var(--chart-positive);
+  color: #fff;
+}
+
+.status-badge.status-cleared {
+  background-color: var(--bs-secondary-bg);
+  color: var(--bs-secondary-color);
+}

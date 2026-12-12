@@ -1,0 +1,10 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<app-dq-rule-list (create)="createNew()" (open)="open($event)" [class.d-none]="detailMode"></app-dq-rule-list>
+<app-dq-rule-detail (closed)="onClosed($event)" (showBreaks)="showBreaks.emit($event)" *ngFor="let id of detailIds"
+                    [ruleId]="id"></app-dq-rule-detail>

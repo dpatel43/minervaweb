@@ -1,0 +1,46 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.row-count {
+  white-space: nowrap;
+}
+
+.filter-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clip {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* an inactive rule isn't checked: muted, but still readable */
+td.inactive {
+  color: var(--bs-secondary-color);
+}
+
+table.loading {
+  opacity: .6;
+}
+
+mat-paginator {
+  border-top: 1px solid var(--app-border);
+}
+
+.rule-row {
+  cursor: pointer;
+}
+
+.rule-row:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: -2px;
+}

@@ -1,0 +1,59 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.runs-card {
+  height: 100%;
+}
+
+.runs-card .card-body {
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.empty {
+  padding: 8px 10px;
+}
+
+.runs-table th {
+  position: sticky;
+  top: 0;
+  background: var(--bs-body-bg);
+  font-weight: 500;
+}
+
+.run-progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.run-progress .progress {
+  width: 60px;
+  height: 6px;
+}
+
+.run-error {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--bs-form-invalid-color);
+}
+
+.run-date {
+  vertical-align: baseline;
+}
+
+.spin {
+  display: inline-block;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

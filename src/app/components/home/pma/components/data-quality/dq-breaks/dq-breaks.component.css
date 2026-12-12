@@ -1,0 +1,141 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.row-count, .action-note {
+  white-space: nowrap;
+}
+
+.action-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--app-border);
+  background: var(--bs-tertiary-bg);
+}
+
+.action-bar .form-label {
+  padding-top: 4px;
+  white-space: nowrap;
+}
+
+.form-label.required::after {
+  content: ' *';
+  color: var(--bs-form-invalid-color);
+}
+
+.action-input {
+  flex: 1 1 auto;
+  max-width: 600px;
+}
+
+.field-error {
+  color: var(--bs-form-invalid-color);
+  margin-top: 2px;
+}
+
+/* the table and, when a row is open, its panel beside it */
+.breaks-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.breaks-table {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+app-dq-break-panel {
+  width: 400px;
+  border-left: 1px solid var(--app-border);
+  overflow: hidden;
+}
+
+table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+table.loading {
+  opacity: .6;
+}
+
+.mat-column-select {
+  width: 32px;
+}
+
+.mat-column-rule {
+  width: 170px;
+}
+
+.mat-column-security {
+  width: 200px;
+}
+
+.mat-column-value, .mat-column-now {
+  width: 120px;
+}
+
+.mat-column-status {
+  width: 90px;
+}
+
+.mat-column-comments {
+  width: 200px;
+}
+
+.mat-column-actions {
+  width: 34px;
+}
+
+.clip {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.total {
+  font-style: italic;
+}
+
+.value-name {
+  line-height: 1.1;
+}
+
+.changed {
+  color: var(--app-negative);
+  font-weight: 600;
+}
+
+.break-row {
+  cursor: pointer;
+}
+
+.break-row.picked td {
+  background-color: var(--bs-tertiary-bg);
+}
+
+.break-row.focused td {
+  box-shadow: inset 0 1px 0 var(--app-accent), inset 0 -1px 0 var(--app-accent);
+}
+
+.break-row:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: -2px;
+}
+
+.row-link {
+  color: var(--app-accent);
+}
+
+mat-paginator {
+  border-top: 1px solid var(--app-border);
+}

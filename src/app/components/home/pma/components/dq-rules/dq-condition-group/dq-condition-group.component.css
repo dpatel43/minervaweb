@@ -1,0 +1,64 @@
+.cond-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cond-group.nested {
+  border: 1px solid var(--app-border);
+  border-left: 3px solid var(--app-accent);
+  border-radius: 4px;
+  padding: 6px 8px;
+  background: var(--bs-tertiary-bg);
+}
+
+.cond-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+}
+
+.cond-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cond-value {
+  width: 200px;
+}
+
+.cond-op {
+  width: 64px;
+}
+
+.cond-number {
+  width: 150px;
+}
+
+.join-word {
+  color: var(--bs-secondary-color);
+  font-weight: 600;
+  padding-left: 4px;
+}
+
+.remove-row, .remove-group {
+  color: var(--bs-secondary-color);
+  padding: 0 4px;
+}
+
+.remove-row:hover, .remove-group:hover {
+  color: var(--bs-form-invalid-color);
+}
+
+.cond-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.field-error {
+  color: var(--bs-form-invalid-color);
+}
