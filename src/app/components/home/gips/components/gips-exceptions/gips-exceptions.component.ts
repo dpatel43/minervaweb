@@ -17,7 +17,7 @@ import {AlertService} from '../../../../../services/alert.service';
 import {lastDayOfMonth, monthEnd, monthStart} from '../../../accountmgmt/data/dates';
 import {AccountService} from '../../../accountmgmt/services/account.service';
 import {FormCheck, FormValidators} from '../../../common/form-validation/form-validation';
-import {MemberOverride, MONTH_MESSAGES, OverrideAction, REASON_MAX_LENGTH, RematchSetup} from '../../data/gips';
+import {MemberOverride, MONTH_MESSAGES, OverrideAction, REASON_MAX_LENGTH} from '../../data/gips';
 import {GipsService} from '../../services/gips.service';
 
 const notBlank = (control: { value: unknown }) => String(control.value ?? '').trim() ? null : {required: true};
@@ -35,8 +35,8 @@ const notBlank = (control: { value: unknown }) => String(control.value ?? '').tr
 })
 export class GipsExceptionsComponent implements OnChanges, OnDestroy {
   @Input({required: true}) compositeId!: number;
-  /** A change reached months already built: they keep their members until the accounts are matched again */
-  @Output() rematchNeeded = new EventEmitter<RematchSetup>();
+  /** A change reached months already built: the composite now says from when to match the accounts again */
+  @Output() rematchNeeded = new EventEmitter<void>();
 
   readonly reasonMaxLength = REASON_MAX_LENGTH;
   readonly pageSizeOptions = [25, 50, 100];
@@ -135,7 +135,7 @@ export class GipsExceptionsComponent implements OnChanges, OnDestroy {
       this.note = `Added: ${saved.memberCode} is ${saved.action === 'INCLUDE' ? 'included' : 'left out'}`;
       this.pageIndex = 0;
       this.resetForm();
-    }, v.reason.trim());
+    });
   }
 
   askCancel(override: MemberOverride): void {
@@ -152,10 +152,10 @@ export class GipsExceptionsComponent implements OnChanges, OnDestroy {
     this.save(this.gipsService.cancelOverride(this.compositeId, override.overrideId, reason), () => {
       this.note = `Cancelled the exception for ${override.memberCode}`;
       this.cancellingId = null;
-    }, reason);
+    });
   }
 
-  private save(request: Observable<MemberOverride>, done: (saved: MemberOverride) => void, reason: string): void {
+  private save(request: Observable<MemberOverride>, done: (saved: MemberOverride) => void): void {
     this.busy = true;
     this.note = '';
     this.change = request.pipe(finalize(() => this.busy = false)).subscribe({
@@ -164,7 +164,7 @@ export class GipsExceptionsComponent implements OnChanges, OnDestroy {
         this.alerts.clear();
         done(saved);
         if (saved.rematchFrom) {
-          this.rematchNeeded.emit({from: saved.rematchFrom, reason});
+          this.rematchNeeded.emit();
         }
         this.load();
       },

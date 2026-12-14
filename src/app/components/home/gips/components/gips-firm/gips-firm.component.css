@@ -1,0 +1,70 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-top: 8px;
+}
+
+.form-label.required::after {
+  content: ' *';
+  color: var(--bs-form-invalid-color);
+}
+
+.field-error {
+  color: var(--bs-form-invalid-color);
+  margin-top: 2px;
+  line-height: 1.2;
+}
+
+.results-card th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--app-header-bg);
+  white-space: nowrap;
+}
+
+.results-card td {
+  vertical-align: middle;
+}
+
+/* the details beside the totals on a wide screen, above them on a narrow one */
+.firm-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+
+@media (min-width: 1100px) {
+  .firm-columns {
+    grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
+  }
+}
+
+.firm-assets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.version-link {
+  padding: 0;
+}
+
+.old-version td {
+  color: var(--bs-secondary-color);
+}
+
+/* a number is right-aligned, so the text after it needs room */
+.num + :not(.num) {
+  padding-left: 16px;
+}

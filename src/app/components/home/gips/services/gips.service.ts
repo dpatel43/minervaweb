@@ -11,12 +11,16 @@ import {Observable} from 'rxjs';
 import {HttpService} from '../../../../services/http.service';
 import {ownErrorHandling} from '../../../../services/api-error';
 import {Page} from '../../../../models/page';
-import {CompositeMember, CompositeMembersRequest, GipsJob, GipsJobRequest, MemberOverride, NewMemberOverride} from '../data/gips';
+import {
+  CompositeMember, CompositeMembersRequest, CompositePerformanceRequest, CompositeReturn, FirmAssets, FirmAssetsJobRequest, GipsFirm,
+  GipsJob, GipsJobRequest, MemberOverride, NewMemberOverride
+} from '../data/gips';
 
 const JOBS = '/api/gips/jobs';
 const COMPOSITES = '/api/gips/composites';
+const FIRM = '/api/gips/firm';
 
-/** A composite's jobs, members and exceptions. The job calls handle their own errors, as the list is polled */
+/** A composite's jobs, members, exceptions and returns, and the firm. The job calls handle their own errors, as the list is polled */
 @Injectable({
   providedIn: 'root'
 })
@@ -58,5 +62,42 @@ export class GipsService {
 
   cancelOverride(compositeId: number, overrideId: number, reason: string): Observable<MemberOverride> {
     return this.httpService.post(`${COMPOSITES}/${compositeId}/overrides/${overrideId}/cancel`, {reason});
+  }
+
+  /** The returns in force, in order */
+  findReturns(request: CompositePerformanceRequest): Observable<CompositeReturn[]> {
+    return this.httpService.post(`${COMPOSITES}/performance/returns`, request);
+  }
+
+  /** Every version of each month, the latest first */
+  findReturnVersions(request: CompositePerformanceRequest): Observable<CompositeReturn[]> {
+    return this.httpService.post(`${COMPOSITES}/performance/versions`, request);
+  }
+
+  findFirm(): Observable<GipsFirm> {
+    return this.httpService.get(FIRM);
+  }
+
+  saveFirm(firm: GipsFirm): Observable<GipsFirm> {
+    return this.httpService.post(FIRM, firm);
+  }
+
+  /** The totals in force for every year end, in order */
+  findFirmAssets(): Observable<FirmAssets[]> {
+    return this.httpService.post(`${FIRM}/assets`, {startDate: null, endDate: null});
+  }
+
+  /** Every version of one year end, the latest first */
+  findFirmAssetsVersions(asOfDate: string): Observable<FirmAssets[]> {
+    return this.httpService.post(`${FIRM}/assets/versions`, {startDate: asOfDate, endDate: asOfDate});
+  }
+
+  submitFirmAssetsJob(request: FirmAssetsJobRequest): Observable<GipsJob> {
+    return this.httpService.post(`${FIRM}/assets/jobs`, request, ownErrorHandling());
+  }
+
+  /** Latest first */
+  recentFirmJobs(limit = 20): Observable<GipsJob[]> {
+    return this.httpService.get(`${FIRM}/assets/jobs`, new HttpParams().set('limit', limit), ownErrorHandling());
   }
 }

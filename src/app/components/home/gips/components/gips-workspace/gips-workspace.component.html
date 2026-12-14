@@ -33,27 +33,36 @@
     </div>
   </form>
 
-  <div *ngIf="rematch as r" class="alert alert-warning py-2 mb-0 d-flex align-items-center gap-2" id="gipsRematch" role="status">
-    <span>The members from {{ r.from | date: 'MM/dd/yyyy' }} on don't follow the changed exceptions yet. Match the accounts again to apply them.</span>
+  <div *ngIf="composite?.rematchFrom as from" class="alert alert-warning py-2 mb-0 d-flex align-items-center gap-2" id="gipsRematch" role="status">
+    <span>The members from {{ from | date: 'MM/dd/yyyy' }} on don't follow the changed exceptions yet. Match the accounts again to apply them.</span>
     <button (click)="setUpJob()" class="btn btn-sm btn-outline-secondary ms-auto" type="button">Set up the job</button>
   </div>
   <div *ngIf="composite && composite.version == null" class="alert alert-warning py-2 mb-0" id="gipsNoSettings" role="status">
     Save this composite's GIPS settings on the Account screen first. No job can run before that.
   </div>
 
-  <div *ngIf="!composite && !loading" class="results-empty">Pick a composite to see its members, exceptions and jobs.</div>
-
-  <mat-tab-group (selectedIndexChange)="activeTab = $event" *ngIf="composite?.account as a" [preserveContent]="true"
-                 [selectedIndex]="activeTab" animationDuration="0ms" class="gips-tabs" mat-stretch-tabs="false">
+  <mat-tab-group (selectedIndexChange)="activeTab = $event" [preserveContent]="true" [selectedIndex]="activeTab" animationDuration="0ms"
+                 class="gips-tabs" mat-stretch-tabs="false">
     <mat-tab label="Members">
-      <app-gips-members [composite]="composite!"></app-gips-members>
+      <app-gips-members *ngIf="composite as c; else pick" [composite]="c"></app-gips-members>
+    </mat-tab>
+    <mat-tab label="Returns">
+      <app-gips-returns *ngIf="composite as c; else pick" [composite]="c"></app-gips-returns>
     </mat-tab>
     <mat-tab label="Exceptions">
-      <app-gips-exceptions (rematchNeeded)="onExceptionChanged($event)" [compositeId]="a.accountId"></app-gips-exceptions>
+      <app-gips-exceptions (rematchNeeded)="reload()" *ngIf="composite as c; else pick" [compositeId]="c.account!.accountId"></app-gips-exceptions>
     </mat-tab>
     <mat-tab label="Jobs">
-      <app-gips-jobs (calculated)="onCalculated()" (rematchStarted)="onRematchStarted($event)" [composite]="composite!"
-                     [setup]="jobSetup"></app-gips-jobs>
+      <app-gips-jobs (calculated)="reload()" *ngIf="composite as c; else pick" [composite]="c" [setup]="jobSetup"></app-gips-jobs>
+    </mat-tab>
+    <mat-tab label="Firm">
+      <!-- created on its first visit -->
+      <ng-template matTabContent>
+        <app-gips-firm (calculated)="reload()"></app-gips-firm>
+      </ng-template>
     </mat-tab>
   </mat-tab-group>
+  <ng-template #pick>
+    <div *ngIf="!loading" class="results-empty">Pick a composite first.</div>
+  </ng-template>
 </div>

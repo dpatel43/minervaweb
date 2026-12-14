@@ -17,12 +17,13 @@ import {FormCheck, FormValidators} from '../../../common/form-validation/form-va
 import {RematchSetup} from '../../data/gips';
 
 export const MEMBERS_TAB = 0;
-export const JOBS_TAB = 2;
+export const JOBS_TAB = 3;
 const ANY = 'DEFAULT';
 
 /**
- * PMA > GIPS Composites: pick a composite, then its members by month, the exceptions to its rule and the jobs that
- * calculate it. The composite itself, its settings and its fees are kept on the Account screen.
+ * PMA > GIPS Composites: pick a composite, then its members by month, its returns, the exceptions to its rule and the
+ * jobs that calculate it; and the firm, which is the same for all. The composite itself, its settings and its fees are
+ * kept on the Account screen.
  */
 @Component({
   selector: 'app-gips-workspace',
@@ -39,8 +40,6 @@ export class GipsWorkspaceComponent implements OnInit, OnDestroy {
   composite: CompositeSettings | null = null;
   loading = false;
   activeTab = MEMBERS_TAB;
-  /** Months that have to be matched again since an exception changed, or null */
-  rematch: RematchSetup | null = null;
   /** What the Jobs form is filled in with, when the user asks for it */
   jobSetup: RematchSetup | null = null;
 
@@ -75,33 +74,25 @@ export class GipsWorkspaceComponent implements OnInit, OnDestroy {
     ].join(' · ');
   }
 
-  /** A job finished: its months may have changed */
-  onCalculated(): void {
+  /** A job ended or an exception changed: its months or what to match again may be different now */
+  reload(): void {
     if (this.composite?.account) {
       this.load(this.composite.account.accountId);
     }
   }
 
-  onRematchStarted(from: string): void {
-    if (this.rematch && from <= this.rematch.from) {
-      this.rematch = null;
-    }
-  }
-
-  onExceptionChanged(setup: RematchSetup): void {
-    // several in a row: one job from the earliest month covers them all
-    this.rematch = this.rematch && this.rematch.from <= setup.from ? this.rematch : setup;
-  }
-
+  /** Fills the Jobs form in for the months that don't follow the changed exceptions yet */
   setUpJob(): void {
-    this.jobSetup = this.rematch && {...this.rematch};
-    this.activeTab = JOBS_TAB;
+    const from = this.composite?.rematchFrom;
+    if (from) {
+      this.jobSetup = {from, reason: this.composite!.rematchReason ?? ''};
+      this.activeTab = JOBS_TAB;
+    }
   }
 
   private pick(accountId: number | null): void {
     this.request?.unsubscribe();
     this.composite = null;
-    this.rematch = null;
     this.jobSetup = null;
     if (accountId) {
       this.load(accountId);

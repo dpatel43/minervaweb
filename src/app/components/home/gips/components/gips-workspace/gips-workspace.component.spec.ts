@@ -17,7 +17,10 @@ import {CompositeService} from '../../../accountmgmt/services/composite.service'
 import {GipsService} from '../../services/gips.service';
 import {GipsExceptionsComponent} from '../gips-exceptions/gips-exceptions.component';
 import {GipsJobsComponent} from '../gips-jobs/gips-jobs.component';
+import {GipsFirmComponent} from '../gips-firm/gips-firm.component';
+import {GipsJobListComponent} from '../gips-job-list/gips-job-list.component';
 import {GipsMembersComponent} from '../gips-members/gips-members.component';
+import {GipsReturnsComponent} from '../gips-returns/gips-returns.component';
 import {GipsWorkspaceComponent, JOBS_TAB} from './gips-workspace.component';
 
 describe('GipsWorkspaceComponent', () => {
@@ -44,12 +47,14 @@ describe('GipsWorkspaceComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [GipsWorkspaceComponent, GipsJobsComponent, GipsMembersComponent, GipsExceptionsComponent],
+      declarations: [GipsWorkspaceComponent, GipsJobsComponent, GipsMembersComponent, GipsExceptionsComponent, GipsReturnsComponent,
+        GipsFirmComponent, GipsJobListComponent],
       imports: [MineraCommonModule, HomeModule, MatTabsModule],
       providers: [...apiTestingProviders, provideNoopAnimations()]
     }).compileComponents();
     const service = TestBed.inject(GipsService);
     spyOn(service, 'recentJobs').and.returnValue(of([]));
+    spyOn(service, 'findReturns').and.returnValue(of([]));
     spyOn(service, 'findMembers').and.returnValue(of(page([])));
     spyOn(service, 'findOverrides').and.returnValue(of(page([])));
     find = spyOn(TestBed.inject(CompositeService), 'findSettings').and.returnValue(of(composite));
@@ -72,26 +77,24 @@ describe('GipsWorkspaceComponent', () => {
     expect(component.composite).toBeNull();
   });
 
-  it('offers one job from the earliest month the changed exceptions reach', () => {
+  it('offers the job for changed exceptions until the composite says they are matched', () => {
+    find.and.returnValue(of({...composite, rematchFrom: '2025-01-01', rematchReason: 'Client restriction'}));
     pick({id: 400101, displayValue: 'US_LCG'});
-    component.onExceptionChanged({from: '2025-01-01', reason: 'A'});
-    component.onExceptionChanged({from: '2025-06-01', reason: 'B'});
-    fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#gipsRematch').textContent).toContain('01/01/2025');
 
     component.setUpJob();
     expect(component.activeTab).toBe(JOBS_TAB);
-    expect(component.jobSetup).toEqual({from: '2025-01-01', reason: 'A'});
+    expect(component.jobSetup).toEqual({from: '2025-01-01', reason: 'Client restriction'});
 
-    component.onRematchStarted('2025-03-01');
-    expect(component.rematch).not.toBeNull();
-    component.onRematchStarted('2025-01-01');
-    expect(component.rematch).toBeNull();
+    find.and.returnValue(of(composite));
+    component.reload();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#gipsRematch')).toBeNull();
   });
 
   it('reads the composite again when a job ended', () => {
     pick({id: 400101, displayValue: 'US_LCG'});
-    component.onCalculated();
+    component.reload();
     expect(find).toHaveBeenCalledTimes(2);
   });
 });

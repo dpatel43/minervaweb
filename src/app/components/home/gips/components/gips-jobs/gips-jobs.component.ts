@@ -9,21 +9,18 @@ import {Component, EventEmitter, Inject, Input, LOCALE_ID, OnChanges, OnDestroy,
 import {formatDate} from '@angular/common';
 import {UntypedFormControl, UntypedFormGroup, Validators} from '@angular/forms';
 import {MatDatepicker} from '@angular/material/datepicker';
-import {EMPTY, Observable, Subscription, timer} from 'rxjs';
-import {catchError, finalize, switchMap} from 'rxjs/operators';
+import {Subscription} from 'rxjs';
+import {finalize} from 'rxjs/operators';
 import {apiErrorMessage} from '../../../../../services/api-error';
 import {CompositeSettings} from '../../../accountmgmt/data/composite';
 import {lastDayOfMonth, localDate, monthEnd, monthStart} from '../../../accountmgmt/data/dates';
 import {FormCheck, FormValidators, today} from '../../../common/form-validation/form-validation';
-import {GipsJob, isActive, MONTH_MESSAGES, REASON_MAX_LENGTH, RematchSetup} from '../../data/gips';
+import {MONTH_MESSAGES, REASON_MAX_LENGTH, RematchSetup} from '../../data/gips';
 import {GipsService} from '../../services/gips.service';
-
-/** How often the list is refreshed while a job is queued or running */
-export const POLL_MS = 2000;
+import {JobFollower} from '../../services/job-follower';
 
 /**
- * Starts a composite's monthly jobs and follows them. A job carries on when the user leaves; the list picks it up
- * again. Which months a job may have is checked by the API, whose message shows above the list.
+ * Starts a composite's monthly jobs and follows them. Which months a job may have is checked by the API, whose message shows above the list.
  */
 @Component({
   selector: 'app-gips-jobs',
@@ -37,8 +34,6 @@ export class GipsJobsComponent implements OnChanges, OnDestroy {
   @Input() setup: RematchSetup | null = null;
   /** A job ended, whichever way: the months it finished are there */
   @Output() calculated = new EventEmitter<void>();
-  /** The first day of a job that matches the accounts again */
-  @Output() rematchStarted = new EventEmitter<string>();
 
   readonly reasonMaxLength = REASON_MAX_LENGTH;
   /** The last day of the last month that is over */
@@ -46,22 +41,14 @@ export class GipsJobsComponent implements OnChanges, OnDestroy {
   readonly form: UntypedFormGroup;
   readonly check: FormCheck;
 
-  jobs: GipsJob[] = [];
-  loaded = false;
+  readonly follower: JobFollower;
   submitting = false;
-  /** Why the last start, cancel or retry was refused */
-  actionError = '';
-  /** Why the list couldn't be refreshed; cleared by the next refresh that works */
-  refreshError = '';
-  /** A job with a cancel or retry call out */
-  busyJobId: number | null = null;
 
   private compositeId = 0;
-  private load?: Subscription;
-  private poll?: Subscription;
-  private action?: Subscription;
+  private request?: Subscription;
 
   constructor(private gipsService: GipsService, @Inject(LOCALE_ID) private locale: string) {
+    this.follower = new JobFollower(gipsService, () => this.gipsService.recentJobs(this.compositeId), () => this.calculated.emit());
     this.form = new UntypedFormGroup({
       start: new UntypedFormControl(null, [Validators.required, monthStart]),
       end: new UntypedFormControl(null, [Validators.required, monthEnd]),
@@ -77,12 +64,10 @@ export class GipsJobsComponent implements OnChanges, OnDestroy {
     const id = this.composite.account!.accountId;
     if (id !== this.compositeId) {
       this.compositeId = id;
-      this.jobs = [];
-      this.loaded = false;
-      this.actionError = '';
-      this.stopPolling();
+      this.request?.unsubscribe();
+      this.follower.reset();
       this.suggestNext();
-      this.refresh();
+      this.follower.refresh();
     } else if (changes['composite'] && this.form.pristine) {
       this.suggestNext();
     }
@@ -99,25 +84,12 @@ export class GipsJobsComponent implements OnChanges, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.load?.unsubscribe();
-    this.action?.unsubscribe();
-    this.stopPolling();
+    this.request?.unsubscribe();
+    this.follower.stop();
   }
 
   get canRun(): boolean {
-    return this.composite.version != null && !this.submitting && !this.anyActive;
-  }
-
-  get anyActive(): boolean {
-    return this.jobs.some(isActive);
-  }
-
-  isActive(job: GipsJob): boolean {
-    return isActive(job);
-  }
-
-  percent(job: GipsJob): number {
-    return job.monthsTotal ? Math.round(100 * job.monthsDone / job.monthsTotal) : 0;
+    return this.composite.version != null && !this.submitting && !this.follower.anyActive;
   }
 
   /** The calendar asks for a month only: its first day for the start, its last for the end */
@@ -134,80 +106,20 @@ export class GipsJobsComponent implements OnChanges, OnDestroy {
       return;
     }
     const v = this.form.value;
-    const startDate = this.iso(v.start);
     this.submitting = true;
-    this.actionError = '';
-    this.action = this.gipsService.submitJob({
-      compositeId: this.compositeId, startDate, endDate: this.iso(v.end), rematch: !!v.rematch, reason: v.reason?.trim() || null
+    this.follower.actionError = '';
+    this.request = this.gipsService.submitJob({
+      compositeId: this.compositeId, startDate: this.iso(v.start), endDate: this.iso(v.end), rematch: !!v.rematch, reason: v.reason?.trim() || null
     }).pipe(finalize(() => this.submitting = false)).subscribe({
       next: job => {
-        if (job.rematch) {
-          this.rematchStarted.emit(startDate);
-        }
         this.form.patchValue({rematch: false, reason: ''});
         this.form.markAsPristine();
         this.form.markAsUntouched();
         this.check.submitted = false;
-        this.show([job, ...this.jobs.filter(j => j.jobId !== job.jobId)]);
+        this.follower.add(job);
       },
-      error: error => this.actionError = apiErrorMessage(error)
+      error: error => this.follower.actionError = apiErrorMessage(error)
     });
-  }
-
-  cancel(job: GipsJob): void {
-    this.act(job, this.gipsService.cancelJob(job.jobId));
-  }
-
-  retry(job: GipsJob): void {
-    this.act(job, this.gipsService.retryJob(job.jobId));
-  }
-
-  refresh(): void {
-    this.load?.unsubscribe();
-    this.load = this.gipsService.recentJobs(this.compositeId).subscribe({
-      next: jobs => this.show(jobs),
-      error: error => {
-        this.loaded = true;
-        this.refreshError = apiErrorMessage(error);
-      }
-    });
-  }
-
-  trackJob(_: number, job: GipsJob): number {
-    return job.jobId;
-  }
-
-  private act(job: GipsJob, call: Observable<GipsJob>): void {
-    this.busyJobId = job.jobId;
-    this.actionError = '';
-    this.action = call.pipe(finalize(() => this.busyJobId = null)).subscribe({
-      next: updated => this.show(this.jobs.map(j => j.jobId === updated.jobId ? updated : j)),
-      error: error => {
-        this.actionError = apiErrorMessage(error);
-        this.refresh();
-      }
-    });
-  }
-
-  private show(jobs: GipsJob[]): void {
-    const active = this.jobs.filter(isActive).map(j => j.jobId);
-    this.jobs = jobs ?? [];
-    this.loaded = true;
-    this.refreshError = '';
-    if (this.anyActive && !this.poll) {
-      this.poll = timer(POLL_MS, POLL_MS).pipe(
-        // a failed refresh is shown and the polling carries on: the backend may be restarting
-        switchMap(() => this.gipsService.recentJobs(this.compositeId).pipe(catchError(error => {
-          this.refreshError = apiErrorMessage(error);
-          return EMPTY;
-        })))
-      ).subscribe(latest => this.show(latest));
-    } else if (!this.anyActive) {
-      this.stopPolling();
-    }
-    if (active.some(id => !this.jobs.some(j => j.jobId === id && isActive(j)))) {
-      this.calculated.emit();
-    }
   }
 
   /** The months not calculated yet; empty when there are none */
@@ -224,11 +136,6 @@ export class GipsJobsComponent implements OnChanges, OnDestroy {
     const open = start !== null && start < this.maxDate;
     this.form.reset({start: open ? start : null, end: open ? this.maxDate : null, rematch: false, reason: ''});
     this.check.submitted = false;
-  }
-
-  private stopPolling(): void {
-    this.poll?.unsubscribe();
-    this.poll = undefined;
   }
 
   private iso(date: Date): string {

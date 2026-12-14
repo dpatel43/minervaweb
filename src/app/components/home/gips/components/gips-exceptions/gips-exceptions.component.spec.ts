@@ -67,7 +67,7 @@ describe('GipsExceptionsComponent', () => {
     component.add();
     expect(add).toHaveBeenCalledOnceWith(400101,
       {memberId: 100010, action: 'EXCLUDE', startDate: '2025-01-01', endDate: '2025-03-31', reason: 'Client restriction'});
-    expect(rematch).toHaveBeenCalledOnceWith({from: '2025-01-01', reason: 'Client restriction'});
+    expect(rematch).toHaveBeenCalledTimes(1);
     expect(component.form.value.member).toBeNull();
   });
 

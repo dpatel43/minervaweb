@@ -15,7 +15,9 @@ import {HomeModule} from '../../../home.module';
 import {CompositeSettings} from '../../../accountmgmt/data/composite';
 import {GipsJob} from '../../data/gips';
 import {GipsService} from '../../services/gips.service';
-import {GipsJobsComponent, POLL_MS} from './gips-jobs.component';
+import {POLL_MS} from '../../services/job-follower';
+import {GipsJobListComponent} from '../gips-job-list/gips-job-list.component';
+import {GipsJobsComponent} from './gips-jobs.component';
 
 describe('GipsJobsComponent', () => {
   let component: GipsJobsComponent;
@@ -46,7 +48,7 @@ describe('GipsJobsComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [GipsJobsComponent],
+      declarations: [GipsJobsComponent, GipsJobListComponent],
       imports: [MineraCommonModule, HomeModule],
       providers: [...apiTestingProviders, provideNoopAnimations()]
     }).compileComponents();
@@ -78,9 +80,8 @@ describe('GipsJobsComponent', () => {
     expect(component.check.error('end')).toBe('The last day of a month');
   });
 
-  it('needs a reason to match the accounts again, and says so once it starts', () => {
+  it('needs a reason to match the accounts again', () => {
     set('composite', composite);
-    const started = spyOn(component.rematchStarted, 'emit');
     submit.and.returnValue(of(job({rematch: true, status: 'DONE'})));
     component.form.patchValue({start: new Date(2026, 0, 1), end: new Date(2026, 9, 31), rematch: true});
     component.run();
@@ -91,7 +92,6 @@ describe('GipsJobsComponent', () => {
     component.run();
     expect(submit).toHaveBeenCalledOnceWith(
       {compositeId: 400101, startDate: '2026-01-01', endDate: '2026-10-31', rematch: true, reason: 'New style'});
-    expect(started).toHaveBeenCalledOnceWith('2026-01-01');
   });
 
   it('fills the form in for changed exceptions', () => {

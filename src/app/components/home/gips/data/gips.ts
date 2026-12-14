@@ -98,6 +98,81 @@ export interface NewMemberOverride {
   reason: string;
 }
 
+export type ReturnPeriod = 'M' | 'Y';
+
+/** POST /api/gips/composites/performance/returns and /versions: whole months within the dates; null dates have no limit */
+export interface CompositePerformanceRequest {
+  accountId: number;
+  startDate: string | null;
+  endDate: string | null;
+  period: ReturnPeriod;
+}
+
+/** A composite's returns for a month, or a year linked from its months. Returns are fractions for the actual dates, never annualized */
+export interface CompositeReturn {
+  startDate: string;
+  endDate: string;
+  actualStartDate: string;
+  actualEndDate: string;
+  monthsLinked: number;
+  grossReturn: number;
+  /** null without a model fee */
+  netReturn: number | null;
+  modelFeePct: number | null;
+  beginValue: number;
+  netCashFlow: number;
+  endValue: number;
+  accounts: number;
+  nonFeePayingValue: number;
+  fullYearAccounts: number | null;
+  dispersion: number | null;
+  standardDeviation3Y: number | null;
+  firmAssets: number | null;
+  partOfFirmAssets: number | null;
+  /** The accounts are being matched again and it isn't calculated from them yet */
+  outdated: boolean;
+  /** Months only, as the next ones */
+  version: number | null;
+  reason: string | null;
+  createdBy: string | null;
+  createdAt: string | null;
+  supersededAt: string | null;
+}
+
+/** The firm as its GIPS reports describe it (/api/gips/firm); version is null until it is saved */
+export interface GipsFirm {
+  name: string | null;
+  definition: string | null;
+  complianceStatement: string | null;
+  trademarkText: string | null;
+  verifiedFrom: string | null;
+  verifiedTo: string | null;
+  version: number | null;
+  updatedBy?: string | null;
+  updatedAt?: string | null;
+}
+
+/** The firm's total assets on a 31 December (/api/gips/firm/assets) */
+export interface FirmAssets {
+  asOfDate: string;
+  currency: string;
+  totalAssets: number;
+  accounts: number;
+  /** Active accounts without a value that day, so not in the total */
+  accountsWithoutValue: number;
+  version: number;
+  reason: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  supersededAt: string | null;
+}
+
+export interface FirmAssetsJobRequest {
+  startDate: string;
+  endDate: string;
+  reason: string | null;
+}
+
 /** Months to match again, offered as a job after an exception changed */
 export interface RematchSetup {
   from: string;

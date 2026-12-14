@@ -43,6 +43,9 @@ export interface CompositeSettings {
   /** Read only: the first and last day its members are built for; null before the first job */
   membersFrom?: string | null;
   membersTo?: string | null;
+  /** Read only: the first day whose members don't follow a changed exception until they are matched again; null when all do */
+  rematchFrom?: string | null;
+  rematchReason?: string | null;
   updatedBy?: string | null;
   updatedAt?: string | null;
 }
