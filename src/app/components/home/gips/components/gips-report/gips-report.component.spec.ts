@@ -12,14 +12,18 @@ import {of, throwError} from 'rxjs';
 import {apiTestingProviders} from '../../../../../testing/test-providers';
 import {MineraCommonModule} from '../../../../common/minera-common.module';
 import {CompositeSettings} from '../../../accountmgmt/data/composite';
-import {CompositeReport, ReportPeriod} from '../../data/gips';
+import {Page} from '../../../../../models/page';
+import {CompositeReport, IssuedReport, ReportPeriod} from '../../data/gips';
 import {GipsService} from '../../services/gips.service';
+import {GipsIssuedReportsComponent} from '../gips-issued-reports/gips-issued-reports.component';
 import {GipsReportComponent} from './gips-report.component';
 
 describe('GipsReportComponent', () => {
   let component: GipsReportComponent;
   let fixture: ComponentFixture<GipsReportComponent>;
   let find: jasmine.Spy;
+  let issue: jasmine.Spy;
+  let findIssued: jasmine.Spy;
 
   const last = new Date().getFullYear() - 1;
   const account = {
@@ -36,6 +40,14 @@ describe('GipsReportComponent', () => {
     firmName: 'Minerva Investments', account, startDate: '2016-01-01', endDate: '2025-12-31', draft: false, checks: [], periods: [period()],
     disclosures: [{title: 'Compliance', text: 'One.\n\nTwo.'}], ...overrides
   });
+  const issued: IssuedReport = {
+    reportId: 7, compositeId: 400101, startDate: '2016-01-01', endDate: '2025-12-31', recipient: 'ABC', comment: null, status: 'FIGURES_CHANGED',
+    issuedBy: 'suadmin', issuedAt: '2026-12-14T15:00:00Z', withdrawnBy: null, withdrawnAt: null, withdrawReason: null
+  };
+  const click = (selector: string) => {
+    fixture.nativeElement.querySelector(selector).click();
+    fixture.detectChanges();
+  };
   const create = (active = true) => {
     fixture = TestBed.createComponent(GipsReportComponent);
     component = fixture.componentInstance;
@@ -49,11 +61,15 @@ describe('GipsReportComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [GipsReportComponent],
+      declarations: [GipsReportComponent, GipsIssuedReportsComponent],
       imports: [MineraCommonModule],
       providers: [...apiTestingProviders, provideNoopAnimations()]
     }).compileComponents();
-    find = spyOn(TestBed.inject(GipsService), 'findReport').and.returnValue(of(report()));
+    const service = TestBed.inject(GipsService);
+    find = spyOn(service, 'findReport').and.returnValue(of(report()));
+    issue = spyOn(service, 'issueReport').and.returnValue(of(issued));
+    findIssued = spyOn(service, 'findIssuedReport').and.returnValue(of(report({periods: [period({grossReturn: 0.052})], checks: [{message: 'Old', blocking: false}]})));
+    spyOn(service, 'findIssuedReports').and.returnValue(of({content: [issued], totalElements: 1} as unknown as Page<IssuedReport>));
   });
 
   it('asks for the last ten years that are over, only while its tab shows', () => {
@@ -88,6 +104,39 @@ describe('GipsReportComponent', () => {
     expect(fixture.nativeElement.querySelector('#gipsReport .draft-mark')).not.toBeNull();
     const table = component.toTable(component.report!);
     expect(table.details[0]).toEqual(['Status', 'DRAFT: not for distribution']);
+  });
+
+  it('issues the report shown and then shows what was saved', () => {
+    create();
+    click('#gipsReportIssue');
+    click('#gipsIssueSave');
+    expect(issue).not.toHaveBeenCalled();
+
+    component.issueForm.setValue({recipient: ' ABC ', comment: ' '});
+    click('#gipsIssueSave');
+    expect(issue).toHaveBeenCalledOnceWith(400101, {startDate: '2016-01-01', endDate: '2025-12-31', recipient: 'ABC', comment: null});
+    expect(findIssued).toHaveBeenCalledOnceWith(7);
+    expect(rows()[0][1]).toBe('5.20%');
+    expect(fixture.nativeElement.querySelector('#gipsReportCopy').textContent).toContain('The figures have changed since.');
+    expect(fixture.nativeElement.querySelector('#gipsReportCopy').textContent).toContain('years 2016 – 2025, issued 12/14/2026 by suadmin');
+    expect(fixture.nativeElement.querySelector('#gipsReportChecks')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#gipsReportIssue')).toBeNull();
+  });
+
+  it('goes back from a copy to the current report', () => {
+    create();
+    component.open(issued);
+    fixture.detectChanges();
+    expect(component.copy).toEqual(issued);
+    click('#gipsReportCopy button');
+    expect(component.copy).toBeNull();
+    expect(rows()[0][1]).toBe('-1.23%');
+  });
+
+  it('doesn\'t issue a draft', () => {
+    find.and.returnValue(of(report({draft: true, checks: [{message: 'No fee schedule.', blocking: true}]})));
+    create();
+    expect(fixture.nativeElement.querySelector('#gipsReportIssue').disabled).toBeTrue();
   });
 
   it('leaves the benchmark out when there is none', () => {

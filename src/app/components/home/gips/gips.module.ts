@@ -13,6 +13,7 @@ import {GipsRoutingModule} from './gips-routing.module';
 import {GipsComponent} from './gips.component';
 import {GipsExceptionsComponent} from './components/gips-exceptions/gips-exceptions.component';
 import {GipsFirmComponent} from './components/gips-firm/gips-firm.component';
+import {GipsIssuedReportsComponent} from './components/gips-issued-reports/gips-issued-reports.component';
 import {GipsJobListComponent} from './components/gips-job-list/gips-job-list.component';
 import {GipsJobsComponent} from './components/gips-jobs/gips-jobs.component';
 import {GipsMembersComponent} from './components/gips-members/gips-members.component';
@@ -23,7 +24,8 @@ import {GipsWorkspaceComponent} from './components/gips-workspace/gips-workspace
 
 @NgModule({
   declarations: [GipsComponent, GipsWorkspaceComponent, GipsJobsComponent, GipsMembersComponent, GipsExceptionsComponent, GipsReturnsComponent,
-    GipsFirmComponent, GipsJobListComponent, GipsNotesComponent, GipsReportComponent],
+    GipsFirmComponent, GipsJobListComponent, GipsNotesComponent, GipsReportComponent,
+    GipsIssuedReportsComponent],
   imports: [
     MineraCommonModule,
     // the account autocomplete

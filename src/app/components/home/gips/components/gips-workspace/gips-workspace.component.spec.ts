@@ -16,6 +16,7 @@ import {CompositeSettings} from '../../../accountmgmt/data/composite';
 import {CompositeService} from '../../../accountmgmt/services/composite.service';
 import {GipsService} from '../../services/gips.service';
 import {GipsExceptionsComponent} from '../gips-exceptions/gips-exceptions.component';
+import {GipsIssuedReportsComponent} from '../gips-issued-reports/gips-issued-reports.component';
 import {GipsJobsComponent} from '../gips-jobs/gips-jobs.component';
 import {GipsFirmComponent} from '../gips-firm/gips-firm.component';
 import {GipsJobListComponent} from '../gips-job-list/gips-job-list.component';
@@ -50,7 +51,8 @@ describe('GipsWorkspaceComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       declarations: [GipsWorkspaceComponent, GipsJobsComponent, GipsMembersComponent, GipsExceptionsComponent, GipsReturnsComponent,
-        GipsFirmComponent, GipsJobListComponent, GipsNotesComponent, GipsReportComponent],
+        GipsFirmComponent, GipsJobListComponent, GipsNotesComponent, GipsReportComponent,
+        GipsIssuedReportsComponent],
       imports: [MineraCommonModule, HomeModule, MatTabsModule],
       providers: [...apiTestingProviders, provideNoopAnimations()]
     }).compileComponents();

@@ -27,6 +27,9 @@
           <i aria-hidden="true" class="bi bi-printer me-1"></i>Print</button>
         <button (click)="excel()" [disabled]="!report || loading || exporting" class="btn btn-outline-secondary ms-1" id="gipsReportExcel" type="button">
           <i aria-hidden="true" class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        <button (click)="askIssue()" *ngIf="!copy" [disabled]="!report || report.draft || loading || issuing" class="btn btn-outline-secondary ms-1" id="gipsReportIssue"
+                title="Save the report as it is for a client. Not for a draft" type="button">
+          <i aria-hidden="true" class="bi bi-send-check me-1"></i>Issue</button>
       </div>
       <div *ngIf="loading" class="col-auto"><label aria-hidden="true" class="form-label invisible d-block">Loading</label>
         <span aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span></div>
@@ -35,8 +38,42 @@
   </div>
 </form>
 
+<form (ngSubmit)="issue()" *ngIf="issuing" [formGroup]="issueForm" class="card filter-bar" id="gipsIssueForm">
+  <div class="card-header">Issue the report</div>
+  <div class="card-body">
+    <div class="row g-2 align-items-start">
+      <div class="col-auto issue-field">
+        <label class="form-label required" for="gipsIssueRecipient">For</label>
+        <input [class.is-invalid]="issueCheck.invalid('recipient')" [maxlength]="recipientMaxLength" autocomplete="off" class="form-control"
+               formControlName="recipient" id="gipsIssueRecipient" placeholder="The client who gets it">
+        <div *ngIf="issueCheck.error('recipient') as message" class="small field-error" role="alert">{{ message }}</div>
+      </div>
+      <div class="col">
+        <label class="form-label" for="gipsIssueComment">Comment</label>
+        <input [maxlength]="commentMaxLength" autocomplete="off" class="form-control" formControlName="comment" id="gipsIssueComment"
+               placeholder="Optional, not in the report">
+      </div>
+      <div class="col-auto">
+        <label aria-hidden="true" class="form-label invisible d-block">Issue</label>
+        <button [disabled]="busy" class="btn btn-primary" id="gipsIssueSave" type="submit">Issue</button>
+        <button (click)="issuing = false" [disabled]="busy" class="btn btn-outline-secondary ms-1" type="button">Cancel</button>
+      </div>
+    </div>
+    <div class="form-text">Saves the report as it is now. The copy never changes and can't be deleted, only withdrawn. Nothing is sent: print the copy and send it yourself.</div>
+  </div>
+</form>
+
+<div *ngIf="copy as c" [class.alert-info]="c.status === 'CURRENT'" [class.alert-warning]="c.status !== 'CURRENT'"
+     class="alert py-2 mb-0 d-flex align-items-center gap-2" id="gipsReportCopy" role="status">
+  <div class="me-auto"><span class="fw-medium">Issued copy for {{ c.recipient }}</span>, years {{ c.startDate | slice: 0:4 }} – {{ c.endDate | slice: 0:4 }}, issued {{ c.issuedAt | date: 'MM/dd/yyyy' }}{{ c.issuedBy ? ' by ' + c.issuedBy : '' }}.
+    <ng-container *ngIf="c.status === 'FIGURES_CHANGED'">The figures have changed since.</ng-container>
+    <ng-container *ngIf="c.status === 'WITHDRAWN'">Withdrawn {{ c.withdrawnAt | date: 'MM/dd/yyyy' }}: {{ c.withdrawReason }}</ng-container>
+  </div>
+  <button (click)="load()" class="btn btn-sm btn-outline-secondary text-nowrap" type="button">Back to the current report</button>
+</div>
+
 <ng-container *ngIf="report as r">
-  <div *ngIf="r.checks.length" [class.alert-danger]="r.draft" [class.alert-warning]="!r.draft" class="alert py-2 mb-0" id="gipsReportChecks" role="status">
+  <div *ngIf="!copy && r.checks.length" [class.alert-danger]="r.draft" [class.alert-warning]="!r.draft" class="alert py-2 mb-0" id="gipsReportChecks" role="status">
     <ng-container *ngIf="r.draft">
       <div class="fw-medium">This is a draft. GIPS requires what is missing:</div>
       <ul class="mb-0"><li *ngFor="let c of blocking">{{ c }}</li></ul>
@@ -97,3 +134,6 @@
     </div>
   </div>
 </ng-container>
+
+<app-gips-issued-reports (opened)="open($event)" (withdrawn)="onWithdrawn($event)" [active]="active" [compositeId]="composite.account!.accountId"
+                         [shownId]="copy?.reportId ?? null"></app-gips-issued-reports>

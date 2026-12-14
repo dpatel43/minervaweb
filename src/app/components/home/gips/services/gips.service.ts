@@ -13,13 +13,14 @@ import {ownErrorHandling} from '../../../../services/api-error';
 import {Page} from '../../../../models/page';
 import {
   CompositeMember, CompositeMembersRequest, CompositePerformanceRequest, CompositeReport, CompositeReturn, FirmAssets, FirmAssetsJobRequest, GipsFirm,
-  GipsJob, GipsJobRequest, GipsNote, MemberOverride, NewGipsNote, NewMemberOverride, NoteSuggestion
+  GipsJob, GipsJobRequest, GipsNote, IssuedReport, MemberOverride, NewGipsNote, NewIssuedReport, NewMemberOverride, NoteSuggestion
 } from '../data/gips';
 
 const JOBS = '/api/gips/jobs';
 const COMPOSITES = '/api/gips/composites';
 const FIRM = '/api/gips/firm';
 const NOTES = '/api/gips/notes';
+const ISSUED_REPORTS = '/api/gips/issued-reports';
 
 /** A composite's jobs, members, exceptions, returns, notes and report, and the firm. The job calls handle their own errors, as the list is polled */
 @Injectable({
@@ -78,6 +79,25 @@ export class GipsService {
   /** Whole years that are over: startDate is a January 1 and endDate a December 31 */
   findReport(accountId: number, startDate: string, endDate: string): Observable<CompositeReport> {
     return this.httpService.post(`${COMPOSITES}/report`, {accountId, startDate, endDate});
+  }
+
+  /** Saves the report as it is now. The API refuses a draft */
+  issueReport(compositeId: number, report: NewIssuedReport): Observable<IssuedReport> {
+    return this.httpService.put(`${COMPOSITES}/${compositeId}/issued-reports`, report);
+  }
+
+  /** One page of the issued reports, withdrawn ones too, latest first */
+  findIssuedReports(compositeId: number, page: number, size: number): Observable<Page<IssuedReport>> {
+    return this.httpService.get(`${COMPOSITES}/${compositeId}/issued-reports`, new HttpParams().set('page', page).set('size', size));
+  }
+
+  /** The report as it was issued */
+  findIssuedReport(reportId: number): Observable<CompositeReport> {
+    return this.httpService.get(`${ISSUED_REPORTS}/${reportId}`);
+  }
+
+  withdrawReport(reportId: number, reason: string): Observable<IssuedReport> {
+    return this.httpService.post(`${ISSUED_REPORTS}/${reportId}/withdraw`, {reason});
   }
 
   findFirm(): Observable<GipsFirm> {

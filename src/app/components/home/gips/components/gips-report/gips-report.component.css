@@ -90,3 +90,12 @@ td {
   padding: 1px 6px;
   margin-bottom: 6px;
 }
+
+.form-label.required::after {
+  content: ' *';
+  color: var(--bs-form-invalid-color);
+}
+
+.issue-field {
+  width: 320px;
+}

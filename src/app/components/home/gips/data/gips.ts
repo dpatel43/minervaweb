@@ -180,6 +180,34 @@ export interface CompositeReport {
   disclosures: { title: string, text: string }[];
 }
 
+/** A report as given to a client, without the report itself. FIGURES_CHANGED: its table would be different now; texts don't count */
+export interface IssuedReport {
+  reportId: number;
+  compositeId: number;
+  startDate: string;
+  endDate: string;
+  recipient: string;
+  comment: string | null;
+  status: 'CURRENT' | 'FIGURES_CHANGED' | 'WITHDRAWN';
+  issuedBy: string | null;
+  issuedAt: string;
+  withdrawnBy: string | null;
+  withdrawnAt: string | null;
+  withdrawReason: string | null;
+}
+
+/** PUT /api/gips/composites/{id}/issued-reports */
+export interface NewIssuedReport {
+  startDate: string;
+  endDate: string;
+  recipient: string;
+  comment: string | null;
+}
+
+export const RECIPIENT_MAX_LENGTH = 200;
+/** An issued report's comment, and why it is withdrawn */
+export const ISSUED_TEXT_MAX_LENGTH = 500;
+
 /** The firm as its GIPS reports describe it (/api/gips/firm); version is null until it is saved */
 export interface GipsFirm {
   name: string | null;

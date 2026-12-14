@@ -1,0 +1,36 @@
+:host {
+  display: block;
+  /* the tab scrolls, not the list */
+  flex: 0 0 auto;
+}
+
+.field-error {
+  color: var(--bs-form-invalid-color);
+  margin-top: 2px;
+  line-height: 1.2;
+}
+
+.results-card th {
+  background: var(--app-header-bg);
+  white-space: nowrap;
+}
+
+.results-card td {
+  vertical-align: middle;
+}
+
+.results-card .btn-sm {
+  padding: 0 6px;
+}
+
+.reason {
+  width: 320px;
+}
+
+.withdrawn td {
+  color: var(--bs-secondary-color);
+}
+
+.shown td {
+  background: var(--app-header-bg);
+}
