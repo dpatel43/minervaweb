@@ -160,7 +160,11 @@ describe('AccountDetailComponent', () => {
     create(100009);
 
     expect(fixture.nativeElement.querySelector('#gipsCard')).toBeNull();
-    expect(component.toDetail()).toEqual(jasmine.objectContaining({defaultBenchmarkId: null, discretionary: null, feePaying: null}));
+    expect(component.toDetail()).toEqual(jasmine.objectContaining({discretionary: null, feePaying: null}));
+    // any type can have a default benchmark
+    expect(fixture.nativeElement.querySelector('#defaultBenchmark')).not.toBeNull();
+    component.form.patchValue({defaultBenchmark: {id: 100008, displayValue: 'MSCI World'}});
+    expect(component.toDetail().defaultBenchmarkId).toBe(100008);
   });
 
   it('does not save until the fields are valid, and says why', () => {

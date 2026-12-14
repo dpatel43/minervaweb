@@ -13,7 +13,7 @@ import {finalize} from 'rxjs/operators';
 import {FormCheck, FormValidators} from '../../common/form-validation/form-validation';
 import {
   ACCOUNT_CODE_PATTERN, ACCOUNT_NAME_MAX_LENGTH, ASSET_CODE_GROUP, AccountDetail, AccountOption, COMPOSITE_TYPE,
-  CurrencyOption, EDITABLE_ACCOUNT_TYPES, FUND_OF_FUNDS_TYPE, FUND_TYPE, INDEX_TYPE, REGION_CODE_GROUP, RETURN_TYPE_CODE_GROUP, STYLE_CODE_GROUP
+  CurrencyOption, EDITABLE_ACCOUNT_TYPES, FUND_OF_FUNDS_TYPE, FUND_TYPE, REGION_CODE_GROUP, RETURN_TYPE_CODE_GROUP, STYLE_CODE_GROUP
 } from '../data/account';
 import {localDate} from '../data/dates';
 import {AccountService} from '../services/account.service';
@@ -159,11 +159,6 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
 
   get isComposite(): boolean {
     return this.formType === COMPOSITE_TYPE;
-  }
-
-  /** An index isn't compared with another one */
-  get showGips(): boolean {
-    return this.formType !== INDEX_TYPE;
   }
 
   /** What decides whether an account can be in a composite, so only for a Fund */
@@ -315,8 +310,8 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
       currencyId: Number(v.currencyId) || 0,
       active: !!v.active,
       perfInceptionDate: v.perfInceptionDate ? formatDate(v.perfInceptionDate, 'yyyy-MM-dd', this.locale) : null,
-      // a field the type doesn't show is left as it is stored
-      defaultBenchmarkId: this.showGips ? v.defaultBenchmark?.id ?? 0 : null,
+      defaultBenchmarkId: v.defaultBenchmark?.id ?? 0,
+      // only a Fund shows these; any other type leaves them as stored
       discretionary: this.showFundFlags ? !!v.discretionary : null,
       feePaying: this.showFundFlags ? !!v.feePaying : null,
       lastModifiedDate: this.account?.lastModifiedDate ?? null

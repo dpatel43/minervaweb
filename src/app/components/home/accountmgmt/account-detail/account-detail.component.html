@@ -145,39 +145,35 @@
                   month that ends after it keeps its own start date. Leave it empty to save every date. Returns already saved
                   for earlier dates stay until they are deleted.</div></ng-template>
               </div>
-            </div>
-          </div>
-        </div>
-
-        <div *ngIf="showGips" class="card" id="gipsCard">
-          <div class="card-header">GIPS</div>
-          <div class="card-body">
-            <div class="row g-3">
               <div class="col-12 col-md-5">
                 <label class="form-label" for="defaultBenchmark">Default benchmark</label>
                 <app-minerva-auto-complete [invalid]="check.invalid('defaultBenchmark')" [search]="findIndexes"
                                            formControlName="defaultBenchmark" inputId="defaultBenchmark" placeholder="Search Index">
                 </app-minerva-auto-complete>
                 <div *ngIf="check.error('defaultBenchmark') as message" class="small field-error" role="alert">{{ message }}</div>
-                <div class="form-text">An Index account. Clear it for none.</div>
+                <div class="form-text">The Index this account is compared with. Clear it for none.</div>
               </div>
-              <ng-container *ngIf="showFundFlags">
-                <div class="col-6 col-md-4">
-                  <label aria-hidden="true" class="form-label invisible d-block">Discretionary</label>
-                  <div class="form-check form-switch active-switch">
-                    <input class="form-check-input" formControlName="discretionary" id="discretionary" role="switch" type="checkbox">
-                    <label class="form-check-label" for="discretionary">Discretionary</label>
-                  </div>
-                  <div class="form-text">Only discretionary Funds can be in a composite.</div>
+            </div>
+          </div>
+        </div>
+
+        <div *ngIf="showFundFlags" class="card" id="gipsCard">
+          <div class="card-header">GIPS</div>
+          <div class="card-body">
+            <div class="row g-3">
+              <div class="col-6 col-md-4">
+                <div class="form-check form-switch">
+                  <input class="form-check-input" formControlName="discretionary" id="discretionary" role="switch" type="checkbox">
+                  <label class="form-check-label" for="discretionary">Discretionary</label>
                 </div>
-                <div class="col-6 col-md-3">
-                  <label aria-hidden="true" class="form-label invisible d-block">Fee-paying</label>
-                  <div class="form-check form-switch active-switch">
-                    <input class="form-check-input" formControlName="feePaying" id="feePaying" role="switch" type="checkbox">
-                    <label class="form-check-label" for="feePaying">Fee-paying</label>
-                  </div>
+                <div class="form-text">Only discretionary Funds can be in a composite.</div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="form-check form-switch">
+                  <input class="form-check-input" formControlName="feePaying" id="feePaying" role="switch" type="checkbox">
+                  <label class="form-check-label" for="feePaying">Fee-paying</label>
                 </div>
-              </ng-container>
+              </div>
             </div>
           </div>
         </div>
