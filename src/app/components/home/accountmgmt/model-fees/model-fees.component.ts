@@ -7,13 +7,13 @@
 
 import {Component, Inject, Input, LOCALE_ID, OnChanges, OnDestroy, SimpleChanges} from '@angular/core';
 import {formatDate} from '@angular/common';
-import {AbstractControl, FormBuilder, FormGroup, UntypedFormControl, ValidationErrors, Validators} from '@angular/forms';
+import {FormBuilder, FormGroup, UntypedFormControl, Validators} from '@angular/forms';
 import {MatDatepicker} from '@angular/material/datepicker';
 import {Observable, Subscription} from 'rxjs';
 import {finalize} from 'rxjs/operators';
 import {FormCheck, today} from '../../common/form-validation/form-validation';
 import {MODEL_FEE_MAX_RATE, MODEL_FEE_REASON_MAX_LENGTH, ModelFee} from '../data/composite';
-import {localDate} from '../data/dates';
+import {localDate, monthStart} from '../data/dates';
 import {numberField, parseNumber} from '../data/numbers';
 import {AlertService} from '../../../../services/alert.service';
 import {CompositeService} from '../services/composite.service';
@@ -25,9 +25,6 @@ const MESSAGES: [string, string][] = [
   ['decimals', 'At most 4 decimals'],
   ['reason', 'Required for past months']
 ];
-
-const monthStart = (control: AbstractControl): ValidationErrors | null =>
-  control.value instanceof Date && control.value.getDate() !== 1 ? {monthStart: true} : null;
 
 /**
  * An account's model fees: yearly rates, each from one month until the next one starts. Net returns take 1/12 of

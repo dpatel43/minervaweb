@@ -1,0 +1,126 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<form (ngSubmit)="add()" [formGroup]="form" class="card filter-bar">
+  <div class="card-header">Add an exception</div>
+  <div class="card-body">
+    <div class="row g-2 align-items-start">
+      <div class="col-auto filter-field">
+        <label class="form-label required" for="gipsExMember">Account</label>
+        <app-minerva-auto-complete [invalid]="check.invalid('member')" [search]="findFunds" formControlName="member"
+                                   inputId="gipsExMember" placeholder="Search Fund">
+        </app-minerva-auto-complete>
+        <div *ngIf="check.error('member') as message" class="small field-error" role="alert">{{ message }}</div>
+      </div>
+      <div class="col-auto filter-field-sm">
+        <label class="form-label" for="gipsExAction">Action</label>
+        <select class="form-select" formControlName="action" id="gipsExAction">
+          <option *ngFor="let a of actions" [value]="a.value">{{ a.label }}</option>
+        </select>
+      </div>
+      <div class="col-auto filter-field-sm">
+        <label class="form-label required" for="gipsExStart">Start date</label>
+        <div class="input-group flex-nowrap date-input">
+          <input [class.is-invalid]="check.invalid('start')" [matDatepicker]="start" class="form-control" formControlName="start"
+                 id="gipsExStart" placeholder="MM/DD/YYYY">
+          <mat-datepicker-toggle [for]="start"></mat-datepicker-toggle>
+          <mat-datepicker #start (monthSelected)="onMonth('start', $event, start)" startView="multi-year"></mat-datepicker>
+        </div>
+        <div *ngIf="check.error('start') as message" class="small field-error" role="alert">{{ message }}</div>
+      </div>
+      <div class="col-auto filter-field-sm">
+        <label class="form-label" for="gipsExEnd">End date</label>
+        <div class="input-group flex-nowrap date-input">
+          <input [class.is-invalid]="check.invalid('end')" [matDatepicker]="end" class="form-control" formControlName="end"
+                 id="gipsExEnd" placeholder="Open">
+          <mat-datepicker-toggle [for]="end"></mat-datepicker-toggle>
+          <mat-datepicker #end (monthSelected)="onMonth('end', $event, end)" startView="multi-year"></mat-datepicker>
+        </div>
+        <div *ngIf="check.error('end') as message" class="small field-error" role="alert">{{ message }}</div>
+      </div>
+      <div class="col-auto reason-field">
+        <label class="form-label required" for="gipsExReason">Reason</label>
+        <input [class.is-invalid]="check.invalid('reason')" [maxlength]="reasonMaxLength" autocomplete="off" class="form-control"
+               formControlName="reason" id="gipsExReason">
+        <div *ngIf="check.error('reason') as message" class="small field-error" role="alert">{{ message }}</div>
+      </div>
+      <div class="col-auto">
+        <label aria-hidden="true" class="form-label invisible d-block">Add</label>
+        <button [disabled]="busy" class="btn btn-primary" id="gipsExAdd" type="submit">
+          <i aria-hidden="true" class="bi bi-plus-lg me-1"></i>Add
+        </button>
+      </div>
+    </div>
+    <div class="form-text">Whole months. Only discretionary Funds can be included, and an included account is still left out of a month in
+      which it fails the size, cash flow or full-month check.
+    </div>
+  </div>
+</form>
+
+<div class="card results-card">
+  <div class="card-header results-toolbar table-toolbar">
+    <span class="fw-medium">{{ total | number }} {{ total === 1 ? 'exception' : 'exceptions' }}</span>
+    <span *ngIf="loading || busy" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+    <span *ngIf="note && !busy" class="text-success" id="gipsExNote" role="status">{{ note }}</span>
+  </div>
+  <div class="card-body">
+    <div *ngIf="loaded && !rows.length" class="results-empty">No exceptions: the rule alone decides the members.</div>
+    <table *ngIf="rows.length" class="table table-sm table-hover mb-0" id="gipsExceptions">
+      <thead>
+      <tr>
+        <th scope="col">Code</th>
+        <th scope="col">Name</th>
+        <th scope="col">Action</th>
+        <th scope="col">Start</th>
+        <th scope="col">End</th>
+        <th scope="col">Reason</th>
+        <th scope="col">Entered</th>
+        <th scope="col">Cancelled</th>
+        <th scope="col"><span class="visually-hidden">Actions</span></th>
+      </tr>
+      </thead>
+      <tbody>
+      <ng-container *ngFor="let o of rows">
+        <tr [class.cancelled]="o.cancelledAt">
+          <td>{{ o.memberCode }}</td>
+          <td>{{ o.memberName }}</td>
+          <td>{{ actionLabel(o.action) }}</td>
+          <td>{{ o.startDate | date: 'MM/dd/yyyy' }}</td>
+          <td>{{ o.endDate ? (o.endDate | date: 'MM/dd/yyyy') : 'Open' }}</td>
+          <td>{{ o.reason }}</td>
+          <td>{{ o.createdAt | date: 'MM/dd/yyyy' }}{{ o.createdBy ? ' by ' + o.createdBy : '' }}</td>
+          <td>
+            <ng-container *ngIf="o.cancelledAt">{{ o.cancelledAt | date: 'MM/dd/yyyy' }}{{ o.cancelledBy ? ' by ' + o.cancelledBy : '' }}: {{ o.cancelReason }}</ng-container>
+          </td>
+          <td class="text-end">
+            <button (click)="askCancel(o)" *ngIf="!o.cancelledAt && cancellingId !== o.overrideId" [disabled]="busy"
+                    [attr.aria-label]="'Cancel the exception for ' + o.memberCode" class="btn btn-sm btn-outline-danger" type="button">Cancel
+            </button>
+          </td>
+        </tr>
+        <tr *ngIf="cancellingId === o.overrideId">
+          <td colspan="9">
+            <form (ngSubmit)="cancel(o)" [formGroup]="cancelForm" class="d-flex align-items-start gap-2 py-1">
+              <label class="pt-1 fw-medium" for="gipsExCancelReason">Why is it cancelled?</label>
+              <div class="reason-field">
+                <input [class.is-invalid]="cancelCheck.invalid('reason')" [maxlength]="reasonMaxLength" autocomplete="off"
+                       class="form-control form-control-sm" formControlName="reason" id="gipsExCancelReason">
+                <div *ngIf="cancelCheck.error('reason') as message" class="small field-error" role="alert">{{ message }}</div>
+              </div>
+              <button [disabled]="busy" class="btn btn-sm btn-danger" id="gipsExCancelSave" type="submit">Cancel the exception</button>
+              <button (click)="cancellingId = null" [disabled]="busy" class="btn btn-sm btn-outline-secondary" type="button">Keep it</button>
+            </form>
+          </td>
+        </tr>
+      </ng-container>
+      </tbody>
+    </table>
+  </div>
+  <mat-paginator (page)="onPage($event)" *ngIf="total > pageSizeOptions[0]" [length]="total" [pageIndex]="pageIndex"
+                 [pageSizeOptions]="pageSizeOptions" [pageSize]="pageSize" aria-label="Exception pages" showFirstLastButtons>
+  </mat-paginator>
+</div>

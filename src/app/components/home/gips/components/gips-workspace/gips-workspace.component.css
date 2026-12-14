@@ -1,0 +1,69 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* The tab group fills the page under the filter bar; the active tab's table scrolls inside it,
+   so the paginator stays in view */
+.gips-tabs {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.gips-tabs ::ng-deep .mat-mdc-tab-body-wrapper {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.gips-tabs ::ng-deep .mat-mdc-tab-body-active,
+.gips-tabs ::ng-deep .mat-mdc-tab-body-content {
+  height: 100%;
+}
+
+.gips-tabs ::ng-deep .mat-mdc-tab-body-content {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+
+/* Tabs in the app's 11px type, sitting on the card below */
+.gips-tabs ::ng-deep .mat-mdc-tab-header {
+  border-bottom: 1px solid var(--app-border);
+}
+
+.gips-tabs ::ng-deep .mat-mdc-tab.mdc-tab {
+  height: 30px;
+  min-width: 100px;
+  padding: 0 14px;
+  flex-grow: 0;
+}
+
+.gips-tabs ::ng-deep .mat-mdc-tab .mdc-tab__text-label {
+  font-size: var(--app-font-size);
+  font-weight: 600;
+  letter-spacing: normal;
+  color: var(--app-muted);
+}
+
+.gips-tabs ::ng-deep .mat-mdc-tab.mdc-tab--active .mdc-tab__text-label {
+  color: var(--app-accent);
+}
+
+.gips-tabs ::ng-deep .mat-mdc-tab .mdc-tab-indicator__content--underline {
+  border-color: var(--app-accent);
+}
+
+.composite-pick {
+  width: 320px;
+}
+
+/* lines up with the picker's text */
+.fact {
+  min-height: var(--app-control-height);
+  display: flex;
+  align-items: center;
+}

@@ -5,6 +5,23 @@
  *
  */
 
+/** The composite's account, read only here: its style, asset type and region are the membership rule */
+export interface CompositeAccount {
+  accountId: number;
+  code: string;
+  name: string;
+  styleId: string;
+  styleName: string;
+  assetId: string;
+  assetName: string;
+  regionId: string;
+  regionName: string;
+  currencyName: string | null;
+  benchmarkName: string | null;
+  inceptionDate: string | null;
+  active: boolean;
+}
+
 /**
  * A composite's GIPS settings (GET/POST /api/gips/composites/{accountId}). Dates are yyyy-MM-dd. Until they are saved
  * the first time, version is null and no monthly job can run.
@@ -21,6 +38,8 @@ export interface CompositeSettings {
   feeSchedule: string | null;
   /** Sent back on save as loaded, so the API can tell whether someone else saved since */
   version: number | null;
+  /** Read only */
+  account?: CompositeAccount;
   /** Read only: the first and last day its members are built for; null before the first job */
   membersFrom?: string | null;
   membersTo?: string | null;

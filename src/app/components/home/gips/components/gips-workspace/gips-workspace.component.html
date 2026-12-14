@@ -1,0 +1,59 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="report-page">
+  <form [formGroup]="form" class="card filter-bar">
+    <div class="card-body">
+      <div class="row g-3 align-items-start">
+        <div class="col-auto composite-pick">
+          <label class="form-label" for="gipsComposite">Composite</label>
+          <app-minerva-auto-complete [invalid]="check.invalid('composite')" [search]="findComposites" formControlName="composite"
+                                     inputId="gipsComposite" placeholder="Search composite">
+          </app-minerva-auto-complete>
+          <div *ngIf="check.error('composite') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
+        <ng-container *ngIf="composite?.account as a">
+          <div class="col-auto"><div class="form-label">Rule</div><div class="fact" id="gipsRule">{{ rule }}</div></div>
+          <div class="col-auto"><div class="form-label">Currency</div><div class="fact">{{ a.currencyName }}</div></div>
+          <div class="col-auto"><div class="form-label">Inception</div><div class="fact">{{ a.inceptionDate | date: 'MM/dd/yyyy' }}</div></div>
+          <div class="col-auto"><div class="form-label">Members built</div>
+            <div class="fact" id="gipsBuilt">
+              <ng-container *ngIf="composite!.membersFrom; else notBuilt">{{ composite!.membersFrom | date: 'MM/dd/yyyy' }} –
+                {{ composite!.membersTo | date: 'MM/dd/yyyy' }}</ng-container>
+              <ng-template #notBuilt>Not yet</ng-template>
+            </div>
+          </div>
+        </ng-container>
+        <div *ngIf="loading" class="col-auto"><span aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span></div>
+      </div>
+    </div>
+  </form>
+
+  <div *ngIf="rematch as r" class="alert alert-warning py-2 mb-0 d-flex align-items-center gap-2" id="gipsRematch" role="status">
+    <span>The members from {{ r.from | date: 'MM/dd/yyyy' }} on don't follow the changed exceptions yet. Match the accounts again to apply them.</span>
+    <button (click)="setUpJob()" class="btn btn-sm btn-outline-secondary ms-auto" type="button">Set up the job</button>
+  </div>
+  <div *ngIf="composite && composite.version == null" class="alert alert-warning py-2 mb-0" id="gipsNoSettings" role="status">
+    Save this composite's GIPS settings on the Account screen first. No job can run before that.
+  </div>
+
+  <div *ngIf="!composite && !loading" class="results-empty">Pick a composite to see its members, exceptions and jobs.</div>
+
+  <mat-tab-group (selectedIndexChange)="activeTab = $event" *ngIf="composite?.account as a" [preserveContent]="true"
+                 [selectedIndex]="activeTab" animationDuration="0ms" class="gips-tabs" mat-stretch-tabs="false">
+    <mat-tab label="Members">
+      <app-gips-members [composite]="composite!"></app-gips-members>
+    </mat-tab>
+    <mat-tab label="Exceptions">
+      <app-gips-exceptions (rematchNeeded)="onExceptionChanged($event)" [compositeId]="a.accountId"></app-gips-exceptions>
+    </mat-tab>
+    <mat-tab label="Jobs">
+      <app-gips-jobs (calculated)="onCalculated()" (rematchStarted)="onRematchStarted($event)" [composite]="composite!"
+                     [setup]="jobSetup"></app-gips-jobs>
+    </mat-tab>
+  </mat-tab-group>
+</div>

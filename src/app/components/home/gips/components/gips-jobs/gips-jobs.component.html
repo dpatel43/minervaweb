@@ -1,0 +1,133 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<form (ngSubmit)="run()" [formGroup]="form" class="card filter-bar">
+  <div class="card-header">Calculate members and returns</div>
+  <div class="card-body">
+    <div class="row g-2 align-items-start">
+      <div class="col-auto filter-field-sm">
+        <label class="form-label required" for="gipsJobStart">Start date</label>
+        <div class="input-group flex-nowrap date-input">
+          <input [class.is-invalid]="check.invalid('start')" [matDatepicker]="start" [max]="maxDate" class="form-control"
+                 formControlName="start" id="gipsJobStart" placeholder="MM/DD/YYYY">
+          <mat-datepicker-toggle [for]="start"></mat-datepicker-toggle>
+          <mat-datepicker #start (monthSelected)="onMonth('start', $event, start)" startView="multi-year"></mat-datepicker>
+        </div>
+        <div *ngIf="check.error('start') as message" class="small field-error" role="alert">{{ message }}</div>
+      </div>
+      <div class="col-auto filter-field-sm">
+        <label class="form-label required" for="gipsJobEnd">End date</label>
+        <div class="input-group flex-nowrap date-input">
+          <input [class.is-invalid]="check.invalid('end')" [matDatepicker]="end" [max]="maxDate" class="form-control"
+                 formControlName="end" id="gipsJobEnd" placeholder="MM/DD/YYYY">
+          <mat-datepicker-toggle [for]="end"></mat-datepicker-toggle>
+          <mat-datepicker #end (monthSelected)="onMonth('end', $event, end)" startView="multi-year"></mat-datepicker>
+        </div>
+        <div *ngIf="check.error('end') as message" class="small field-error" role="alert">{{ message }}</div>
+      </div>
+      <div class="col-auto reason-field">
+        <label [class.required]="form.value.rematch" class="form-label" for="gipsJobReason">Reason</label>
+        <input [class.is-invalid]="check.invalid('reason')" [maxlength]="reasonMaxLength" autocomplete="off" class="form-control"
+               formControlName="reason" id="gipsJobReason" placeholder="Needed when calculated returns change">
+        <div *ngIf="check.error('reason') as message" class="small field-error" role="alert">{{ message }}</div>
+      </div>
+      <div class="col-auto">
+        <label aria-hidden="true" class="form-label invisible d-block">Match</label>
+        <div class="form-check filter-action">
+          <input class="form-check-input" formControlName="rematch" id="gipsJobRematch" type="checkbox">
+          <label class="form-check-label" for="gipsJobRematch">Match the accounts again</label>
+        </div>
+      </div>
+      <div class="col-auto">
+        <label aria-hidden="true" class="form-label invisible d-block">Run</label>
+        <button [disabled]="!canRun" class="btn btn-primary" id="gipsJobRun" type="submit">
+          <i aria-hidden="true" class="bi bi-play-fill me-1"></i>{{ submitting ? 'Starting…' : 'Run' }}
+        </button>
+      </div>
+    </div>
+    <div class="form-text">Whole months. Months already built keep their members unless the accounts are matched again: then today's style,
+      asset type, region and exceptions decide, from the start date to the last month built or later.
+    </div>
+  </div>
+</form>
+
+<div *ngIf="actionError" class="alert alert-danger py-2 mb-0 d-flex align-items-center" id="gipsJobError" role="alert">
+  <span>{{ actionError }}</span>
+  <button (click)="actionError = ''" aria-label="Dismiss" class="btn-close ms-auto" type="button"></button>
+</div>
+
+<div class="card results-card">
+  <div class="card-header results-toolbar table-toolbar">
+    <span class="fw-medium">Recent jobs</span>
+    <span *ngIf="anyActive" class="text-body-secondary">
+      <span aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>Updating every few seconds
+    </span>
+    <span *ngIf="refreshError" class="text-danger" role="alert">Couldn't refresh: {{ refreshError }}</span>
+    <div class="table-toolbar-actions">
+      <button (click)="refresh()" aria-label="Refresh jobs" class="btn btn-sm toolbar-icon-btn" title="Refresh" type="button">
+        <i aria-hidden="true" class="bi bi-arrow-clockwise"></i>
+      </button>
+    </div>
+  </div>
+  <div class="card-body">
+    <div *ngIf="loaded && !jobs.length" class="results-empty">No jobs yet. A job carries on when you leave this page.</div>
+    <table *ngIf="jobs.length" class="table table-sm table-hover mb-0" id="gipsJobs">
+      <thead>
+      <tr>
+        <th scope="col">Job</th>
+        <th scope="col">Dates</th>
+        <th scope="col">Status</th>
+        <th scope="col">Matched again</th>
+        <th scope="col">Reason</th>
+        <th scope="col">Started by</th>
+        <th scope="col">Submitted</th>
+        <th scope="col"><span class="visually-hidden">Actions</span></th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr *ngFor="let job of jobs; trackBy: trackJob">
+        <td>{{ job.jobId }}</td>
+        <td class="text-nowrap">{{ job.startDate | date: 'MM/dd/yyyy' }} – {{ job.endDate | date: 'MM/dd/yyyy' }}</td>
+        <td [ngSwitch]="job.status">
+          <span *ngSwitchCase="'QUEUED'" class="badge text-bg-secondary">Queued</span>
+          <div *ngSwitchCase="'RUNNING'" class="job-progress">
+            <div [attr.aria-valuenow]="percent(job)" aria-label="Months done" aria-valuemax="100" aria-valuemin="0" class="progress"
+                 role="progressbar">
+              <div [style.width.%]="percent(job)" class="progress-bar"></div>
+            </div>
+            <span class="text-nowrap">{{ job.cancelRequested ? 'Cancelling' : 'Running' }} · {{ job.monthsDone }}/{{ job.monthsTotal }} months</span>
+          </div>
+          <span *ngSwitchCase="'DONE'" class="badge text-bg-success">Done</span>
+          <ng-container *ngSwitchCase="'FAILED'">
+            <span class="badge text-bg-danger">Failed</span>
+            <span class="text-body-secondary ms-1">{{ job.monthsDone }}/{{ job.monthsTotal }} months done</span>
+            <div class="job-error">{{ job.errorMessage }}</div>
+          </ng-container>
+          <ng-container *ngSwitchCase="'CANCELLED'">
+            <span class="badge text-bg-secondary">Cancelled</span>
+            <span class="text-body-secondary ms-1">{{ job.monthsDone }}/{{ job.monthsTotal }} months done</span>
+          </ng-container>
+        </td>
+        <td>{{ job.rematch ? 'Yes' : '' }}</td>
+        <td>{{ job.reason }}</td>
+        <td>{{ job.requestedBy }}</td>
+        <td class="text-nowrap">{{ job.createdAt | date: 'MM/dd/yyyy HH:mm' }}</td>
+        <td class="text-end text-nowrap">
+          <button (click)="cancel(job)" *ngIf="isActive(job) && !job.cancelRequested" [disabled]="busyJobId === job.jobId"
+                  class="btn btn-sm btn-outline-secondary" type="button">Cancel
+          </button>
+          <button (click)="retry(job)" *ngIf="job.status === 'FAILED' || job.status === 'CANCELLED'"
+                  [disabled]="busyJobId === job.jobId || anyActive"
+                  [title]="job.calculatedTo ? 'Carries on after ' + (job.calculatedTo | date: 'MM/dd/yyyy') : 'Runs all its months again'"
+                  class="btn btn-sm btn-outline-primary" type="button">{{ job.calculatedTo ? 'Resume' : 'Retry' }}
+          </button>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

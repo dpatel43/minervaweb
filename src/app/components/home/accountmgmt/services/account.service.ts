@@ -15,8 +15,8 @@ import {CacheResult} from '../../../../models/cache-result';
 import {Page} from '../../../../models/page';
 import {
   ACCOUNT_SEARCH_KEYS, AccountDetail, AccountMember, AccountMembersChange, AccountMembersChanged, AccountOption,
-  AccountPageRequest, AccountRow, AccountSearch, CurrencyOption, FUND_TYPE,
-  INDEX_TYPE
+  AccountPageRequest, AccountRow, AccountSearch, AccountStatus, COMPOSITE_TYPE, CurrencyOption,
+  FUND_TYPE, INDEX_TYPE
 } from '../data/account';
 
 @Injectable({
@@ -83,8 +83,18 @@ export class AccountService {
     return this.suggest(text, INDEX_TYPE);
   }
 
-  private suggest(text: string, accountTypeId: string): Observable<CacheResult<number>[]> {
-    const search: AccountSearch = {text: text?.trim() || undefined, accountTypeId, status: 'active'};
+  /** Composites matching the text, inactive ones too: their history is still reported */
+  findComposites(text: string): Observable<CacheResult<number>[]> {
+    return this.suggest(text, COMPOSITE_TYPE, 'all');
+  }
+
+  /** Funds matching the text, closed ones too: a composite keeps them for the months they were open */
+  findAllFunds(text: string): Observable<CacheResult<number>[]> {
+    return this.suggest(text, FUND_TYPE, 'all');
+  }
+
+  private suggest(text: string, accountTypeId: string, status: AccountStatus = 'active'): Observable<CacheResult<number>[]> {
+    const search: AccountSearch = {text: text?.trim() || undefined, accountTypeId, status};
     return this.findAccounts(search, {page: 0, size: 20, sort: '', direction: ''}).pipe(
       map(page => (page?.content ?? []).map(a => ({id: a.accountId, displayValue: `${a.accountCode?.trim()} · ${a.accountName}`}))));
   }

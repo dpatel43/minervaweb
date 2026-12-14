@@ -1,0 +1,70 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div *ngIf="!maxDate; else built" class="results-empty">No members yet. Run a job on the Jobs tab to build them.</div>
+<ng-template #built>
+  <form [formGroup]="form" class="card filter-bar">
+    <div class="card-body">
+      <div class="row g-2 align-items-start">
+        <div class="col-auto filter-field-sm">
+          <label class="form-label required" for="gipsMonth">Month of</label>
+          <div class="input-group flex-nowrap date-input">
+            <input [class.is-invalid]="check.invalid('month')" [matDatepicker]="month" [max]="maxDate" [min]="minDate"
+                   class="form-control" formControlName="month" id="gipsMonth" placeholder="MM/DD/YYYY">
+            <mat-datepicker-toggle [for]="month"></mat-datepicker-toggle>
+            <mat-datepicker #month (monthSelected)="onMonth($event, month)" startView="year"></mat-datepicker>
+          </div>
+          <div *ngIf="check.error('month') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
+        <div class="col-auto filter-field">
+          <label class="form-label" for="gipsShow">Show</label>
+          <select class="form-select" formControlName="excluded" id="gipsShow">
+            <option *ngFor="let o of showOptions" [ngValue]="o.value">{{ o.label }}</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <div class="card results-card">
+    <div class="card-header results-toolbar table-toolbar">
+      <span class="fw-medium" id="gipsMemberCount">{{ total | number }} {{ total === 1 ? 'account' : 'accounts' }}</span>
+      <span *ngIf="form.value.month as m" class="text-body-secondary">{{ m | date: 'MMMM yyyy' }}</span>
+      <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+    </div>
+    <div class="card-body">
+      <div *ngIf="loaded && !rows.length" class="results-empty">No account to show for this month.</div>
+      <table *ngIf="rows.length" class="table table-sm table-hover mb-0" id="gipsMembers">
+        <thead>
+        <tr>
+          <th scope="col">Code</th>
+          <th scope="col">Name</th>
+          <th scope="col">Status</th>
+          <th scope="col">Why</th>
+          <th scope="col">Details</th>
+          <th scope="col">Matches since</th>
+          <th scope="col">Until</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr *ngFor="let m of rows">
+          <td>{{ m.code }}</td>
+          <td>{{ m.name }}</td>
+          <td><span [class.text-bg-secondary]="m.exclusion" [class.text-bg-success]="!m.exclusion" class="badge">{{ m.exclusion ? 'Out' : 'In' }}</span></td>
+          <td>{{ why(m) }}</td>
+          <td>{{ detail(m) }}</td>
+          <td>{{ m.startDate | date: 'MM/dd/yyyy' }}</td>
+          <td>{{ m.endDate | date: 'MM/dd/yyyy' }}</td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+    <mat-paginator (page)="onPage($event)" *ngIf="total > pageSizeOptions[0]" [length]="total" [pageIndex]="pageIndex"
+                   [pageSizeOptions]="pageSizeOptions" [pageSize]="pageSize" aria-label="Member pages" showFirstLastButtons>
+    </mat-paginator>
+  </div>
+</ng-template>
