@@ -1,0 +1,58 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<form (ngSubmit)="run()" [formGroup]="form" class="card filter-bar">
+  <div class="card-header">Calculate members and returns</div>
+  <div class="card-body">
+    <div class="row g-2 align-items-start">
+      <div class="col-auto filter-field-sm">
+        <label class="form-label required" for="gipsJobStart">Start date</label>
+        <div class="input-group flex-nowrap date-input">
+          <input [class.is-invalid]="check.invalid('start')" [matDatepicker]="start" [max]="maxDate" class="form-control"
+                 formControlName="start" id="gipsJobStart" placeholder="MM/DD/YYYY">
+          <mat-datepicker-toggle [for]="start"></mat-datepicker-toggle>
+          <mat-datepicker #start (monthSelected)="onMonth('start', $event, start)" startView="multi-year"></mat-datepicker>
+        </div>
+        <div *ngIf="check.error('start') as message" class="small field-error" role="alert">{{ message }}</div>
+      </div>
+      <div class="col-auto filter-field-sm">
+        <label class="form-label required" for="gipsJobEnd">End date</label>
+        <div class="input-group flex-nowrap date-input">
+          <input [class.is-invalid]="check.invalid('end')" [matDatepicker]="end" [max]="maxDate" class="form-control"
+                 formControlName="end" id="gipsJobEnd" placeholder="MM/DD/YYYY">
+          <mat-datepicker-toggle [for]="end"></mat-datepicker-toggle>
+          <mat-datepicker #end (monthSelected)="onMonth('end', $event, end)" startView="multi-year"></mat-datepicker>
+        </div>
+        <div *ngIf="check.error('end') as message" class="small field-error" role="alert">{{ message }}</div>
+      </div>
+      <div class="col-auto reason-field">
+        <label [class.required]="form.value.rematch" class="form-label" for="gipsJobReason">Reason</label>
+        <input [class.is-invalid]="check.invalid('reason')" [maxlength]="reasonMaxLength" autocomplete="off" class="form-control"
+               formControlName="reason" id="gipsJobReason" placeholder="Needed when calculated returns change">
+        <div *ngIf="check.error('reason') as message" class="small field-error" role="alert">{{ message }}</div>
+      </div>
+      <div class="col-auto">
+        <label aria-hidden="true" class="form-label invisible d-block">Match</label>
+        <div class="form-check filter-action">
+          <input class="form-check-input" formControlName="rematch" id="gipsJobRematch" type="checkbox">
+          <label class="form-check-label" for="gipsJobRematch">Match the accounts again</label>
+        </div>
+      </div>
+      <div class="col-auto">
+        <label aria-hidden="true" class="form-label invisible d-block">Run</label>
+        <button [disabled]="!canRun" class="btn btn-primary" id="gipsJobRun" type="submit">
+          <i aria-hidden="true" class="bi bi-play-fill me-1"></i>{{ submitting ? 'Starting…' : 'Run' }}
+        </button>
+      </div>
+    </div>
+    <div class="form-text">Whole months. Months already built keep their members unless the accounts are matched again: then today's style,
+      asset type, region and exceptions decide, from the start date to the last month built or later.
+    </div>
+  </div>
+</form>
+
+<app-gips-job-list [follower]="follower"></app-gips-job-list>

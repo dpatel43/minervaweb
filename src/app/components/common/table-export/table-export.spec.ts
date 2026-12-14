@@ -91,6 +91,21 @@ describe('table export', () => {
     expect(wb.worksheets[0].getRow(6).getCell(3).value).toBe(0.001);
   });
 
+  it('puts notes under the table, high enough for their text', async () => {
+    const t = {...table(), notes: [['Currency', 'US Dollar'], ['Firm', 'x'.repeat(2000)]] as [string, string][]};
+    const blob = await toXlsx(t);
+    // @ts-ignore: bundle without type definitions
+    const mod: any = await import('exceljs/dist/exceljs.min.js');
+    const wb = new (mod.default ?? mod).Workbook();
+    await wb.xlsx.load(await blob.arrayBuffer());
+    const ws = wb.worksheets[0];
+    const last = ws.getRow(ws.rowCount);
+    expect(ws.getRow(ws.rowCount - 1).getCell(2).value).toBe('US Dollar');
+    expect(last.getCell(1).value).toBe('Firm');
+    expect(last.height).toBeGreaterThan(60);
+    expect(ws.autoFilter).toBeFalsy();
+  });
+
   it('builds safe file names and ISO dates', () => {
     expect(exportFileName(['Performance History', 'A/B: Fund', '2025-01-01 to 2025-12-31', ''], 'csv'))
       .toBe('Performance History - A_B_ Fund - 2025-01-01 to 2025-12-31.csv');

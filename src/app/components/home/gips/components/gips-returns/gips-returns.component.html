@@ -1,0 +1,156 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<form [formGroup]="form" class="card filter-bar">
+  <div class="card-body">
+    <div class="row g-2 align-items-start">
+      <div class="col-auto filter-field-sm">
+        <label class="form-label" for="gipsPeriod">Period</label>
+        <select class="form-select" formControlName="period" id="gipsPeriod">
+          <option *ngFor="let p of periods" [value]="p.value">{{ p.label }}</option>
+        </select>
+      </div>
+      <div class="col-auto filter-field-sm">
+        <label class="form-label" for="gipsReturnStart">Start date</label>
+        <div class="input-group flex-nowrap date-input">
+          <input [class.is-invalid]="check.invalid('start')" [matDatepicker]="start" class="form-control" formControlName="start"
+                 id="gipsReturnStart" placeholder="First">
+          <mat-datepicker-toggle [for]="start"></mat-datepicker-toggle>
+          <mat-datepicker #start></mat-datepicker>
+        </div>
+        <div *ngIf="check.error('start') as message" class="small field-error" role="alert">{{ message }}</div>
+      </div>
+      <div class="col-auto filter-field-sm">
+        <label class="form-label" for="gipsReturnEnd">End date</label>
+        <div class="input-group flex-nowrap date-input">
+          <input [class.is-invalid]="check.invalid('end')" [matDatepicker]="end" class="form-control" formControlName="end"
+                 id="gipsReturnEnd" placeholder="Last">
+          <mat-datepicker-toggle [for]="end"></mat-datepicker-toggle>
+          <mat-datepicker #end></mat-datepicker>
+        </div>
+        <div *ngIf="check.error('end') as message" class="small field-error" role="alert">{{ message }}</div>
+      </div>
+    </div>
+    <div class="form-text">Only months that lie completely within the dates. Amounts are in {{ composite.account!.currencyName }}; returns are for
+      the dates shown, not annualized.
+    </div>
+  </div>
+</form>
+
+<div class="card results-card">
+  <div class="card-header results-toolbar table-toolbar">
+    <span class="fw-medium" id="gipsReturnCount">{{ count | number }} {{ shownPeriod === 'M' ? (count === 1 ? 'month' : 'months') : (count === 1 ? 'year' : 'years') }}</span>
+    <span *ngIf="benchmarks.length === 1" class="text-body-secondary" id="gipsBenchmark">Benchmark: {{ benchmarks[0] }}</span>
+    <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+  </div>
+  <div class="card-body">
+    <div *ngIf="loaded && !months.length && !years.length" class="results-empty">No returns for these dates. Run a job on the Jobs tab to calculate them.</div>
+
+    <table *ngIf="months.length" class="table table-sm table-hover mb-0" id="gipsMonthly">
+      <thead>
+      <tr>
+        <th scope="col">Dates</th>
+        <th class="num" scope="col">Gross return</th>
+        <th class="num" scope="col">Net return</th>
+        <th class="num" scope="col">Benchmark</th>
+        <th class="num" scope="col">Yearly fee</th>
+        <th class="num" scope="col">Accounts</th>
+        <th class="num" scope="col">Begin value</th>
+        <th class="num" scope="col">Net cash flow</th>
+        <th class="num" scope="col">End value</th>
+        <th class="num" scope="col">Not fee-paying</th>
+        <th scope="col">Version</th>
+      </tr>
+      </thead>
+      <tbody>
+      <ng-container *ngFor="let m of months">
+        <tr>
+          <td class="text-nowrap">{{ m.startDate | date: 'MM/dd/yyyy' }} – {{ m.endDate | date: 'MM/dd/yyyy' }}
+            <span *ngIf="m.current?.outdated" class="badge text-bg-warning ms-1" title="The accounts are being matched again">Outdated</span></td>
+          <ng-container *ngIf="m.current as r; else noReturn">
+            <ng-container *ngTemplateOutlet="figures; context: {$implicit: r}"></ng-container>
+          </ng-container>
+          <ng-template #noReturn><td class="text-body-secondary" colspan="9">No accounts in this month any more</td></ng-template>
+          <td class="text-nowrap version-cell">
+            <button (click)="toggleVersions(m)" *ngIf="m.earlier.length; else only" [attr.aria-expanded]="openMonth === m.startDate"
+                    class="btn btn-sm btn-link version-link" type="button">{{ m.current ? 'Version ' + m.current.version : 'Earlier versions' }}
+              <i [class.bi-chevron-down]="openMonth !== m.startDate" [class.bi-chevron-up]="openMonth === m.startDate" aria-hidden="true" class="bi"></i>
+            </button>
+            <ng-template #only><span class="text-body-secondary">Version {{ m.current?.version }}</span></ng-template>
+          </td>
+        </tr>
+        <ng-container *ngIf="openMonth === m.startDate">
+          <tr *ngIf="m.current as r" class="old-version"><td colspan="11">Version {{ r.version }} calculated {{ r.createdAt | date: 'MM/dd/yyyy HH:mm' }}{{ r.createdBy ? ' by ' + r.createdBy : '' }}{{ r.reason ? ': ' + r.reason : '' }}</td></tr>
+          <tr *ngFor="let v of m.earlier" class="old-version">
+            <td>Replaced {{ v.supersededAt | date: 'MM/dd/yyyy HH:mm' }}</td>
+            <ng-container *ngTemplateOutlet="figures; context: {$implicit: v}"></ng-container>
+            <td>Version {{ v.version }}{{ v.reason ? ': ' + v.reason : '' }}</td>
+          </tr>
+        </ng-container>
+      </ng-container>
+      </tbody>
+    </table>
+
+    <table *ngIf="years.length" class="table table-sm table-hover mb-0" id="gipsYearly">
+      <thead>
+      <tr>
+        <th scope="col">Year</th>
+        <th scope="col">Actual dates</th>
+        <th class="num" scope="col">Months</th>
+        <th class="num" scope="col">Gross return</th>
+        <th class="num" scope="col">Net return</th>
+        <th class="num" scope="col">Benchmark</th>
+        <th class="num" scope="col" title="Standard deviation of the 36 monthly gross returns up to the year end, annualized. Empty without all 36.">3-year std. dev.</th>
+        <th class="num" scope="col" title="The same of the benchmark's returns. Empty unless all 36 months have one.">Benchmark std. dev.</th>
+        <th class="num" scope="col" title="Standard deviation of the yearly returns of the accounts in the composite all year. Empty for 5 or fewer.">Dispersion</th>
+        <th class="num" scope="col">Accounts</th>
+        <th class="num" scope="col">All year</th>
+        <th class="num" scope="col">End value</th>
+        <th class="num" scope="col">Firm assets</th>
+        <th class="num" scope="col">% of firm</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr *ngFor="let r of years">
+        <td>{{ r.startDate | date: 'yyyy' }}</td>
+        <td class="text-nowrap">{{ r.actualStartDate | date: 'MM/dd/yyyy' }} – {{ r.actualEndDate | date: 'MM/dd/yyyy' }}
+          <span *ngIf="r.outdated" class="badge text-bg-warning ms-1" title="The accounts are being matched again">Outdated</span></td>
+        <td class="num">{{ r.monthsLinked }}
+          <span *ngIf="monthsSpanned(r) > r.monthsLinked" class="badge text-bg-warning" title="Some months in between have no return">of {{ monthsSpanned(r) }}</span></td>
+        <td [class.negative]="r.grossReturn < 0" class="num">{{ r.grossReturn == null ? '–' : (r.grossReturn | percent: '1.2-2') }}</td>
+        <td [class.negative]="(r.netReturn ?? 0) < 0" class="num">{{ r.netReturn == null ? '–' : (r.netReturn | percent: '1.2-2') }}</td>
+        <ng-container *ngTemplateOutlet="benchmark; context: {$implicit: r, digits: '1.2-2'}"></ng-container>
+        <td class="num">{{ r.standardDeviation3Y == null ? '–' : (r.standardDeviation3Y | percent: '1.2-2') }}</td>
+        <td class="num">{{ r.benchmarkStandardDeviation3Y == null ? '–' : (r.benchmarkStandardDeviation3Y | percent: '1.2-2') }}</td>
+        <td class="num">{{ r.dispersion == null ? '–' : (r.dispersion | percent: '1.2-2') }}</td>
+        <td class="num">{{ r.accounts | number }}</td>
+        <td class="num">{{ r.fullYearAccounts == null ? '–' : (r.fullYearAccounts | number) }}</td>
+        <td class="num">{{ r.endValue | number: '1.2-2' }}</td>
+        <td class="num">{{ r.firmAssets == null ? '–' : (r.firmAssets | number: '1.2-2') }}</td>
+        <td class="num">{{ r.partOfFirmAssets == null ? '–' : (r.partOfFirmAssets | percent: '1.2-2') }}</td>
+      </tr>
+      </tbody>
+    </table>
+
+    <ng-template #benchmark let-digits="digits" let-v>
+      <td [class.negative]="(v.benchmarkReturn ?? 0) < 0" class="num">{{ v.benchmarkReturn == null ? '–' : (v.benchmarkReturn | percent: digits) }}
+        <div *ngIf="benchmarks.length > 1 && v.benchmarkName" class="benchmark-name">{{ v.benchmarkName }}</div></td>
+    </ng-template>
+
+    <ng-template #figures let-v>
+      <td [class.negative]="v.grossReturn < 0" class="num">{{ v.grossReturn == null ? '–' : (v.grossReturn | percent: '1.4-4') }}</td>
+      <td [class.negative]="(v.netReturn ?? 0) < 0" class="num">{{ v.netReturn == null ? '–' : (v.netReturn | percent: '1.4-4') }}</td>
+      <ng-container *ngTemplateOutlet="benchmark; context: {$implicit: v, digits: '1.4-4'}"></ng-container>
+      <td class="num">{{ v.modelFeePct == null ? '–' : (v.modelFeePct | number: '1.2-4') + '%' }}</td>
+      <td class="num">{{ v.accounts | number }}</td>
+      <td class="num">{{ v.beginValue | number: '1.2-2' }}</td>
+      <td class="num">{{ v.netCashFlow | number: '1.2-2' }}</td>
+      <td class="num">{{ v.endValue | number: '1.2-2' }}</td>
+      <td class="num">{{ v.nonFeePayingValue | number: '1.2-2' }}</td>
+    </ng-template>
+  </div>
+</div>

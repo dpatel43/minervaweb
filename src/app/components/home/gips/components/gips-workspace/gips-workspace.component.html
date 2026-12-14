@@ -1,0 +1,74 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="report-page">
+  <form [formGroup]="form" class="card filter-bar">
+    <div class="card-body">
+      <div class="row g-3 align-items-start">
+        <div class="col-auto composite-pick">
+          <label class="form-label" for="gipsComposite">Composite</label>
+          <app-minerva-auto-complete [invalid]="check.invalid('composite')" [search]="findComposites" formControlName="composite"
+                                     inputId="gipsComposite" placeholder="Search composite">
+          </app-minerva-auto-complete>
+          <div *ngIf="check.error('composite') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
+        <ng-container *ngIf="composite?.account as a">
+          <div class="col-auto"><div class="form-label">Rule</div><div class="fact" id="gipsRule">{{ rule }}</div></div>
+          <div class="col-auto"><div class="form-label">Currency</div><div class="fact">{{ a.currencyName }}</div></div>
+          <div class="col-auto"><div class="form-label">Inception</div><div class="fact">{{ a.inceptionDate | date: 'MM/dd/yyyy' }}</div></div>
+          <div class="col-auto"><div class="form-label">Members built</div>
+            <div class="fact" id="gipsBuilt">
+              <ng-container *ngIf="composite!.membersFrom; else notBuilt">{{ composite!.membersFrom | date: 'MM/dd/yyyy' }} –
+                {{ composite!.membersTo | date: 'MM/dd/yyyy' }}</ng-container>
+              <ng-template #notBuilt>Not yet</ng-template>
+            </div>
+          </div>
+        </ng-container>
+        <div *ngIf="loading" class="col-auto"><span aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span></div>
+      </div>
+    </div>
+  </form>
+
+  <div *ngIf="composite?.rematchFrom as from" class="alert alert-warning py-2 mb-0 d-flex align-items-center gap-2" id="gipsRematch" role="status">
+    <span>The members from {{ from | date: 'MM/dd/yyyy' }} on don't follow the changed exceptions yet. Match the accounts again to apply them.</span>
+    <button (click)="setUpJob()" class="btn btn-sm btn-outline-secondary ms-auto" type="button">Set up the job</button>
+  </div>
+  <div *ngIf="composite && composite.version == null" class="alert alert-warning py-2 mb-0" id="gipsNoSettings" role="status">
+    Save this composite's GIPS settings on the Account screen first. No job can run before that.
+  </div>
+
+  <mat-tab-group (selectedIndexChange)="activeTab = $event" [preserveContent]="true" [selectedIndex]="activeTab" animationDuration="0ms"
+                 class="gips-tabs" mat-stretch-tabs="false">
+    <mat-tab label="Members">
+      <app-gips-members *ngIf="composite as c; else pick" [composite]="c"></app-gips-members>
+    </mat-tab>
+    <mat-tab label="Returns">
+      <app-gips-returns *ngIf="composite as c; else pick" [composite]="c"></app-gips-returns>
+    </mat-tab>
+    <mat-tab label="Exceptions">
+      <app-gips-exceptions (rematchNeeded)="reload()" *ngIf="composite as c; else pick" [compositeId]="c.account!.accountId"></app-gips-exceptions>
+    </mat-tab>
+    <mat-tab label="Jobs">
+      <app-gips-jobs (calculated)="reload()" *ngIf="composite as c; else pick" [composite]="c" [setup]="jobSetup"></app-gips-jobs>
+    </mat-tab>
+    <mat-tab label="Notes">
+      <app-gips-notes *ngIf="composite as c; else pick" [compositeId]="c.account!.accountId"></app-gips-notes>
+    </mat-tab>
+    <mat-tab label="Report">
+      <app-gips-report *ngIf="composite as c; else pick" [active]="activeTab === reportTab" [composite]="c"></app-gips-report>
+    </mat-tab>
+    <mat-tab label="Firm">
+      <!-- created on its first visit -->
+      <ng-template matTabContent>
+        <app-gips-firm (calculated)="reload()"></app-gips-firm>
+      </ng-template>
+    </mat-tab>
+  </mat-tab-group>
+  <ng-template #pick>
+    <div *ngIf="!loading" class="results-empty">Pick a composite first.</div>
+  </ng-template>
+</div>

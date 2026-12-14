@@ -21,6 +21,7 @@ import {PmaHistoryRow} from '../../data/pma-history/pma-history-row';
 import {BarItem} from './diverging-bars.component';
 import {CumulativePoint} from './cumulative-return-chart.component';
 import {AssistantContextService} from '../../../../../services/ai/assistant-context.service';
+import {fillDefaultBenchmark} from '../default-benchmark/default-benchmark';
 import {ActivatedRoute} from '@angular/router';
 import {apiErrorMessage, ownErrorHandling} from '../../../../../services/api-error';
 
@@ -103,6 +104,7 @@ export class DashboardComponent {
       end: new UntypedFormControl(null, [Validators.required, FormValidators.notFuture])
     }, {validators: [FormValidators.dateOrder(), FormValidators.differentAccounts()]});
     this.check = new FormCheck(this.exportForm);
+    fillDefaultBenchmark(this.exportForm);
   }
 
   get hasData(): boolean {

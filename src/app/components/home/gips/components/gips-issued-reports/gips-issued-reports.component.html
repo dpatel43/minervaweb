@@ -1,0 +1,69 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="card results-card">
+  <div class="card-header results-toolbar table-toolbar">
+    <span class="fw-medium">Issued reports</span>
+    <span *ngIf="loaded" class="text-body-secondary">{{ total | number }}</span>
+    <span *ngIf="loading || busy" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+  </div>
+  <div class="card-body">
+    <div *ngIf="loaded && !rows.length" class="results-empty">No reports issued yet.</div>
+    <table *ngIf="rows.length" class="table table-sm table-hover mb-0" id="gipsIssuedTable">
+      <thead>
+      <tr>
+        <th scope="col">Issued</th>
+        <th scope="col">For</th>
+        <th scope="col">Years</th>
+        <th scope="col">By</th>
+        <th scope="col">Comment</th>
+        <th scope="col">Status</th>
+        <th scope="col"><span class="visually-hidden">Actions</span></th>
+      </tr>
+      </thead>
+      <tbody>
+      <ng-container *ngFor="let r of rows">
+        <tr [class.shown]="r.reportId === shownId" [class.withdrawn]="r.withdrawnAt">
+          <td class="text-nowrap">{{ r.issuedAt | date: 'MM/dd/yyyy' }}</td>
+          <td>{{ r.recipient }}</td>
+          <td class="text-nowrap">{{ years(r) }}</td>
+          <td>{{ r.issuedBy }}</td>
+          <td>{{ r.comment }}</td>
+          <td [ngSwitch]="r.status">
+            <ng-container *ngSwitchCase="'CURRENT'">Current</ng-container>
+            <span *ngSwitchCase="'FIGURES_CHANGED'" class="badge text-bg-warning" title="The same report made now has other figures">Figures changed since</span>
+            <ng-container *ngSwitchCase="'WITHDRAWN'">Withdrawn {{ r.withdrawnAt | date: 'MM/dd/yyyy' }}{{ r.withdrawnBy ? ' by ' + r.withdrawnBy : '' }}: {{ r.withdrawReason }}</ng-container>
+          </td>
+          <td class="text-end text-nowrap">
+            <button (click)="opened.emit(r)" [attr.aria-label]="'Open the report for ' + r.recipient" class="btn btn-sm btn-outline-primary" type="button">Open</button>
+            <button (click)="askWithdraw(r)" *ngIf="!r.withdrawnAt && withdrawingId !== r.reportId" [attr.aria-label]="'Withdraw the report for ' + r.recipient"
+                    [disabled]="busy" class="btn btn-sm btn-outline-danger ms-1" type="button">Withdraw</button>
+          </td>
+        </tr>
+        <tr *ngIf="withdrawingId === r.reportId">
+          <td colspan="7">
+            <form (ngSubmit)="withdraw(r)" [formGroup]="form" class="d-flex align-items-start gap-2 py-1">
+              <label class="pt-1 fw-medium" for="gipsWithdrawReason">Why is it withdrawn?</label>
+              <div class="reason">
+                <input [class.is-invalid]="check.invalid('reason')" [maxlength]="reasonMaxLength" autocomplete="off" class="form-control form-control-sm"
+                       formControlName="reason" id="gipsWithdrawReason">
+                <div *ngIf="check.error('reason') as message" class="small field-error" role="alert">{{ message }}</div>
+              </div>
+              <button [disabled]="busy" class="btn btn-sm btn-danger" id="gipsWithdrawSave" type="submit">Withdraw the report</button>
+              <button (click)="withdrawingId = null" [disabled]="busy" class="btn btn-sm btn-outline-secondary" type="button">Keep it</button>
+              <span class="pt-1 text-body-secondary">It stays in this list, and can't be brought back.</span>
+            </form>
+          </td>
+        </tr>
+      </ng-container>
+      </tbody>
+    </table>
+  </div>
+  <mat-paginator (page)="onPage($event)" *ngIf="total > pageSizeOptions[0]" [length]="total" [pageIndex]="pageIndex"
+                 [pageSizeOptions]="pageSizeOptions" [pageSize]="pageSize" aria-label="Issued report pages" showFirstLastButtons>
+  </mat-paginator>
+</div>

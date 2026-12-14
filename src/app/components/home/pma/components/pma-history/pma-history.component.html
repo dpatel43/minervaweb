@@ -148,7 +148,7 @@
               </label>
             </div>
             <div class="column-menu-groups">
-              <fieldset *ngFor="let g of metricGroups" class="column-menu-group">
+              <fieldset *ngFor="let g of shownGroups" class="column-menu-group">
                 <legend class="visually-hidden">{{ g.label }} columns</legend>
                 <label class="form-check column-option column-group-option">
                   <input (change)="toggleGroup(g.key)" [checked]="groupVisibility(g.key) === 'all'"

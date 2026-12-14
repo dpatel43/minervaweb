@@ -29,8 +29,9 @@
 
   <div class="detail-page">
     <div class="detail-columns">
-      <!-- the account on the left; its members (fund of funds) or memberships (Fund) beside it on a wide screen, below on a narrow one.
-           The member cards are outside the account's form: they save on their own -->
+      <!-- the account on the left; its members (fund of funds), memberships (Fund) or GIPS cards
+           (Composite) beside it on a wide screen, below on a narrow one.
+           Those cards are outside the account's form: they save on their own -->
       <form (ngSubmit)="save()" [formGroup]="form" class="detail-main">
         <div class="card">
           <div class="card-header">Account</div>
@@ -75,6 +76,10 @@
         <div class="card">
           <div class="card-header">Classification</div>
           <div class="card-body">
+            <div *ngIf="isComposite" class="form-text mt-0 mb-2" id="compositeRule">
+              Style, Asset type and Region are the composite's membership rule: it holds the discretionary Funds that have the
+              same ones. Default means any.
+            </div>
             <div class="row g-3">
               <div class="col-6 col-md-2">
                 <label class="form-label required" for="styleId">Style</label>
@@ -124,7 +129,7 @@
           <div class="card-body">
             <div class="row g-3">
               <div class="col-12 col-md-3">
-                <label class="form-label" for="perfInceptionDate">Perf inception date</label>
+                <label [class.required]="isComposite" class="form-label" for="perfInceptionDate">Perf inception date</label>
                 <div class="input-group flex-nowrap date-input">
                   <input [class.is-invalid]="check.invalid('perfInceptionDate')" [matDatepicker]="inception" class="form-control"
                          formControlName="perfInceptionDate" id="perfInceptionDate" placeholder="MM/DD/YYYY">
@@ -134,9 +139,40 @@
                 <div *ngIf="check.error('perfInceptionDate') as message" class="small field-error" role="alert">{{ message }}</div>
               </div>
               <div class="col-12 col-md-9 d-flex align-items-end">
-                <div class="form-text">Calculated returns are saved for days and periods that end on or after this date; a
+                <div *ngIf="isComposite; else inceptionNote" class="form-text">The composite starts in this month: its members and
+                  returns are calculated from here on.</div>
+                <ng-template #inceptionNote><div class="form-text">Calculated returns are saved for days and periods that end on or after this date; a
                   month that ends after it keeps its own start date. Leave it empty to save every date. Returns already saved
-                  for earlier dates stay until they are deleted.</div>
+                  for earlier dates stay until they are deleted.</div></ng-template>
+              </div>
+              <div class="col-12 col-md-5">
+                <label class="form-label" for="defaultBenchmark">Default benchmark</label>
+                <app-minerva-auto-complete [invalid]="check.invalid('defaultBenchmark')" [search]="findIndexes"
+                                           formControlName="defaultBenchmark" inputId="defaultBenchmark" placeholder="Search Index">
+                </app-minerva-auto-complete>
+                <div *ngIf="check.error('defaultBenchmark') as message" class="small field-error" role="alert">{{ message }}</div>
+                <div class="form-text">The Index this account is compared with. Clear it for none.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div *ngIf="showFundFlags" class="card" id="gipsCard">
+          <div class="card-header">GIPS</div>
+          <div class="card-body">
+            <div class="row g-3">
+              <div class="col-6 col-md-4">
+                <div class="form-check form-switch">
+                  <input class="form-check-input" formControlName="discretionary" id="discretionary" role="switch" type="checkbox">
+                  <label class="form-check-label" for="discretionary">Discretionary</label>
+                </div>
+                <div class="form-text">Only discretionary Funds can be in a composite.</div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="form-check form-switch">
+                  <input class="form-check-input" formControlName="feePaying" id="feePaying" role="switch" type="checkbox">
+                  <label class="form-check-label" for="feePaying">Fee-paying</label>
+                </div>
               </div>
             </div>
           </div>
@@ -149,11 +185,15 @@
         </div>
       </form>
 
-      <div *ngIf="showMembers || showMemberOf" class="detail-side">
+      <div *ngIf="showMembers || showMemberOf || showComposite" class="detail-side">
         <app-account-members (memberCountChange)="onMemberCountChange($event)" *ngIf="showMembers" [accountId]="memberAccountId"
                              [memberCount]="account?.memberCount ?? 0"></app-account-members>
         <app-account-member-of (openAccount)="openAccount($event)" *ngIf="showMemberOf" [accountId]="account!.accountId">
         </app-account-member-of>
+        <ng-container *ngIf="showComposite">
+          <app-composite-settings [accountId]="account!.accountId" [currencyName]="account!.currencyName ?? ''"></app-composite-settings>
+          <app-model-fees [accountId]="account!.accountId"></app-model-fees>
+        </ng-container>
       </div>
     </div>
   </div>

@@ -1,0 +1,26 @@
+.form-label.required::after {
+  content: ' *';
+  color: var(--bs-form-invalid-color);
+}
+
+.field-error {
+  color: var(--bs-form-invalid-color);
+  margin-top: 2px;
+  line-height: 1.2;
+}
+
+.fee-table {
+  table-layout: fixed;
+}
+
+.fee-table th:nth-child(1) {
+  width: 95px;
+}
+
+.fee-table th:nth-child(2) {
+  width: 90px;
+}
+
+.fee-table th:nth-child(4) {
+  width: 130px;
+}

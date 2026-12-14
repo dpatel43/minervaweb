@@ -30,6 +30,7 @@ import {PmaHistoryResponse} from '../../data/pma-history/pma-history-response';
 import {PmaHistoryRow} from '../../data/pma-history/pma-history-row';
 import {AiContext} from '../../../../../services/ai/ai.service';
 import {AssistantContextService} from '../../../../../services/ai/assistant-context.service';
+import {fillDefaultBenchmark} from '../default-benchmark/default-benchmark';
 import {ActivatedRoute} from '@angular/router';
 
 const COLUMN_WIDTHS_KEY = 'minerva.attribution.columnWidths';
@@ -183,6 +184,7 @@ export class AttributionComponent {
       filterCategories: [false]
     }, {validators: [FormValidators.dateOrder(), FormValidators.differentAccounts()]});
     this.check = new FormCheck(this.exportForm);
+    fillDefaultBenchmark(this.exportForm);
     this.updateColumns();
   }
 

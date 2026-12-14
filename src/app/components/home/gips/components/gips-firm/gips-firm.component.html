@@ -1,0 +1,167 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="firm-columns">
+  <div class="card">
+    <div class="card-header">Firm details
+      <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary ms-1" role="status"></span>
+    </div>
+    <div class="card-body">
+      <form (ngSubmit)="save()" *ngIf="firm as f" [formGroup]="form" id="gipsFirm">
+        <div *ngIf="isNew" class="alert alert-warning py-2 small" id="firmMissing">Not saved yet. The firm's total assets can't be calculated until it is.</div>
+        <div class="row g-2">
+          <div class="col-12">
+            <label class="form-label required" for="firmName">Firm name</label>
+            <input [class.is-invalid]="check.invalid('name')" [maxlength]="maxLengths.name" autocomplete="off" class="form-control"
+                   formControlName="name" id="firmName">
+            <div *ngIf="check.error('name') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-12">
+            <label class="form-label required" for="firmDefinition">Definition of the firm</label>
+            <textarea [class.is-invalid]="check.invalid('definition')" [maxlength]="maxLengths.definition" class="form-control" formControlName="definition"
+                      id="firmDefinition" placeholder="Which business the GIPS compliance covers" rows="3"></textarea>
+            <div *ngIf="check.error('definition') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-12">
+            <div class="form-check">
+              <input class="form-check-input" formControlName="claimsCompliance" id="firmClaims" type="checkbox">
+              <label class="form-check-label" for="firmClaims">The firm claims compliance with the GIPS standards</label>
+            </div>
+            <div class="form-text">Every report then states this in the words GIPS prescribes, with the verified period if there is one.</div>
+          </div>
+          <div class="col-6">
+            <label class="form-label" for="firmVerifiedFrom">Verified from</label>
+            <div class="input-group flex-nowrap date-input">
+              <input [class.is-invalid]="check.invalid('start')" [matDatepicker]="firmVerifiedFromPicker" [max]="today" class="form-control" formControlName="start"
+                     id="firmVerifiedFrom" placeholder="MM/DD/YYYY">
+              <mat-datepicker-toggle [for]="firmVerifiedFromPicker"></mat-datepicker-toggle>
+              <mat-datepicker #firmVerifiedFromPicker></mat-datepicker>
+            </div>
+            <div *ngIf="check.error('start') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-6">
+            <label class="form-label" for="firmVerifiedTo">Verified to</label>
+            <div class="input-group flex-nowrap date-input">
+              <input [class.is-invalid]="check.invalid('end')" [matDatepicker]="firmVerifiedToPicker" [max]="today" class="form-control" formControlName="end"
+                     id="firmVerifiedTo" placeholder="MM/DD/YYYY">
+              <mat-datepicker-toggle [for]="firmVerifiedToPicker"></mat-datepicker-toggle>
+              <mat-datepicker #firmVerifiedToPicker></mat-datepicker>
+            </div>
+            <div *ngIf="check.error('end') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-12 form-text mt-0">The period an independent verifier covered. Leave both empty when not verified.</div>
+        </div>
+        <div class="d-flex align-items-center gap-2 mt-2">
+          <div class="text-body-secondary small me-auto">
+            <ng-container *ngIf="f.updatedAt">Last saved {{ f.updatedAt | date: 'MM/dd/yyyy HH:mm' }}{{ f.updatedBy ? ' by ' + f.updatedBy : '' }}</ng-container>
+          </div>
+          <span *ngIf="savedNote && !form.dirty" class="text-success small" id="firmNote" role="status">{{ savedNote }}</span>
+          <button (click)="load()" [disabled]="loading || saving" class="btn btn-outline-secondary" title="Discard changes and load the saved firm again"
+                  type="button">Reload</button>
+          <button [disabled]="!canSave" class="btn btn-primary" id="firmSave" type="submit">{{ saving ? 'Saving…' : 'Save firm' }}</button>
+        </div>
+      </form>
+      <div *ngIf="!firm && !loading" class="text-body-secondary small">The firm couldn't be loaded.
+        <button (click)="load()" class="btn btn-sm btn-link p-0 align-baseline" type="button">Try again</button></div>
+    </div>
+  </div>
+
+  <div class="firm-assets">
+    <form (ngSubmit)="run()" [formGroup]="jobForm" class="card filter-bar">
+      <div class="card-header">Calculate the firm's total assets</div>
+      <div class="card-body">
+        <div class="row g-2 align-items-start">
+          <div class="col-auto filter-field-sm">
+            <label class="form-label required" for="firmJobStart">Start date</label>
+            <div class="input-group flex-nowrap date-input">
+              <input [class.is-invalid]="jobCheck.invalid('start')" [matDatepicker]="firmJobStartPicker" [max]="lastYearEnd" class="form-control" formControlName="start"
+                     id="firmJobStart" placeholder="MM/DD/YYYY">
+              <mat-datepicker-toggle [for]="firmJobStartPicker"></mat-datepicker-toggle>
+              <mat-datepicker #firmJobStartPicker></mat-datepicker>
+            </div>
+            <div *ngIf="jobCheck.error('start') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col-auto filter-field-sm">
+            <label class="form-label required" for="firmJobEnd">End date</label>
+            <div class="input-group flex-nowrap date-input">
+              <input [class.is-invalid]="jobCheck.invalid('end')" [matDatepicker]="firmJobEndPicker" [max]="lastYearEnd" class="form-control" formControlName="end"
+                     id="firmJobEnd" placeholder="MM/DD/YYYY">
+              <mat-datepicker-toggle [for]="firmJobEndPicker"></mat-datepicker-toggle>
+              <mat-datepicker #firmJobEndPicker></mat-datepicker>
+            </div>
+            <div *ngIf="jobCheck.error('end') as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="col">
+            <label class="form-label" for="firmJobReason">Reason</label>
+            <input [maxlength]="reasonMaxLength" autocomplete="off" class="form-control" formControlName="reason" id="firmJobReason"
+                   placeholder="Needed when a calculated total changes">
+          </div>
+          <div class="col-auto">
+            <label aria-hidden="true" class="form-label invisible d-block">Run</label>
+            <button [disabled]="!canRun" class="btn btn-primary" id="firmJobRun" type="submit">
+              <i aria-hidden="true" class="bi bi-play-fill me-1"></i>{{ submitting ? 'Starting…' : 'Run' }}
+            </button>
+          </div>
+        </div>
+        <div class="form-text">Every December 31 within the dates: the value of all the firm's Funds, in or out of a composite.</div>
+      </div>
+    </form>
+
+    <div class="card results-card">
+      <div class="card-header results-toolbar table-toolbar"><span class="fw-medium">Total firm assets</span></div>
+      <div class="card-body">
+        <div *ngIf="assetsLoaded && !assets.length" class="results-empty">Not calculated yet.</div>
+        <table *ngIf="assets.length" class="table table-sm table-hover mb-0" id="firmAssets">
+          <thead>
+          <tr>
+            <th scope="col">As of</th>
+            <th class="num" scope="col">Total assets</th>
+            <th scope="col">Currency</th>
+            <th class="num" scope="col">Accounts</th>
+            <th class="num" scope="col" title="Active accounts without a value that day, so not in the total">Without a value</th>
+            <th scope="col">Calculated</th>
+            <th scope="col">Version</th>
+          </tr>
+          </thead>
+          <tbody>
+          <ng-container *ngFor="let a of assets">
+            <tr>
+              <ng-container *ngTemplateOutlet="figures; context: {$implicit: a}"></ng-container>
+              <td>
+                <button (click)="toggleVersions(a)" *ngIf="a.version > 1; else only" [attr.aria-expanded]="openYear === a.asOfDate"
+                        class="btn btn-sm btn-link version-link" type="button">Version {{ a.version }}
+                  <i [class.bi-chevron-down]="openYear !== a.asOfDate" [class.bi-chevron-up]="openYear === a.asOfDate" aria-hidden="true" class="bi"></i>
+                </button>
+                <span *ngIf="a.reason"> {{ a.reason }}</span>
+                <ng-template #only><span class="text-body-secondary">1</span></ng-template>
+              </td>
+            </tr>
+            <ng-container *ngIf="openYear === a.asOfDate">
+              <tr *ngFor="let v of versions" class="old-version">
+                <ng-container *ngTemplateOutlet="figures; context: {$implicit: v}"></ng-container>
+                <td>Version {{ v.version }}{{ v.reason ? ': ' + v.reason : '' }}, replaced {{ v.supersededAt | date: 'MM/dd/yyyy HH:mm' }}</td>
+              </tr>
+            </ng-container>
+          </ng-container>
+          </tbody>
+        </table>
+        <ng-template #figures let-v>
+          <td>{{ v.asOfDate | date: 'MM/dd/yyyy' }}</td>
+          <td class="num">{{ v.totalAssets | number: '1.2-2' }}</td>
+          <td>{{ v.currency }}</td>
+          <td class="num">{{ v.accounts | number }}</td>
+          <td class="num">{{ v.accountsWithoutValue | number }}</td>
+          <td>{{ v.createdAt | date: 'MM/dd/yyyy' }}{{ v.createdBy ? ' by ' + v.createdBy : '' }}</td>
+        </ng-template>
+      </div>
+    </div>
+
+    <app-gips-job-list [follower]="follower" [showRematch]="false"></app-gips-job-list>
+  </div>
+</div>
+
+<app-gips-notes [compositeId]="null"></app-gips-notes>

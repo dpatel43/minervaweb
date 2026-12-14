@@ -1,0 +1,106 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="card">
+  <div class="card-header">GIPS settings
+    <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary ms-1" role="status"></span>
+  </div>
+  <div class="card-body">
+    <form (ngSubmit)="save()" *ngIf="settings as s" [formGroup]="form" id="compositeSettings">
+      <div *ngIf="isNew" class="alert alert-warning py-2 small" id="settingsMissing">
+        Not saved yet. The monthly job can't run for this composite until they are.
+      </div>
+      <div class="row g-2">
+        <div class="col-4">
+          <label class="form-label required" for="compositeCreationDate">Creation date</label>
+          <div class="input-group flex-nowrap date-input">
+            <input [class.is-invalid]="check.invalid('creationDate')" [matDatepicker]="creation" [max]="today" class="form-control"
+                   formControlName="creationDate" id="compositeCreationDate" placeholder="MM/DD/YYYY">
+            <mat-datepicker-toggle [for]="creation"></mat-datepicker-toggle>
+            <mat-datepicker #creation></mat-datepicker>
+          </div>
+          <div *ngIf="check.error('creationDate') as message" class="small field-error" role="alert">{{ message }}</div>
+          <div class="form-text">When the firm first grouped these accounts.</div>
+        </div>
+        <div class="col-4">
+          <label class="form-label" for="compositeMinAssets">Minimum size</label>
+          <input [class.is-invalid]="!!numberError('minAssets')" autocomplete="off" class="form-control text-end"
+                 formControlName="minAssets" id="compositeMinAssets" inputmode="decimal" placeholder="None">
+          <div *ngIf="numberError('minAssets') as message" class="small field-error" role="alert">{{ message }}</div>
+          <div class="form-text">{{ currencyName ? 'In ' + currencyName + '. ' : '' }}Smaller accounts stay out.</div>
+        </div>
+        <div class="col-4">
+          <label class="form-label" for="compositeCashFlowLimit">Cash flow limit (%)</label>
+          <input [class.is-invalid]="!!numberError('cashFlowLimitPct')" autocomplete="off" class="form-control text-end"
+                 formControlName="cashFlowLimitPct" id="compositeCashFlowLimit" inputmode="decimal" placeholder="None">
+          <div *ngIf="numberError('cashFlowLimitPct') as message" class="small field-error" role="alert">{{ message }}</div>
+          <div class="form-text">An account with larger flows is out for that month.</div>
+        </div>
+        <div class="col-12">
+          <label class="form-label required" for="compositeDescription">Description</label>
+          <textarea [class.is-invalid]="check.invalid('description')" [maxlength]="textMaxLength" class="form-control"
+                    formControlName="description" id="compositeDescription" placeholder="The strategy, as the GIPS report describes it"
+                    rows="3"></textarea>
+          <div *ngIf="check.error('description') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="compositeBenchmarkDescription">Benchmark description</label>
+          <textarea [class.is-invalid]="check.invalid('benchmarkDescription')" [maxlength]="textMaxLength" class="form-control"
+                    formControlName="benchmarkDescription" id="compositeBenchmarkDescription" rows="2"></textarea>
+          <div *ngIf="check.error('benchmarkDescription') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="compositeNoBenchmark">Why no benchmark</label>
+          <textarea [class.is-invalid]="check.invalid('noBenchmarkReason')" [maxlength]="textMaxLength" class="form-control"
+                    formControlName="noBenchmarkReason" id="compositeNoBenchmark" placeholder="Only when no benchmark fits the strategy"
+                    rows="2"></textarea>
+          <div *ngIf="check.error('noBenchmarkReason') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="compositeFeeSchedule">Fee schedule</label>
+          <textarea [class.is-invalid]="check.invalid('feeSchedule')" [maxlength]="textMaxLength" class="form-control"
+                    formControlName="feeSchedule" id="compositeFeeSchedule" placeholder="The standard fees offered to a new client"
+                    rows="2"></textarea>
+          <div *ngIf="check.error('feeSchedule') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
+        <div class="col-6">
+          <label class="form-label" for="compositeExaminedFrom">Examined from</label>
+          <div class="input-group flex-nowrap date-input">
+            <input [class.is-invalid]="check.invalid('start')" [matDatepicker]="startPicker" [max]="today" class="form-control" formControlName="start"
+                   id="compositeExaminedFrom" placeholder="MM/DD/YYYY">
+            <mat-datepicker-toggle [for]="startPicker"></mat-datepicker-toggle>
+            <mat-datepicker #startPicker></mat-datepicker>
+          </div>
+          <div *ngIf="check.error('start') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
+        <div class="col-6">
+          <label class="form-label" for="compositeExaminedTo">Examined to</label>
+          <div class="input-group flex-nowrap date-input">
+            <input [class.is-invalid]="check.invalid('end')" [matDatepicker]="endPicker" [max]="today" class="form-control" formControlName="end"
+                   id="compositeExaminedTo" placeholder="MM/DD/YYYY">
+            <mat-datepicker-toggle [for]="endPicker"></mat-datepicker-toggle>
+            <mat-datepicker #endPicker></mat-datepicker>
+          </div>
+          <div *ngIf="check.error('end') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
+        <div class="col-12 form-text mt-0">The period the firm's verifier examined this composite's performance for. Leave both empty when not examined.</div>
+      </div>
+      <div class="d-flex align-items-center gap-2 mt-2">
+        <div class="text-body-secondary small me-auto">
+          <ng-container *ngIf="s.updatedAt">Last saved {{ s.updatedAt | date: 'MM/dd/yyyy HH:mm' }}{{ s.updatedBy ? ' by ' + s.updatedBy : '' }}</ng-container>
+        </div>
+        <span *ngIf="savedNote && !form.dirty" class="text-success small" id="settingsNote" role="status">{{ savedNote }}</span>
+        <button [disabled]="!canSave" class="btn btn-primary" id="settingsSave" type="submit">{{ saving ? 'Saving…' : 'Save settings' }}</button>
+      </div>
+      <div *ngIf="s.membersFrom" class="form-text mt-2" id="settingsRecalculate">Members are built from {{ s.membersFrom | date: 'MM/dd/yyyy' }}
+        to {{ s.membersTo | date: 'MM/dd/yyyy' }}. A new minimum size or cash flow limit changes them only when those months are
+        calculated again.
+      </div>
+    </form>
+    <div *ngIf="!settings && !loading" class="text-body-secondary small">The settings couldn't be loaded. Press Reload to try again.</div>
+  </div>
+</div>

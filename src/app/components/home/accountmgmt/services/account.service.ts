@@ -6,7 +6,7 @@
  */
 
 import {Injectable} from '@angular/core';
-import {HttpParams} from '@angular/common/http';
+import {HttpContext, HttpParams} from '@angular/common/http';
 import {Observable} from 'rxjs';
 import {map} from 'rxjs/operators';
 import {HttpService} from '../../../../services/http.service';
@@ -15,7 +15,8 @@ import {CacheResult} from '../../../../models/cache-result';
 import {Page} from '../../../../models/page';
 import {
   ACCOUNT_SEARCH_KEYS, AccountDetail, AccountMember, AccountMembersChange, AccountMembersChanged, AccountOption,
-  AccountPageRequest, AccountRow, AccountSearch, CurrencyOption, FUND_TYPE
+  AccountPageRequest, AccountRow, AccountSearch, AccountStatus, COMPOSITE_TYPE, CurrencyOption,
+  FUND_TYPE, INDEX_TYPE
 } from '../data/account';
 
 @Injectable({
@@ -30,8 +31,8 @@ export class AccountService {
     return this.httpService.get('/api/accounts', AccountService.params(search, request));
   }
 
-  findAccount(accountId: number): Observable<AccountDetail> {
-    return this.httpService.get(`/api/accounts/${accountId}`);
+  findAccount(accountId: number, context?: HttpContext): Observable<AccountDetail> {
+    return this.httpService.get(`/api/accounts/${accountId}`, undefined, context);
   }
 
   /** Creates a new account (id 0) with PUT, or saves an existing one with POST, as the app's other screens do */
@@ -66,7 +67,7 @@ export class AccountService {
     return this.httpService.post(`/api/accounts/${accountId}/members`, change);
   }
 
-  /** One page of the funds of funds an account is, or was, a member of */
+  /** One page of the funds of funds and composites an account is, or was, a member of */
   findMemberOf(accountId: number, page: number, size: number): Observable<Page<AccountMember>> {
     return this.httpService.get(`/api/accounts/${accountId}/member-of`,
       new HttpParams().append('page', String(page)).append('size', String(size)));
@@ -74,7 +75,26 @@ export class AccountService {
 
   /** Active Fund accounts matching the text, as picker suggestions ("CODE · Name"); only Funds can be members */
   findFunds(text: string): Observable<CacheResult<number>[]> {
-    const search: AccountSearch = {text: text?.trim() || undefined, accountTypeId: FUND_TYPE, status: 'active'};
+    return this.suggest(text, FUND_TYPE);
+  }
+
+  /** Active Index accounts matching the text, as picker suggestions; only an Index can be a default benchmark */
+  findIndexes(text: string): Observable<CacheResult<number>[]> {
+    return this.suggest(text, INDEX_TYPE);
+  }
+
+  /** Composites matching the text, inactive ones too: their history is still reported */
+  findComposites(text: string): Observable<CacheResult<number>[]> {
+    return this.suggest(text, COMPOSITE_TYPE, 'all');
+  }
+
+  /** Funds matching the text, closed ones too: a composite keeps them for the months they were open */
+  findAllFunds(text: string): Observable<CacheResult<number>[]> {
+    return this.suggest(text, FUND_TYPE, 'all');
+  }
+
+  private suggest(text: string, accountTypeId: string, status: AccountStatus = 'active'): Observable<CacheResult<number>[]> {
+    const search: AccountSearch = {text: text?.trim() || undefined, accountTypeId, status};
     return this.findAccounts(search, {page: 0, size: 20, sort: '', direction: ''}).pipe(
       map(page => (page?.content ?? []).map(a => ({id: a.accountId, displayValue: `${a.accountCode?.trim()} · ${a.accountName}`}))));
   }

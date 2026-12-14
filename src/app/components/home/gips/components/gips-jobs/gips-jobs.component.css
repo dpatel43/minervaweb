@@ -1,0 +1,35 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-top: 8px;
+}
+
+.form-label.required::after {
+  content: ' *';
+  color: var(--bs-form-invalid-color);
+}
+
+.field-error {
+  color: var(--bs-form-invalid-color);
+  margin-top: 2px;
+  line-height: 1.2;
+}
+
+.results-card th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--app-header-bg);
+  white-space: nowrap;
+}
+
+.results-card td {
+  vertical-align: middle;
+}
+
+.reason-field {
+  width: 320px;
+}

@@ -15,6 +15,9 @@ import {AccountDetail} from '../data/account';
 import {AccountMembersComponent} from '../account-members/account-members.component';
 import {AccountMemberOfComponent} from '../account-member-of/account-member-of.component';
 import {AccountService} from '../services/account.service';
+import {CompositeService} from '../services/composite.service';
+import {CompositeSettingsComponent} from '../composite-settings/composite-settings.component';
+import {ModelFeesComponent} from '../model-fees/model-fees.component';
 import {AccountDetailComponent} from './account-detail.component';
 import {AlertService} from '../../../../services/alert.service';
 
@@ -25,6 +28,8 @@ describe('AccountDetailComponent', () => {
   let save: jasmine.Spy;
   let findMembers: jasmine.Spy;
   let findMemberOf: jasmine.Spy;
+  let findSettings: jasmine.Spy;
+  let findModelFees: jasmine.Spy;
 
   const sp500: AccountDetail = {
     accountId: 100009, accountCode: 'SP500', accountName: 'S&P 500', accountTypeId: 'INDEX', styleId: 'LOW_CAP',
@@ -42,7 +47,8 @@ describe('AccountDetailComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [AccountDetailComponent, AccountMembersComponent, AccountMemberOfComponent],
+      declarations: [AccountDetailComponent, AccountMembersComponent, AccountMemberOfComponent, CompositeSettingsComponent,
+        ModelFeesComponent],
       imports: [MineraCommonModule, HomeModule],
       providers: [...apiTestingProviders, provideNoopAnimations()]
     }).compileComponents();
@@ -59,6 +65,12 @@ describe('AccountDetailComponent', () => {
     const emptyPage = {content: [], totalElements: 0, totalPages: 0, last: true, first: true, size: 25, sort: '', numberOfElements: 0};
     findMembers = spyOn(service, 'findMembers').and.returnValue(of(emptyPage));
     findMemberOf = spyOn(service, 'findMemberOf').and.returnValue(of(emptyPage));
+    const composites = TestBed.inject(CompositeService);
+    findSettings = spyOn(composites, 'findSettings').and.returnValue(of({
+      creationDate: '2022-01-15', description: 'Growth', minAssets: null, cashFlowLimitPct: null, benchmarkDescription: null,
+      feeSchedule: null, noBenchmarkReason: null, examinedFrom: null, examinedTo: null, version: 0
+    }));
+    findModelFees = spyOn(composites, 'findModelFees').and.returnValue(of([]));
   });
 
   it('starts a new account as an active Fund with the Default codes and an editable code', () => {
@@ -69,7 +81,7 @@ describe('AccountDetailComponent', () => {
     expect(component.form.get('accountCode')!.enabled).toBeTrue();
     expect(component.form.getRawValue()).toEqual(jasmine.objectContaining(
       {accountTypeId: 'ACTY01', styleId: 'DEFAULT', regionId: 'DEFAULT', returnTypeCode: 'DEFAULT', currencyId: 0, active: true}));
-    expect(component.typeOptions.map(t => t.name)).toEqual(['Fund', 'Fund of funds', 'Index']);
+    expect(component.typeOptions.map(t => t.name)).toEqual(['Fund', 'Fund of funds', 'Index', 'Composite']);
     expect(component.canSave).toBeFalse();
   });
 
@@ -83,11 +95,76 @@ describe('AccountDetailComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('ID 100009');
   });
 
-  it('keeps a type that can no longer be picked as an option for its own account', () => {
+  it("doesn't offer Composite to an existing account, and locks the type of a Composite", () => {
+    create(100009);
+    expect(component.typeOptions.map(t => t.name)).toEqual(['Fund', 'Fund of funds', 'Index']);
+
     find.and.returnValue(of({...sp500, accountTypeId: 'ACTY03'}));
     create(100009);
+    fixture.detectChanges();
 
     expect(component.typeOptions.map(t => t.name)).toEqual(['Fund', 'Fund of funds', 'Index', 'Composite']);
+    expect(component.form.get('accountTypeId')!.disabled).toBeTrue();
+    expect(fixture.nativeElement.querySelector('#typeLock').textContent).toContain('A Composite keeps its type.');
+  });
+
+  it('needs an inception date for a Composite only, and explains its rule', () => {
+    create(0);
+    component.form.patchValue({accountCode: 'US_LCG', accountName: 'US Large Cap Growth', currencyId: 1, accountTypeId: 'ACTY03'});
+    component.form.markAsDirty();
+    fixture.detectChanges();
+
+    component.save();
+    expect(save).not.toHaveBeenCalled();
+    expect(component.check.error('perfInceptionDate')).toBe('Required');
+    expect(fixture.nativeElement.querySelector('#compositeRule')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#discretionary')).toBeNull();
+
+    component.form.patchValue({accountTypeId: 'ACTY01'});
+    expect(component.form.valid).toBeTrue();
+
+    component.form.patchValue({accountTypeId: 'ACTY03', perfInceptionDate: new Date(2020, 0, 1),
+      defaultBenchmark: {id: 100009, displayValue: 'SP500 · S&P 500'}});
+    component.save();
+    expect(save).toHaveBeenCalledOnceWith(jasmine.objectContaining({accountTypeId: 'ACTY03', perfInceptionDate: '2020-01-01',
+      defaultBenchmarkId: 100009, discretionary: null, feePaying: null}));
+  });
+
+  it("loads and saves a Fund's benchmark and flags, and 0 removes the benchmark", () => {
+    find.and.returnValue(of({...sp500, accountTypeId: 'ACTY01', defaultBenchmarkId: 100008, defaultBenchmarkName: 'MSCI World',
+      discretionary: false, feePaying: true}));
+    create(100010);
+    fixture.detectChanges();
+
+    expect(component.form.value.defaultBenchmark).toEqual({id: 100008, displayValue: 'MSCI World'});
+    expect(fixture.nativeElement.querySelector('#discretionary').checked).toBeFalse();
+    expect(component.toDetail()).toEqual(jasmine.objectContaining({defaultBenchmarkId: 100008, discretionary: false, feePaying: true}));
+
+    component.form.patchValue({defaultBenchmark: null, discretionary: true, feePaying: false});
+    expect(component.toDetail()).toEqual(jasmine.objectContaining({defaultBenchmarkId: 0, discretionary: true, feePaying: false}));
+  });
+
+  it("doesn't save a benchmark that isn't picked from the list", () => {
+    find.and.returnValue(of({...sp500, accountTypeId: 'ACTY01'}));
+    create(100010);
+    component.form.patchValue({defaultBenchmark: 'msci'});
+    component.form.markAsDirty();
+
+    component.save();
+
+    expect(save).not.toHaveBeenCalled();
+    expect(component.check.error('defaultBenchmark')).toBe('Pick one from the list');
+  });
+
+  it('shows no GIPS card for an index and leaves its stored values alone', () => {
+    create(100009);
+
+    expect(fixture.nativeElement.querySelector('#gipsCard')).toBeNull();
+    expect(component.toDetail()).toEqual(jasmine.objectContaining({discretionary: null, feePaying: null}));
+    // any type can have a default benchmark
+    expect(fixture.nativeElement.querySelector('#defaultBenchmark')).not.toBeNull();
+    component.form.patchValue({defaultBenchmark: {id: 100008, displayValue: 'MSCI World'}});
+    expect(component.toDetail().defaultBenchmarkId).toBe(100008);
   });
 
   it('does not save until the fields are valid, and says why', () => {
@@ -293,5 +370,31 @@ describe('AccountDetailComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.detail-side')).toBeNull();
+  });
+
+  it('shows the GIPS settings and model fees of a saved Composite only, and asks before dropping their edits', () => {
+    create(100009);
+    expect(fixture.nativeElement.querySelector('app-composite-settings')).toBeNull();
+    expect(findSettings).not.toHaveBeenCalled();
+
+    find.and.returnValue(of({...sp500, accountTypeId: 'ACTY03'}));
+    create(400101);
+    fixture.detectChanges();
+    expect(findSettings).toHaveBeenCalledOnceWith(100009);
+    expect(findModelFees).toHaveBeenCalledOnceWith(100009);
+
+    const confirm = spyOn(window, 'confirm').and.returnValue(false);
+    const closed = spyOn(component.closed, 'emit');
+    const description: HTMLTextAreaElement = fixture.nativeElement.querySelector('#compositeDescription');
+    description.value = 'Changed';
+    description.dispatchEvent(new Event('input'));
+    component.back();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(closed).not.toHaveBeenCalled();
+
+    confirm.and.returnValue(true);
+    component.reload();
+    expect(findSettings).toHaveBeenCalledTimes(2);
+    expect(findModelFees).toHaveBeenCalledTimes(2);
   });
 });

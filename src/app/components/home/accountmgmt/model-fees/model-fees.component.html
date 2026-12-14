@@ -1,0 +1,114 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="card">
+  <div class="card-header">Model fees
+    <span *ngIf="loading || busy" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary ms-1" role="status"></span>
+  </div>
+  <div class="card-body">
+    <form (ngSubmit)="add()" [formGroup]="addForm" class="row g-2 align-items-start">
+      <div class="col">
+        <label class="form-label required" for="feeFrom">Starts</label>
+        <div class="input-group flex-nowrap date-input">
+          <input [class.is-invalid]="addCheck.invalid('from')" [matDatepicker]="feeMonth" class="form-control" formControlName="from"
+                 id="feeFrom" placeholder="MM/DD/YYYY">
+          <mat-datepicker-toggle [for]="feeMonth"></mat-datepicker-toggle>
+          <mat-datepicker #feeMonth (monthSelected)="onMonth($event, feeMonth)" startView="multi-year"></mat-datepicker>
+        </div>
+        <div *ngIf="addCheck.error('from') as message" class="small field-error" role="alert">{{ message }}</div>
+      </div>
+      <div class="col">
+        <label class="form-label required" for="feeRate">Yearly rate (%)</label>
+        <input [class.is-invalid]="addCheck.invalid('rate')" autocomplete="off" class="form-control text-end" formControlName="rate"
+               id="feeRate" inputmode="decimal" placeholder="e.g. 0.75">
+        <div *ngIf="addCheck.error('rate') as message" class="small field-error" role="alert">{{ message }}</div>
+      </div>
+      <div class="col-auto">
+        <label aria-hidden="true" class="form-label invisible d-block">Add</label>
+        <button [disabled]="busy" class="btn btn-primary" id="feeAdd" type="submit">
+          <i aria-hidden="true" class="bi bi-plus-lg me-1"></i>Add
+        </button>
+      </div>
+      <div *ngIf="addIsPast" class="col-12">
+        <label class="form-label required" for="feeReason">Reason</label>
+        <input [class.is-invalid]="addCheck.invalid('reason')" [maxlength]="reasonMaxLength" autocomplete="off" class="form-control"
+               formControlName="reason" id="feeReason" placeholder="Why the fee of past months changes">
+        <div *ngIf="addCheck.error('reason') as message" class="small field-error" role="alert">{{ message }}</div>
+      </div>
+    </form>
+
+    <div *ngIf="note && !busy" class="text-success small mt-2" id="feeNote" role="status">{{ note }}</div>
+    <div *ngIf="recalculateFrom" class="alert alert-warning py-2 small mt-2 mb-0" id="feeRecalculate">
+      Net returns already calculated from {{ recalculateFrom | date: 'MM/dd/yyyy' }} on don't have this yet. Calculate those months again.
+    </div>
+
+    <table *ngIf="fees.length; else noFees" class="table table-sm table-hover align-middle mt-2 fee-table">
+      <thead>
+      <tr>
+        <th scope="col">Starts</th>
+        <th class="text-end" scope="col">Yearly rate</th>
+        <th scope="col">Reason</th>
+        <th class="text-end" scope="col"><span class="visually-hidden">Actions</span></th>
+      </tr>
+      </thead>
+      <tbody>
+      <ng-container *ngFor="let f of fees">
+        <tr *ngIf="active?.fee !== f; else activeRow">
+          <td>{{ f.effectiveFrom | date: 'MM/dd/yyyy' }}</td>
+          <td class="text-end">{{ f.annualRatePct | number: '1.2-4' }}%</td>
+          <td [title]="f.reason ?? ''" class="text-truncate">{{ f.reason }}</td>
+          <td class="text-end text-nowrap">
+            <button (click)="edit(f)" [attr.aria-label]="'Change the fee from ' + f.effectiveFrom" [disabled]="busy"
+                    class="btn btn-sm btn-outline-secondary me-1" type="button">Edit
+            </button>
+            <button (click)="askRemove(f)" [attr.aria-label]="'Remove the fee from ' + f.effectiveFrom" [disabled]="busy"
+                    class="btn btn-sm btn-outline-danger" type="button">Remove
+            </button>
+          </td>
+        </tr>
+        <ng-template #activeRow>
+          <tr class="editing">
+            <td colspan="4">
+              <form (ngSubmit)="saveRow()" [formGroup]="rowForm" class="row g-2 align-items-start py-1">
+                <div class="col-12 fw-medium">
+                  {{ active!.removing ? 'Remove' : 'Change' }} the fee from {{ f.effectiveFrom | date: 'MM/dd/yyyy' }}<ng-container
+                  *ngIf="active!.removing"> ({{ f.annualRatePct | number: '1.2-4' }}%)?
+                  <span class="fw-normal">The one before it then goes on, or no fee if there is none.</span></ng-container>
+                </div>
+                <div *ngIf="!active!.removing" class="col-3">
+                  <label class="form-label required" for="feeRowRate">Yearly rate (%)</label>
+                  <input [class.is-invalid]="rowCheck.invalid('rate')" autocomplete="off" class="form-control form-control-sm text-end"
+                         formControlName="rate" id="feeRowRate" inputmode="decimal">
+                  <div *ngIf="rowCheck.error('rate') as message" class="small field-error" role="alert">{{ message }}</div>
+                </div>
+                <div class="col">
+                  <label [class.required]="rowIsPast" class="form-label" for="feeRowReason">Reason</label>
+                  <input [class.is-invalid]="rowCheck.invalid('reason')" [maxlength]="reasonMaxLength" autocomplete="off"
+                         class="form-control form-control-sm" formControlName="reason" id="feeRowReason">
+                  <div *ngIf="rowCheck.error('reason') as message" class="small field-error" role="alert">{{ message }}</div>
+                </div>
+                <div class="col-12 text-end">
+                  <button [class.btn-danger]="active!.removing" [class.btn-primary]="!active!.removing" [disabled]="busy"
+                          class="btn btn-sm me-1" id="feeRowSave" type="submit">{{ active!.removing ? 'Remove' : 'Save' }}</button>
+                  <button (click)="cancel()" [disabled]="busy" class="btn btn-sm btn-outline-secondary" type="button">Cancel</button>
+                </div>
+              </form>
+            </td>
+          </tr>
+        </ng-template>
+      </ng-container>
+      </tbody>
+    </table>
+    <ng-template #noFees>
+      <div *ngIf="!loading" class="text-body-secondary small mt-2">{{ failed ? "The model fees couldn't be loaded. Press Reload to try again."
+        : 'No model fee yet: there are gross returns only.' }}</div>
+    </ng-template>
+    <div class="form-text mt-2">Each month's net return is the gross return less 1/12 of the yearly rate. A rate applies until the next
+      one starts; 0 means no fee from then on. Changes here are saved at once.
+    </div>
+  </div>
+</div>

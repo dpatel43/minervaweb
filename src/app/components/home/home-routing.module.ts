@@ -18,6 +18,7 @@ let routes: Routes = [
       },
       {path: 'pma', loadChildren: () => import('./pma/pma.module').then(m => m.PmaModule)},
       {path: 'ibor', loadChildren: () => import('./ibor/ibor.module').then(m => m.IborModule)},
+      {path: 'gips', loadChildren: () => import('./gips/gips.module').then(m => m.GipsModule)},
     ]
   }
 ];

@@ -80,20 +80,30 @@ export interface AccountDetail {
   active: boolean;
   /** yyyy-MM-dd: returns are persisted for periods ending on or after it; null persists every date */
   perfInceptionDate: string | null;
+  /** The Index account it is compared with by default. On save, null keeps the stored one and 0 removes it */
+  defaultBenchmarkId?: number | null;
+  /** Read only */
+  defaultBenchmarkName?: string | null;
+  /** Whether the manager runs it freely; only such a Fund can be in a composite. On save, null keeps the stored value */
+  discretionary?: boolean | null;
+  /** Whether it pays a management fee. On save, null keeps the stored value */
+  feePaying?: boolean | null;
   /** ISO local date-times; the API fills them in */
   createDate?: string | null;
   /** Sent back on save as loaded, so the API can tell whether someone else saved since */
   lastModifiedDate?: string | null;
   /** Read only: a fund of funds' membership periods */
   memberCount?: number;
-  /** Read only: the account's membership periods in funds of funds, at any time */
+  /** Read only: the account's membership periods in funds of funds and composites, at any time */
   memberOfCount?: number;
 }
 
 export const FUND_TYPE = 'ACTY01';
 export const FUND_OF_FUNDS_TYPE = 'ACTY02';
+/** A GIPS composite: its style, asset type and region are the rule its members are found by. It is one from the start and stays one */
+export const COMPOSITE_TYPE = 'ACTY03';
 export const INDEX_TYPE = 'INDEX';
-/** Types the detail form can set; Composite needs child accounts, which can't be edited yet */
+/** Types an account can change between; a new one can be a Composite too */
 export const EDITABLE_ACCOUNT_TYPES = [FUND_TYPE, INDEX_TYPE, FUND_OF_FUNDS_TYPE];
 export const RETURN_TYPE_CODE_GROUP = 'RETURN_TYPE';
 /** Codes are set once: feeds find accounts by code */
@@ -102,7 +112,7 @@ export const ACCOUNT_NAME_MAX_LENGTH = 40;
 
 /**
  * One fund of funds membership period (GET /api/accounts/{id}/members and /member-of), with the account on the
- * other side: the member Fund in a fund of funds' list, the fund of funds in a Fund's "member of" list.
+ * other side: the member Fund in a fund of funds' list, the fund of funds or composite in a Fund's "member of" list.
  * Dates are yyyy-MM-dd and inclusive; a null end date means the member is still in.
  */
 export interface AccountMember {

@@ -219,13 +219,21 @@ export class PmaHistoryComponent {
     {key: 'benchmark', label: 'Benchmark'}
   ];
 
+  /** Whether the report was retrieved with a benchmark; without one its columns are left out */
+  showBenchmark = true;
+
+  /** The groups the report has: Portfolio, and Benchmark when it was retrieved with one */
+  get shownGroups(): { key: MetricGroup; label: string }[] {
+    return this.metricGroups.filter(g => g.key !== 'benchmark' || this.showBenchmark);
+  }
+
   /**
    * Metric columns ('account-bmv', ...) the user hid with the column chooser, remembered per browser.
    * Hidden rather than shown columns are saved, so a metric added later shows up by default.
    */
   hiddenColumns = this.loadHiddenColumns();
 
-  /** Rebuilt by updateColumns() whenever hiddenColumns changes */
+  /** Rebuilt by updateColumns() whenever hiddenColumns or showBenchmark changes */
   displayedColumns: string[] = [];
   filterColumns: string[] = [];
   groupColumns: string[] = [];
@@ -294,7 +302,7 @@ export class PmaHistoryComponent {
 
   private updateColumns() {
     for (const g of this.metricGroups) {
-      this.visibleMetrics[g.key] = this.metrics.filter(m => !this.hiddenColumns.has(g.key + '-' + m.key));
+      this.visibleMetrics[g.key] = !this.shownGroups.includes(g) ? [] : this.metrics.filter(m => !this.hiddenColumns.has(g.key + '-' + m.key));
     }
     this.displayedColumns = [
       ...this.textFilterColumns.map(c => c.key),
@@ -326,7 +334,7 @@ export class PmaHistoryComponent {
   }
 
   get hiddenColumnCount(): number {
-    return this.hiddenColumns.size;
+    return this.hiddenShownColumns().length;
   }
 
   /** 'all', 'none' or 'some' of the group's metrics shown: drives the group checkbox (checked, empty, indeterminate) */
@@ -345,7 +353,29 @@ export class PmaHistoryComponent {
   }
 
   showAllColumns() {
-    this.setColumnsVisible([...this.hiddenColumns], true);
+    this.setColumnsVisible(this.hiddenShownColumns(), true);
+  }
+
+  /** The hidden columns of the groups the report has; the choice for the benchmark's is kept for a report with one */
+  private hiddenShownColumns(): string[] {
+    return [...this.hiddenColumns].filter(c => this.shownGroups.some(g => c.startsWith(g.key + '-')));
+  }
+
+  /** A filter or sort on a benchmark column goes with the column, or it would act on rows unseen */
+  private setBenchmarkShown(show: boolean) {
+    if (show === this.showBenchmark) {
+      return;
+    }
+    this.showBenchmark = show;
+    this.updateColumns();
+    if (!show) {
+      const filters = {...this.columnFilters};
+      this.metrics.forEach(m => delete filters['benchmark-' + m.key]);
+      this.columnFilters = filters;
+      if (this.sort.active.startsWith('benchmark-')) {
+        this.sort = {active: '', direction: ''};
+      }
+    }
   }
 
   private setColumnsVisible(columns: string[], visible: boolean) {
@@ -446,6 +476,7 @@ export class PmaHistoryComponent {
     this.clearResults();
     this.load(calculationRequest, data => {
       this.retrievedForm = form;
+      this.setBenchmarkShown(!!form.benchmark);
       this.drillLevels = [{label: this.levelLabel(calculationRequest), request: calculationRequest, response: data}];
       this.show(this.drillLevels[0]);
     });

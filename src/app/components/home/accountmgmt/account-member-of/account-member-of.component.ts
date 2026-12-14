@@ -12,7 +12,7 @@ import {finalize} from 'rxjs/operators';
 import {AccountMember} from '../data/account';
 import {AccountService} from '../services/account.service';
 
-/** Read only: the funds of funds a Fund is, or was, a member of, with the dates; a row opens that fund of funds */
+/** Read only: the funds of funds and composites a Fund is, or was, a member of, with the dates; a row opens that account */
 @Component({
   selector: 'app-account-member-of',
   templateUrl: './account-member-of.component.html',
@@ -20,7 +20,7 @@ import {AccountService} from '../services/account.service';
 })
 export class AccountMemberOfComponent implements OnChanges, OnDestroy {
   @Input({required: true}) accountId!: number;
-  /** Opens a fund of funds by id */
+  /** Opens one of them by id */
   @Output() openAccount = new EventEmitter<number>();
 
   readonly pageSizeOptions = [25, 50, 100];
