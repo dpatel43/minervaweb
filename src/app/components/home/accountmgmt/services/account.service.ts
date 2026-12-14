@@ -6,7 +6,7 @@
  */
 
 import {Injectable} from '@angular/core';
-import {HttpParams} from '@angular/common/http';
+import {HttpContext, HttpParams} from '@angular/common/http';
 import {Observable} from 'rxjs';
 import {map} from 'rxjs/operators';
 import {HttpService} from '../../../../services/http.service';
@@ -31,8 +31,8 @@ export class AccountService {
     return this.httpService.get('/api/accounts', AccountService.params(search, request));
   }
 
-  findAccount(accountId: number): Observable<AccountDetail> {
-    return this.httpService.get(`/api/accounts/${accountId}`);
+  findAccount(accountId: number, context?: HttpContext): Observable<AccountDetail> {
+    return this.httpService.get(`/api/accounts/${accountId}`, undefined, context);
   }
 
   /** Creates a new account (id 0) with PUT, or saves an existing one with POST, as the app's other screens do */

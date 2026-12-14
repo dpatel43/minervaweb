@@ -60,6 +60,41 @@ describe('PmaHistoryComponent', () => {
     expect(spy.calls.count()).toBe(2);
   });
 
+  it('leaves the Benchmark columns out of a report for the account alone, in the table, the chooser and the export', () => {
+    const total = {id: 0, parentId: -1, name: 'Total', startDate: '2026-08-01', endDate: '2026-08-31',
+      accountValues: {BaseTotalRor: 1}, benchmarkValues: {BaseTotalRor: 2}};
+    spyOn(TestBed.inject(PmaExportService), 'runPmaHistory').and.returnValue(of({exportRows: {'2026-08-31': [total]}} as any));
+    const retrieve = (benchmark: object | null) => {
+      component.exportForm.patchValue({account: {id: 100010}, benchmark, profile: {id: 3}, start: new Date(2025, 10, 20), end: new Date(2026, 10, 20)});
+      component.onSubmit();
+      fixture.detectChanges();
+    };
+    const benchmarkColumns = () => component.displayedColumns.filter(c => c.startsWith('benchmark-')).length;
+    const chooser = () => fixture.nativeElement.querySelectorAll('.column-menu-group').length;
+
+    retrieve({id: 100009, displayValue: 'S&P 500'});
+    component.toggleColumn('benchmark', component.metrics[0]);
+    component.onFilterChange('benchmark-return', '>100');
+    component.onSortChange({active: 'benchmark-return', direction: 'desc'});
+    expect(benchmarkColumns()).toBe(component.metrics.length - 1);
+    expect(component.visibleRows).toBe(0);
+
+    retrieve(null);
+    expect(benchmarkColumns()).toBe(0);
+    expect(component.groupColumns).toEqual(['group-info', 'group-account']);
+    expect(chooser()).toBe(1);
+    expect(component.hiddenColumnCount).toBe(0);
+    expect(component.visibleRows).withContext('no unseen filter').toBe(1);
+    expect(component.sort.active).toBe('');
+    const exported = component.buildExport({scope: 'all', format: 'csv'});
+    expect(exported.columns.some(c => c.group === 'Benchmark')).toBeFalse();
+    expect(exported.details).toContain(['Benchmark', 'None']);
+
+    retrieve({id: 100009, displayValue: 'S&P 500'});
+    expect(benchmarkColumns()).withContext('the hidden column is remembered').toBe(component.metrics.length - 1);
+    expect(chooser()).toBe(2);
+  });
+
   it('clears the last results when Retrieve runs, so a failed request leaves nothing old on the page', () => {
     const service = TestBed.inject(PmaExportService);
     const total = {id: 0, parentId: -1, name: 'Total', startDate: '2026-08-01', endDate: '2026-08-31',
