@@ -44,6 +44,7 @@
 <div class="card results-card">
   <div class="card-header results-toolbar table-toolbar">
     <span class="fw-medium" id="gipsReturnCount">{{ count | number }} {{ shownPeriod === 'M' ? (count === 1 ? 'month' : 'months') : (count === 1 ? 'year' : 'years') }}</span>
+    <span *ngIf="benchmarks.length === 1" class="text-body-secondary" id="gipsBenchmark">Benchmark: {{ benchmarks[0] }}</span>
     <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
   </div>
   <div class="card-body">
@@ -55,6 +56,7 @@
         <th scope="col">Dates</th>
         <th class="num" scope="col">Gross return</th>
         <th class="num" scope="col">Net return</th>
+        <th class="num" scope="col">Benchmark</th>
         <th class="num" scope="col">Yearly fee</th>
         <th class="num" scope="col">Accounts</th>
         <th class="num" scope="col">Begin value</th>
@@ -72,7 +74,7 @@
           <ng-container *ngIf="m.current as r; else noReturn">
             <ng-container *ngTemplateOutlet="figures; context: {$implicit: r}"></ng-container>
           </ng-container>
-          <ng-template #noReturn><td class="text-body-secondary" colspan="8">No accounts in this month any more</td></ng-template>
+          <ng-template #noReturn><td class="text-body-secondary" colspan="9">No accounts in this month any more</td></ng-template>
           <td class="text-nowrap version-cell">
             <button (click)="toggleVersions(m)" *ngIf="m.earlier.length; else only" [attr.aria-expanded]="openMonth === m.startDate"
                     class="btn btn-sm btn-link version-link" type="button">{{ m.current ? 'Version ' + m.current.version : 'Earlier versions' }}
@@ -82,7 +84,7 @@
           </td>
         </tr>
         <ng-container *ngIf="openMonth === m.startDate">
-          <tr *ngIf="m.current as r" class="old-version"><td colspan="10">Version {{ r.version }} calculated {{ r.createdAt | date: 'MM/dd/yyyy HH:mm' }}{{ r.createdBy ? ' by ' + r.createdBy : '' }}{{ r.reason ? ': ' + r.reason : '' }}</td></tr>
+          <tr *ngIf="m.current as r" class="old-version"><td colspan="11">Version {{ r.version }} calculated {{ r.createdAt | date: 'MM/dd/yyyy HH:mm' }}{{ r.createdBy ? ' by ' + r.createdBy : '' }}{{ r.reason ? ': ' + r.reason : '' }}</td></tr>
           <tr *ngFor="let v of m.earlier" class="old-version">
             <td>Replaced {{ v.supersededAt | date: 'MM/dd/yyyy HH:mm' }}</td>
             <ng-container *ngTemplateOutlet="figures; context: {$implicit: v}"></ng-container>
@@ -101,7 +103,9 @@
         <th class="num" scope="col">Months</th>
         <th class="num" scope="col">Gross return</th>
         <th class="num" scope="col">Net return</th>
+        <th class="num" scope="col">Benchmark</th>
         <th class="num" scope="col" title="Standard deviation of the 36 monthly gross returns up to the year end, annualized. Empty without all 36.">3-year std. dev.</th>
+        <th class="num" scope="col" title="The same of the benchmark's returns. Empty unless all 36 months have one.">Benchmark std. dev.</th>
         <th class="num" scope="col" title="Standard deviation of the yearly returns of the accounts in the composite all year. Empty for 5 or fewer.">Dispersion</th>
         <th class="num" scope="col">Accounts</th>
         <th class="num" scope="col">All year</th>
@@ -119,7 +123,9 @@
           <span *ngIf="monthsSpanned(r) > r.monthsLinked" class="badge text-bg-warning" title="Some months in between have no return">of {{ monthsSpanned(r) }}</span></td>
         <td [class.negative]="r.grossReturn < 0" class="num">{{ r.grossReturn == null ? '–' : (r.grossReturn | percent: '1.2-2') }}</td>
         <td [class.negative]="(r.netReturn ?? 0) < 0" class="num">{{ r.netReturn == null ? '–' : (r.netReturn | percent: '1.2-2') }}</td>
+        <ng-container *ngTemplateOutlet="benchmark; context: {$implicit: r, digits: '1.2-2'}"></ng-container>
         <td class="num">{{ r.standardDeviation3Y == null ? '–' : (r.standardDeviation3Y | percent: '1.2-2') }}</td>
+        <td class="num">{{ r.benchmarkStandardDeviation3Y == null ? '–' : (r.benchmarkStandardDeviation3Y | percent: '1.2-2') }}</td>
         <td class="num">{{ r.dispersion == null ? '–' : (r.dispersion | percent: '1.2-2') }}</td>
         <td class="num">{{ r.accounts | number }}</td>
         <td class="num">{{ r.fullYearAccounts == null ? '–' : (r.fullYearAccounts | number) }}</td>
@@ -130,9 +136,15 @@
       </tbody>
     </table>
 
+    <ng-template #benchmark let-digits="digits" let-v>
+      <td [class.negative]="(v.benchmarkReturn ?? 0) < 0" class="num">{{ v.benchmarkReturn == null ? '–' : (v.benchmarkReturn | percent: digits) }}
+        <div *ngIf="benchmarks.length > 1 && v.benchmarkName" class="benchmark-name">{{ v.benchmarkName }}</div></td>
+    </ng-template>
+
     <ng-template #figures let-v>
       <td [class.negative]="v.grossReturn < 0" class="num">{{ v.grossReturn == null ? '–' : (v.grossReturn | percent: '1.4-4') }}</td>
       <td [class.negative]="(v.netReturn ?? 0) < 0" class="num">{{ v.netReturn == null ? '–' : (v.netReturn | percent: '1.4-4') }}</td>
+      <ng-container *ngTemplateOutlet="benchmark; context: {$implicit: v, digits: '1.4-4'}"></ng-container>
       <td class="num">{{ v.modelFeePct == null ? '–' : (v.modelFeePct | number: '1.2-4') + '%' }}</td>
       <td class="num">{{ v.accounts | number }}</td>
       <td class="num">{{ v.beginValue | number: '1.2-2' }}</td>

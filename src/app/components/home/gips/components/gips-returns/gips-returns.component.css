@@ -51,3 +51,8 @@
 .version-cell {
   padding-left: 16px;
 }
+
+.benchmark-name {
+  color: var(--bs-secondary-color);
+  font-size: 0.7rem;
+}

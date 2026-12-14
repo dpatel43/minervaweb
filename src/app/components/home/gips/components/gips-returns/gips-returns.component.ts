@@ -51,6 +51,8 @@ export class GipsReturnsComponent implements OnChanges, OnDestroy {
   shownPeriod: ReturnPeriod = 'M';
   loading = false;
   loaded = false;
+  /** The benchmarks of the rows, earlier versions too. With one its name shows above the table, with more beside each return */
+  benchmarks: string[] = [];
   /** The month whose earlier versions show, by its start date, or null */
   openMonth: string | null = null;
 
@@ -103,6 +105,7 @@ export class GipsReturnsComponent implements OnChanges, OnDestroy {
         next: rows => {
           this.months = period === 'M' ? this.byMonth(rows ?? []) : [];
           this.years = period === 'Y' ? rows ?? [] : [];
+          this.benchmarks = [...new Set((rows ?? []).map(r => r.benchmarkName).filter((name): name is string => !!name))];
           this.shownPeriod = period;
           this.loaded = true;
         },
@@ -110,6 +113,7 @@ export class GipsReturnsComponent implements OnChanges, OnDestroy {
         error: () => {
           this.months = [];
           this.years = [];
+          this.benchmarks = [];
           this.loaded = false;
         }
       });

@@ -119,6 +119,9 @@ export interface CompositeReturn {
   /** null without a model fee */
   netReturn: number | null;
   modelFeePct: number | null;
+  /** The benchmark's return over the same months; null without one. A year's names are in order when it changed */
+  benchmarkName: string | null;
+  benchmarkReturn: number | null;
   beginValue: number;
   netCashFlow: number;
   endValue: number;
@@ -127,6 +130,7 @@ export interface CompositeReturn {
   fullYearAccounts: number | null;
   dispersion: number | null;
   standardDeviation3Y: number | null;
+  benchmarkStandardDeviation3Y: number | null;
   firmAssets: number | null;
   partOfFirmAssets: number | null;
   /** The accounts are being matched again and it isn't calculated from them yet */
