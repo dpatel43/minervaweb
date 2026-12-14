@@ -15,7 +15,8 @@ import {CacheResult} from '../../../../models/cache-result';
 import {Page} from '../../../../models/page';
 import {
   ACCOUNT_SEARCH_KEYS, AccountDetail, AccountMember, AccountMembersChange, AccountMembersChanged, AccountOption,
-  AccountPageRequest, AccountRow, AccountSearch, CurrencyOption, FUND_TYPE
+  AccountPageRequest, AccountRow, AccountSearch, CurrencyOption, FUND_TYPE,
+  INDEX_TYPE
 } from '../data/account';
 
 @Injectable({
@@ -66,7 +67,7 @@ export class AccountService {
     return this.httpService.post(`/api/accounts/${accountId}/members`, change);
   }
 
-  /** One page of the funds of funds an account is, or was, a member of */
+  /** One page of the funds of funds and composites an account is, or was, a member of */
   findMemberOf(accountId: number, page: number, size: number): Observable<Page<AccountMember>> {
     return this.httpService.get(`/api/accounts/${accountId}/member-of`,
       new HttpParams().append('page', String(page)).append('size', String(size)));
@@ -74,7 +75,16 @@ export class AccountService {
 
   /** Active Fund accounts matching the text, as picker suggestions ("CODE · Name"); only Funds can be members */
   findFunds(text: string): Observable<CacheResult<number>[]> {
-    const search: AccountSearch = {text: text?.trim() || undefined, accountTypeId: FUND_TYPE, status: 'active'};
+    return this.suggest(text, FUND_TYPE);
+  }
+
+  /** Active Index accounts matching the text, as picker suggestions; only an Index can be a default benchmark */
+  findIndexes(text: string): Observable<CacheResult<number>[]> {
+    return this.suggest(text, INDEX_TYPE);
+  }
+
+  private suggest(text: string, accountTypeId: string): Observable<CacheResult<number>[]> {
+    const search: AccountSearch = {text: text?.trim() || undefined, accountTypeId, status: 'active'};
     return this.findAccounts(search, {page: 0, size: 20, sort: '', direction: ''}).pipe(
       map(page => (page?.content ?? []).map(a => ({id: a.accountId, displayValue: `${a.accountCode?.trim()} · ${a.accountName}`}))));
   }

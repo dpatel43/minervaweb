@@ -69,7 +69,7 @@ describe('AccountDetailComponent', () => {
     expect(component.form.get('accountCode')!.enabled).toBeTrue();
     expect(component.form.getRawValue()).toEqual(jasmine.objectContaining(
       {accountTypeId: 'ACTY01', styleId: 'DEFAULT', regionId: 'DEFAULT', returnTypeCode: 'DEFAULT', currencyId: 0, active: true}));
-    expect(component.typeOptions.map(t => t.name)).toEqual(['Fund', 'Fund of funds', 'Index']);
+    expect(component.typeOptions.map(t => t.name)).toEqual(['Fund', 'Fund of funds', 'Index', 'Composite']);
     expect(component.canSave).toBeFalse();
   });
 
@@ -83,11 +83,72 @@ describe('AccountDetailComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('ID 100009');
   });
 
-  it('keeps a type that can no longer be picked as an option for its own account', () => {
+  it("doesn't offer Composite to an existing account, and locks the type of a Composite", () => {
+    create(100009);
+    expect(component.typeOptions.map(t => t.name)).toEqual(['Fund', 'Fund of funds', 'Index']);
+
     find.and.returnValue(of({...sp500, accountTypeId: 'ACTY03'}));
     create(100009);
+    fixture.detectChanges();
 
     expect(component.typeOptions.map(t => t.name)).toEqual(['Fund', 'Fund of funds', 'Index', 'Composite']);
+    expect(component.form.get('accountTypeId')!.disabled).toBeTrue();
+    expect(fixture.nativeElement.querySelector('#typeLock').textContent).toContain('A Composite keeps its type.');
+  });
+
+  it('needs an inception date for a Composite only, and explains its rule', () => {
+    create(0);
+    component.form.patchValue({accountCode: 'US_LCG', accountName: 'US Large Cap Growth', currencyId: 1, accountTypeId: 'ACTY03'});
+    component.form.markAsDirty();
+    fixture.detectChanges();
+
+    component.save();
+    expect(save).not.toHaveBeenCalled();
+    expect(component.check.error('perfInceptionDate')).toBe('Required');
+    expect(fixture.nativeElement.querySelector('#compositeRule')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#discretionary')).toBeNull();
+
+    component.form.patchValue({accountTypeId: 'ACTY01'});
+    expect(component.form.valid).toBeTrue();
+
+    component.form.patchValue({accountTypeId: 'ACTY03', perfInceptionDate: new Date(2020, 0, 1),
+      defaultBenchmark: {id: 100009, displayValue: 'SP500 · S&P 500'}});
+    component.save();
+    expect(save).toHaveBeenCalledOnceWith(jasmine.objectContaining({accountTypeId: 'ACTY03', perfInceptionDate: '2020-01-01',
+      defaultBenchmarkId: 100009, discretionary: null, feePaying: null}));
+  });
+
+  it("loads and saves a Fund's benchmark and flags, and 0 removes the benchmark", () => {
+    find.and.returnValue(of({...sp500, accountTypeId: 'ACTY01', defaultBenchmarkId: 100008, defaultBenchmarkName: 'MSCI World',
+      discretionary: false, feePaying: true}));
+    create(100010);
+    fixture.detectChanges();
+
+    expect(component.form.value.defaultBenchmark).toEqual({id: 100008, displayValue: 'MSCI World'});
+    expect(fixture.nativeElement.querySelector('#discretionary').checked).toBeFalse();
+    expect(component.toDetail()).toEqual(jasmine.objectContaining({defaultBenchmarkId: 100008, discretionary: false, feePaying: true}));
+
+    component.form.patchValue({defaultBenchmark: null, discretionary: true, feePaying: false});
+    expect(component.toDetail()).toEqual(jasmine.objectContaining({defaultBenchmarkId: 0, discretionary: true, feePaying: false}));
+  });
+
+  it("doesn't save a benchmark that isn't picked from the list", () => {
+    find.and.returnValue(of({...sp500, accountTypeId: 'ACTY01'}));
+    create(100010);
+    component.form.patchValue({defaultBenchmark: 'msci'});
+    component.form.markAsDirty();
+
+    component.save();
+
+    expect(save).not.toHaveBeenCalled();
+    expect(component.check.error('defaultBenchmark')).toBe('Pick one from the list');
+  });
+
+  it('shows no GIPS card for an index and leaves its stored values alone', () => {
+    create(100009);
+
+    expect(fixture.nativeElement.querySelector('#gipsCard')).toBeNull();
+    expect(component.toDetail()).toEqual(jasmine.objectContaining({defaultBenchmarkId: null, discretionary: null, feePaying: null}));
   });
 
   it('does not save until the fields are valid, and says why', () => {

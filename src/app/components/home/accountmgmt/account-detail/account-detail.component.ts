@@ -8,20 +8,22 @@
 import {Component, EventEmitter, Inject, Input, LOCALE_ID, OnDestroy, OnInit, Output} from '@angular/core';
 import {formatDate} from '@angular/common';
 import {AbstractControl, FormBuilder, FormGroup, UntypedFormControl, ValidationErrors, Validators} from '@angular/forms';
-import {Subscription} from 'rxjs';
+import {Observable, Subscription} from 'rxjs';
 import {finalize} from 'rxjs/operators';
-import {FormCheck} from '../../common/form-validation/form-validation';
+import {FormCheck, FormValidators} from '../../common/form-validation/form-validation';
 import {
-  ACCOUNT_CODE_PATTERN, ACCOUNT_NAME_MAX_LENGTH, ASSET_CODE_GROUP, AccountDetail, AccountOption, CurrencyOption,
-  EDITABLE_ACCOUNT_TYPES, FUND_OF_FUNDS_TYPE, FUND_TYPE, REGION_CODE_GROUP, RETURN_TYPE_CODE_GROUP, STYLE_CODE_GROUP
+  ACCOUNT_CODE_PATTERN, ACCOUNT_NAME_MAX_LENGTH, ASSET_CODE_GROUP, AccountDetail, AccountOption, COMPOSITE_TYPE,
+  CurrencyOption, EDITABLE_ACCOUNT_TYPES, FUND_OF_FUNDS_TYPE, FUND_TYPE, INDEX_TYPE, REGION_CODE_GROUP, RETURN_TYPE_CODE_GROUP, STYLE_CODE_GROUP
 } from '../data/account';
 import {AccountService} from '../services/account.service';
+import {CacheResult} from '../../../../models/cache-result';
 import {AlertService} from '../../../../services/alert.service';
 
 /** Starting values for a new account: a Fund with the Default codes, active */
 const NEW_ACCOUNT: AccountDetail = {
   accountId: 0, accountCode: '', accountName: '', accountTypeId: 'ACTY01', styleId: 'DEFAULT', assetId: 'DEFAULT',
-  regionId: 'DEFAULT', returnTypeCode: 'DEFAULT', currencyId: 0, active: true, perfInceptionDate: null
+  regionId: 'DEFAULT', returnTypeCode: 'DEFAULT', currencyId: 0, active: true, perfInceptionDate: null,
+  defaultBenchmarkId: null, discretionary: true, feePaying: true
 };
 
 const codeFormat = (control: AbstractControl): ValidationErrors | null =>
@@ -60,6 +62,7 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
   account: AccountDetail | null = null;
   loading = false;
   saving = false;
+  readonly findIndexes: (text: string) => Observable<CacheResult<number>[]>;
   /** Shown after a save, while the form has no newer edits */
   savedNote = '';
 
@@ -81,8 +84,16 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
       currencyId: new UntypedFormControl(0, [Validators.required, Validators.min(1)]),
       active: new UntypedFormControl(true),
       /** A Date, or null for every date */
-      perfInceptionDate: new UntypedFormControl(null)
+      perfInceptionDate: new UntypedFormControl(null, [control => this.isComposite ? Validators.required(control) : null]),
+      /** An Index picked from the list, or null for none */
+      defaultBenchmark: new UntypedFormControl(null, [FormValidators.picked]),
+      discretionary: new UntypedFormControl(true),
+      feePaying: new UntypedFormControl(true)
     });
+    this.findIndexes = text => this.accountService.findIndexes(text);
+    // a composite needs an inception date and the other types don't
+    this.subscriptions.add(this.form.get('accountTypeId')!.valueChanges
+      .subscribe(() => this.form.get('perfInceptionDate')!.updateValueAndValidity()));
     this.check = new FormCheck(this.form, [
       ['codeFormat', 'Up to 20 capital letters, digits and _'],
       ['maxlength', `At most ${ACCOUNT_NAME_MAX_LENGTH} characters`],
@@ -136,16 +147,33 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
 
   /** The type as the form has it now, saved or not */
   get formType(): string {
-    return this.form.get('accountTypeId')!.value;
+    return this.form?.get('accountTypeId')!.value;
   }
 
-  /** A fund of funds keeps its type while it has members, and a Fund while it is a member of a fund of funds */
+  get isComposite(): boolean {
+    return this.formType === COMPOSITE_TYPE;
+  }
+
+  /** An index isn't compared with another one */
+  get showGips(): boolean {
+    return this.formType !== INDEX_TYPE;
+  }
+
+  /** What decides whether an account can be in a composite, so only for a Fund */
+  get showFundFlags(): boolean {
+    return this.formType === FUND_TYPE;
+  }
+
+  /** A fund of funds keeps its type while it has members, a Fund once it is a member, and a Composite always */
   get typeLockReason(): string | null {
+    if (this.account?.accountTypeId === COMPOSITE_TYPE) {
+      return 'A Composite keeps its type.';
+    }
     if (this.account?.accountTypeId === FUND_OF_FUNDS_TYPE && (this.account.memberCount ?? 0) > 0) {
       return 'Locked while this fund of funds has members.';
     }
     if (this.account?.accountTypeId === FUND_TYPE && (this.account.memberOfCount ?? 0) > 0) {
-      return 'Locked while this Fund is a member of a fund of funds.';
+      return 'Locked while this Fund is, or was, a member of a fund of funds or a composite.';
     }
     return null;
   }
@@ -184,10 +212,10 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** Fund, Index and Fund of funds, plus the account's own type when it is one that can no longer be picked */
+  /** Fund, Index and Fund of funds; Composite only for a new account or one that is a Composite */
   get typeOptions(): AccountOption[] {
     const editable = this.accountTypes.filter(t => EDITABLE_ACCOUNT_TYPES.includes(t.id));
-    const own = this.account?.accountTypeId;
+    const own = this.account ? this.account.accountTypeId : COMPOSITE_TYPE;
     if (own && !EDITABLE_ACCOUNT_TYPES.includes(own)) {
       editable.push(this.accountTypes.find(t => t.id === own) ?? {id: own, name: own});
     }
@@ -224,7 +252,11 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
       returnTypeCode: value.returnTypeCode,
       currencyId: value.currencyId ?? 0,
       active: value.active,
-      perfInceptionDate: value.perfInceptionDate ? localDate(value.perfInceptionDate) : null
+      perfInceptionDate: value.perfInceptionDate ? localDate(value.perfInceptionDate) : null,
+      defaultBenchmark: value.defaultBenchmarkId
+        ? {id: value.defaultBenchmarkId, displayValue: value.defaultBenchmarkName ?? String(value.defaultBenchmarkId)} : null,
+      discretionary: value.discretionary ?? true,
+      feePaying: value.feePaying ?? true
     });
     const code = this.form.get('accountCode')!;
     if (account) {
@@ -271,6 +303,10 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
       currencyId: Number(v.currencyId) || 0,
       active: !!v.active,
       perfInceptionDate: v.perfInceptionDate ? formatDate(v.perfInceptionDate, 'yyyy-MM-dd', this.locale) : null,
+      // a field the type doesn't show is left as it is stored
+      defaultBenchmarkId: this.showGips ? v.defaultBenchmark?.id ?? 0 : null,
+      discretionary: this.showFundFlags ? !!v.discretionary : null,
+      feePaying: this.showFundFlags ? !!v.feePaying : null,
       lastModifiedDate: this.account?.lastModifiedDate ?? null
     };
   }
