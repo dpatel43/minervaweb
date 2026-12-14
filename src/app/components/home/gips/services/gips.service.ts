@@ -13,14 +13,15 @@ import {ownErrorHandling} from '../../../../services/api-error';
 import {Page} from '../../../../models/page';
 import {
   CompositeMember, CompositeMembersRequest, CompositePerformanceRequest, CompositeReturn, FirmAssets, FirmAssetsJobRequest, GipsFirm,
-  GipsJob, GipsJobRequest, MemberOverride, NewMemberOverride
+  GipsJob, GipsJobRequest, GipsNote, MemberOverride, NewGipsNote, NewMemberOverride, NoteSuggestion
 } from '../data/gips';
 
 const JOBS = '/api/gips/jobs';
 const COMPOSITES = '/api/gips/composites';
 const FIRM = '/api/gips/firm';
+const NOTES = '/api/gips/notes';
 
-/** A composite's jobs, members, exceptions and returns, and the firm. The job calls handle their own errors, as the list is polled */
+/** A composite's jobs, members, exceptions, returns and notes, and the firm. The job calls handle their own errors, as the list is polled */
 @Injectable({
   providedIn: 'root'
 })
@@ -90,6 +91,29 @@ export class GipsService {
   /** Every version of one year end, the latest first */
   findFirmAssetsVersions(asOfDate: string): Observable<FirmAssets[]> {
     return this.httpService.post(`${FIRM}/assets/versions`, {startDate: asOfDate, endDate: asOfDate});
+  }
+
+  /** One page of a composite's notes, or of the firm's without one; ended ones too, latest entered first */
+  findNotes(compositeId: number | null, page: number, size: number): Observable<Page<GipsNote>> {
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.httpService.get(NOTES, compositeId == null ? params : params.set('compositeId', compositeId));
+  }
+
+  addNote(note: NewGipsNote): Observable<GipsNote> {
+    return this.httpService.put(NOTES, note);
+  }
+
+  endNote(noteId: number): Observable<GipsNote> {
+    return this.httpService.post(`${NOTES}/${noteId}/end`, null);
+  }
+
+  /** Logged changes nobody wrote a note about or dismissed yet, latest first */
+  findNoteSuggestions(compositeId: number): Observable<NoteSuggestion[]> {
+    return this.httpService.get(`${COMPOSITES}/${compositeId}/note-suggestions`);
+  }
+
+  dismissNoteSuggestion(compositeId: number, eventId: number): Observable<void> {
+    return this.httpService.post(`${COMPOSITES}/${compositeId}/note-suggestions/${eventId}/dismiss`, null);
   }
 
   submitFirmAssetsJob(request: FirmAssetsJobRequest): Observable<GipsJob> {

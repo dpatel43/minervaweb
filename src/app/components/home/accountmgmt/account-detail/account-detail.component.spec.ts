@@ -68,7 +68,7 @@ describe('AccountDetailComponent', () => {
     const composites = TestBed.inject(CompositeService);
     findSettings = spyOn(composites, 'findSettings').and.returnValue(of({
       creationDate: '2022-01-15', description: 'Growth', minAssets: null, cashFlowLimitPct: null, benchmarkDescription: null,
-      feeSchedule: null, version: 0
+      feeSchedule: null, noBenchmarkReason: null, examinedFrom: null, examinedTo: null, version: 0
     }));
     findModelFees = spyOn(composites, 'findModelFees').and.returnValue(of([]));
   });

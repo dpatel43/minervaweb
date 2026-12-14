@@ -27,17 +27,11 @@
             <div *ngIf="check.error('definition') as message" class="small field-error" role="alert">{{ message }}</div>
           </div>
           <div class="col-12">
-            <label class="form-label" for="firmStatement">Compliance statement</label>
-            <textarea [class.is-invalid]="check.invalid('complianceStatement')" [maxlength]="maxLengths.complianceStatement" class="form-control" formControlName="complianceStatement"
-                      id="firmStatement" rows="4"></textarea>
-            <div *ngIf="check.error('complianceStatement') as message" class="small field-error" role="alert">{{ message }}</div>
-            <div class="form-text">Worded as GIPS prescribes. Leave it empty until the firm claims compliance.</div>
-          </div>
-          <div class="col-12">
-            <label class="form-label" for="firmTrademark">Trademark text</label>
-            <textarea [class.is-invalid]="check.invalid('trademarkText')" [maxlength]="maxLengths.trademarkText" class="form-control" formControlName="trademarkText"
-                      id="firmTrademark" rows="2"></textarea>
-            <div *ngIf="check.error('trademarkText') as message" class="small field-error" role="alert">{{ message }}</div>
+            <div class="form-check">
+              <input class="form-check-input" formControlName="claimsCompliance" id="firmClaims" type="checkbox">
+              <label class="form-check-label" for="firmClaims">The firm claims compliance with the GIPS standards</label>
+            </div>
+            <div class="form-text">Every report then states this in the words GIPS prescribes, with the verified period if there is one.</div>
           </div>
           <div class="col-6">
             <label class="form-label" for="firmVerifiedFrom">Verified from</label>
@@ -169,3 +163,5 @@
     <app-gips-job-list [follower]="follower" [showRematch]="false"></app-gips-job-list>
   </div>
 </div>
+
+<app-gips-notes [compositeId]="null"></app-gips-notes>

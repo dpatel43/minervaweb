@@ -25,8 +25,8 @@ const withOther = (other: string) => (control: AbstractControl) =>
   !control.value && control.parent?.get(other)?.value ? {required: true} : null;
 
 /**
- * The firm every composite belongs to: how its GIPS reports describe it, and its total assets at each year end. The
- * totals need the firm to be saved first.
+ * The firm every composite belongs to: how its GIPS reports describe it, its total assets at each year end, and the
+ * notes that are in every report. The totals need the firm to be saved first.
  */
 @Component({
   selector: 'app-gips-firm',
@@ -38,7 +38,7 @@ export class GipsFirmComponent implements OnInit, OnDestroy {
   /** Totals may have changed, which the yearly returns show too */
   @Output() calculated = new EventEmitter<void>();
 
-  readonly maxLengths = {name: 100, definition: 2000, complianceStatement: 4000, trademarkText: 1000};
+  readonly maxLengths = {name: 100, definition: 2000};
   readonly reasonMaxLength = REASON_MAX_LENGTH;
   readonly today = today();
   /** 31 December of the last year that is over */
@@ -47,8 +47,7 @@ export class GipsFirmComponent implements OnInit, OnDestroy {
   readonly form = new UntypedFormGroup({
     name: new UntypedFormControl('', [notBlank, Validators.maxLength(this.maxLengths.name)]),
     definition: new UntypedFormControl('', [notBlank, Validators.maxLength(this.maxLengths.definition)]),
-    complianceStatement: new UntypedFormControl('', [Validators.maxLength(this.maxLengths.complianceStatement)]),
-    trademarkText: new UntypedFormControl('', [Validators.maxLength(this.maxLengths.trademarkText)]),
+    claimsCompliance: new UntypedFormControl(false),
     // the verified period
     start: new UntypedFormControl(null, [withOther('end')]),
     end: new UntypedFormControl(null, [withOther('start'), FormValidators.notFuture])
@@ -128,8 +127,7 @@ export class GipsFirmComponent implements OnInit, OnDestroy {
     const text = (value: string | null) => value?.trim() || null;
     this.saving = true;
     this.subscriptions.add(this.gipsService.saveFirm({
-      name: text(v.name), definition: text(v.definition), complianceStatement: text(v.complianceStatement),
-      trademarkText: text(v.trademarkText), verifiedFrom: this.iso(v.start), verifiedTo: this.iso(v.end), version: this.firm.version ?? null
+      name: text(v.name), definition: text(v.definition), claimsCompliance: !!v.claimsCompliance, verifiedFrom: this.iso(v.start), verifiedTo: this.iso(v.end), version: this.firm.version ?? null
     }).pipe(finalize(() => this.saving = false)).subscribe({
       next: saved => {
         // an earlier refusal no longer applies
@@ -185,8 +183,7 @@ export class GipsFirmComponent implements OnInit, OnDestroy {
   private show(firm: GipsFirm): void {
     this.firm = firm;
     this.form.reset({
-      name: firm.name ?? '', definition: firm.definition ?? '', complianceStatement: firm.complianceStatement ?? '',
-      trademarkText: firm.trademarkText ?? '', start: firm.verifiedFrom ? localDate(firm.verifiedFrom) : null,
+      name: firm.name ?? '', definition: firm.definition ?? '', claimsCompliance: firm.claimsCompliance, start: firm.verifiedFrom ? localDate(firm.verifiedFrom) : null,
       end: firm.verifiedTo ? localDate(firm.verifiedTo) : null
     });
     this.check.submitted = false;

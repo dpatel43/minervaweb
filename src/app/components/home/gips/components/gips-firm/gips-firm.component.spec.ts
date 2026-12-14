@@ -10,9 +10,11 @@ import {provideNoopAnimations} from '@angular/platform-browser/animations';
 import {of, throwError} from 'rxjs';
 import {MineraCommonModule} from '../../../../common/minera-common.module';
 import {apiTestingProviders} from '../../../../../testing/test-providers';
-import {FirmAssets, GipsFirm, GipsJob} from '../../data/gips';
+import {Page} from '../../../../../models/page';
+import {FirmAssets, GipsFirm, GipsJob, GipsNote} from '../../data/gips';
 import {GipsService} from '../../services/gips.service';
 import {GipsJobListComponent} from '../gips-job-list/gips-job-list.component';
+import {GipsNotesComponent} from '../gips-notes/gips-notes.component';
 import {GipsFirmComponent} from './gips-firm.component';
 
 describe('GipsFirmComponent', () => {
@@ -23,8 +25,7 @@ describe('GipsFirmComponent', () => {
   let submit: jasmine.Spy;
 
   const firm: GipsFirm = {
-    name: 'Minerva Investments', definition: 'All accounts', complianceStatement: null, trademarkText: null, verifiedFrom: null,
-    verifiedTo: null, version: 2
+    name: 'Minerva Investments', definition: 'All accounts', claimsCompliance: false, verifiedFrom: null, verifiedTo: null, version: 2
   };
   const assets = (year: number, version = 1): FirmAssets => ({
     asOfDate: `${year}-12-31`, currency: 'USD', totalAssets: 1000, accounts: 1, accountsWithoutValue: 9, version, reason: null,
@@ -38,7 +39,7 @@ describe('GipsFirmComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [GipsFirmComponent, GipsJobListComponent],
+      declarations: [GipsFirmComponent, GipsJobListComponent, GipsNotesComponent],
       imports: [MineraCommonModule],
       providers: [...apiTestingProviders, provideNoopAnimations()]
     }).compileComponents();
@@ -46,6 +47,7 @@ describe('GipsFirmComponent', () => {
     findFirm = spyOn(service, 'findFirm').and.returnValue(of(firm));
     save = spyOn(service, 'saveFirm').and.callFake((f: GipsFirm) => of({...f, version: 3}));
     submit = spyOn(service, 'submitFirmAssetsJob').and.returnValue(of({jobId: 9, status: 'DONE'} as GipsJob));
+    spyOn(service, 'findNotes').and.returnValue(of({content: [], totalElements: 0} as unknown as Page<GipsNote>));
     spyOn(service, 'recentFirmJobs').and.returnValue(of([]));
     spyOn(service, 'findFirmAssets').and.returnValue(of([assets(2024), assets(2025)]));
   });
@@ -69,6 +71,15 @@ describe('GipsFirmComponent', () => {
     component.save();
     expect(save.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({name: 'Minerva', definition: 'All', version: null}));
     expect(component.canRun).toBeTrue();
+  });
+
+  it('claims compliance only when the user ticks it', () => {
+    create();
+    const box = fixture.nativeElement.querySelector('#firmClaims') as HTMLInputElement;
+    expect(box.checked).toBeFalse();
+    box.click();
+    component.save();
+    expect(save.calls.mostRecent().args[0].claimsCompliance).toBeTrue();
   });
 
   it('takes both verified dates or neither', () => {

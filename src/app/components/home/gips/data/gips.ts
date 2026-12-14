@@ -147,8 +147,8 @@ export interface CompositeReturn {
 export interface GipsFirm {
   name: string | null;
   definition: string | null;
-  complianceStatement: string | null;
-  trademarkText: string | null;
+  /** Its reports then state it in GIPS's own words */
+  claimsCompliance: boolean;
   verifiedFrom: string | null;
   verifiedTo: string | null;
   version: number | null;
@@ -176,6 +176,62 @@ export interface FirmAssetsJobRequest {
   endDate: string;
   reason: string | null;
 }
+
+export type NoteTopic = 'REDEFINITION' | 'NAME_CHANGE' | 'BENCHMARK_CHANGE' | 'MINIMUM_SIZE_CHANGE' | 'CASH_FLOW_LIMIT_CHANGE'
+  | 'ERROR_CORRECTION' | 'SIGNIFICANT_EVENT' | 'FEES' | 'TAXES' | 'LEVERAGE' | 'OTHER';
+
+/** A note in the GIPS reports made within its dates (/api/gips/notes). Without compositeId it is the firm's, and in every report */
+export interface GipsNote {
+  noteId: number;
+  compositeId: number | null;
+  topic: NoteTopic;
+  topicLabel: string;
+  text: string;
+  startDate: string;
+  endDate: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  endedBy: string | null;
+  endedAt: string | null;
+}
+
+export interface NewGipsNote {
+  compositeId: number | null;
+  topic: NoteTopic;
+  text: string;
+  startDate: string;
+  endDate: string | null;
+  /** The logged change it was offered for */
+  eventId: number | null;
+}
+
+/** A logged change that may need a note, with a text for it */
+export interface NoteSuggestion {
+  eventId: number;
+  topic: NoteTopic;
+  topicLabel: string;
+  text: string;
+  reason: string | null;
+  changedBy: string | null;
+  changedAt: string;
+}
+
+export const NOTE_MAX_LENGTH = 2000;
+
+/** In the order a report has them */
+export const NOTE_TOPICS: { value: NoteTopic, label: string }[] = [
+  {value: 'REDEFINITION', label: 'Redefinition'},
+  {value: 'NAME_CHANGE', label: 'Name change'},
+  {value: 'BENCHMARK_CHANGE', label: 'Benchmark change'},
+  {value: 'MINIMUM_SIZE_CHANGE', label: 'Minimum size change'},
+  {value: 'CASH_FLOW_LIMIT_CHANGE', label: 'Cash flow limit change'},
+  {value: 'ERROR_CORRECTION', label: 'Corrected error'},
+  {value: 'SIGNIFICANT_EVENT', label: 'Significant event'},
+  {value: 'FEES', label: 'Fees and costs'},
+  {value: 'TAXES', label: 'Withholding taxes'},
+  {value: 'LEVERAGE', label: 'Leverage, derivatives and short positions'},
+  {value: 'OTHER', label: 'Other'}
+];
 
 /** Months to match again, offered as a job after an exception changed */
 export interface RematchSetup {

@@ -7,7 +7,7 @@
 
 import {Component, Inject, Input, LOCALE_ID, OnChanges, OnDestroy, SimpleChanges} from '@angular/core';
 import {formatDate, formatNumber} from '@angular/common';
-import {FormBuilder, FormGroup, UntypedFormControl, Validators} from '@angular/forms';
+import {AbstractControl, FormBuilder, FormGroup, UntypedFormControl, Validators} from '@angular/forms';
 import {Subscription} from 'rxjs';
 import {finalize} from 'rxjs/operators';
 import {FormCheck, FormValidators, today} from '../../common/form-validation/form-validation';
@@ -21,6 +21,10 @@ import {CompositeService} from '../services/composite.service';
 const MAX_MIN_ASSETS = 9_999_999_999_999.99;
 
 const notBlank = (control: { value: unknown }) => String(control.value ?? '').trim() ? null : {required: true};
+
+/** The other date of the examined period: both or neither */
+const withOther = (other: string) => (control: AbstractControl) =>
+  !control.value && control.parent?.get(other)?.value ? {required: true} : null;
 
 /**
  * A composite's GIPS settings, beside its account on the Account screen. They have their own Save, and the API
@@ -50,6 +54,7 @@ export class CompositeSettingsComponent implements OnChanges, OnDestroy {
   savedNote = '';
 
   private request?: Subscription;
+  private readonly links = new Subscription();
 
   constructor(formBuilder: FormBuilder, private compositeService: CompositeService, private alerts: AlertService,
               @Inject(LOCALE_ID) private locale: string) {
@@ -59,8 +64,16 @@ export class CompositeSettingsComponent implements OnChanges, OnDestroy {
       minAssets: new UntypedFormControl('', [numberField({above: 0, max: MAX_MIN_ASSETS, decimals: 2})]),
       cashFlowLimitPct: new UntypedFormControl('', [numberField({above: 0, max: 100, decimals: 2})]),
       benchmarkDescription: new UntypedFormControl('', [Validators.maxLength(COMPOSITE_TEXT_MAX_LENGTH)]),
-      feeSchedule: new UntypedFormControl('', [Validators.maxLength(COMPOSITE_TEXT_MAX_LENGTH)])
-    });
+      feeSchedule: new UntypedFormControl('', [Validators.maxLength(COMPOSITE_TEXT_MAX_LENGTH)]),
+      noBenchmarkReason: new UntypedFormControl('', [Validators.maxLength(COMPOSITE_TEXT_MAX_LENGTH)]),
+      // the examined period
+      start: new UntypedFormControl(null, [withOther('end')]),
+      end: new UntypedFormControl(null, [withOther('start'), FormValidators.notFuture])
+    }, {validators: FormValidators.dateOrder()});
+    // each date decides whether the other one is needed
+    for (const [field, other] of [['start', 'end'], ['end', 'start']]) {
+      this.links.add(this.form.get(field)!.valueChanges.subscribe(() => this.form.get(other)!.updateValueAndValidity({emitEvent: false})));
+    }
     this.check = new FormCheck(this.form, [
       ['number', 'Enter a number'],
       ['decimals', 'At most 2 decimals'],
@@ -77,6 +90,7 @@ export class CompositeSettingsComponent implements OnChanges, OnDestroy {
 
   ngOnDestroy(): void {
     this.request?.unsubscribe();
+    this.links.unsubscribe();
   }
 
   /** Never saved: no job can run yet */
@@ -137,7 +151,10 @@ export class CompositeSettingsComponent implements OnChanges, OnDestroy {
       minAssets: this.numberText(settings.minAssets),
       cashFlowLimitPct: this.numberText(settings.cashFlowLimitPct),
       benchmarkDescription: settings.benchmarkDescription ?? '',
-      feeSchedule: settings.feeSchedule ?? ''
+      feeSchedule: settings.feeSchedule ?? '',
+      noBenchmarkReason: settings.noBenchmarkReason ?? '',
+      start: settings.examinedFrom ? localDate(settings.examinedFrom) : null,
+      end: settings.examinedTo ? localDate(settings.examinedTo) : null
     });
     this.check.submitted = false;
   }
@@ -152,6 +169,9 @@ export class CompositeSettingsComponent implements OnChanges, OnDestroy {
       cashFlowLimitPct: parseNumber(v.cashFlowLimitPct),
       benchmarkDescription: text(v.benchmarkDescription),
       feeSchedule: text(v.feeSchedule),
+      noBenchmarkReason: text(v.noBenchmarkReason),
+      examinedFrom: v.start ? formatDate(v.start, 'yyyy-MM-dd', this.locale) : null,
+      examinedTo: v.end ? formatDate(v.end, 'yyyy-MM-dd', this.locale) : null,
       version: this.settings?.version ?? null
     };
   }

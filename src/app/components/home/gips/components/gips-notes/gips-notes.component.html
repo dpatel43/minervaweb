@@ -1,0 +1,124 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div *ngIf="suggestions.length" class="card" id="gipsSuggestions">
+  <div class="card-header">Changes that may need a note</div>
+  <div class="card-body py-1">
+    <div *ngFor="let s of suggestions" class="suggestion">
+      <div class="me-auto">{{ s.text }}
+        <span class="text-body-secondary small">{{ s.topicLabel }}{{ s.changedBy ? ', changed by ' + s.changedBy : '' }}{{ s.reason ? ': ' + s.reason : '' }}</span>
+      </div>
+      <button (click)="use(s)" [disabled]="busy" class="btn btn-sm btn-outline-primary text-nowrap" type="button">Write a note</button>
+      <button (click)="dismiss(s)" [disabled]="busy" class="btn btn-sm btn-outline-secondary text-nowrap" title="For example because it corrected a typing mistake"
+              type="button">Not needed</button>
+    </div>
+  </div>
+</div>
+
+<form (ngSubmit)="add()" [formGroup]="form" class="card filter-bar">
+  <div class="card-header">{{ compositeId == null ? 'Add a note to every composite\'s report' : 'Add a note to the report' }}</div>
+  <div class="card-body">
+    <div class="row g-2 align-items-start">
+      <div class="col-auto filter-field">
+        <label class="form-label required" for="{{ idPrefix }}Topic">About</label>
+        <select [class.is-invalid]="check.invalid('topic')" class="form-select" formControlName="topic" id="{{ idPrefix }}Topic">
+          <option [ngValue]="null" disabled>Pick one</option>
+          <option *ngFor="let t of topics" [ngValue]="t.value">{{ t.label }}</option>
+        </select>
+        <div *ngIf="check.error('topic') as message" class="small field-error" role="alert">{{ message }}</div>
+      </div>
+      <div class="col-auto filter-field-sm">
+        <label class="form-label required" for="{{ idPrefix }}Start">Shown from</label>
+        <div class="input-group flex-nowrap date-input">
+          <input [class.is-invalid]="check.invalid('start')" [matDatepicker]="start" class="form-control" formControlName="start"
+                 id="{{ idPrefix }}Start" placeholder="MM/DD/YYYY">
+          <mat-datepicker-toggle [for]="start"></mat-datepicker-toggle>
+          <mat-datepicker #start></mat-datepicker>
+        </div>
+        <div *ngIf="check.error('start') as message" class="small field-error" role="alert">{{ message }}</div>
+      </div>
+      <div class="col-auto filter-field-sm">
+        <label class="form-label" for="{{ idPrefix }}End">Shown to</label>
+        <div class="input-group flex-nowrap date-input">
+          <input [class.is-invalid]="check.invalid('end')" [matDatepicker]="end" class="form-control" formControlName="end"
+                 id="{{ idPrefix }}End" placeholder="Open">
+          <mat-datepicker-toggle [for]="end"></mat-datepicker-toggle>
+          <mat-datepicker #end></mat-datepicker>
+        </div>
+        <div *ngIf="check.error('end') as message" class="small field-error" role="alert">{{ message }}</div>
+      </div>
+      <div class="col">
+        <label class="form-label required" for="{{ idPrefix }}Text">Text</label>
+        <textarea [class.is-invalid]="check.invalid('text')" [maxlength]="textMaxLength" class="form-control" formControlName="text"
+                  id="{{ idPrefix }}Text" placeholder="As the report will show it" rows="2"></textarea>
+        <div *ngIf="check.error('text') as message" class="small field-error" role="alert">{{ message }}</div>
+      </div>
+      <div class="col-auto">
+        <label aria-hidden="true" class="form-label invisible d-block">Add</label>
+        <button [disabled]="busy" class="btn btn-primary" id="{{ idPrefix }}Add" type="submit">
+          <i aria-hidden="true" class="bi bi-plus-lg me-1"></i>Add
+        </button>
+        <button (click)="resetForm()" *ngIf="eventId != null" [disabled]="busy" class="btn btn-outline-secondary ms-1" type="button">Clear</button>
+      </div>
+    </div>
+    <div class="form-text">In the reports made within these dates. GIPS asks to keep significant events, name changes and corrected errors in for at
+      least a year, and benchmark changes for as long as the report has returns of the old benchmark.
+    </div>
+  </div>
+</form>
+
+<div class="card results-card">
+  <div class="card-header results-toolbar table-toolbar">
+    <span class="fw-medium">{{ total | number }} {{ total === 1 ? 'note' : 'notes' }}</span>
+    <span *ngIf="loading || busy" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+    <span *ngIf="saved && !busy" class="text-success" id="{{ idPrefix }}Saved" role="status">{{ saved }}</span>
+  </div>
+  <div class="card-body">
+    <div *ngIf="loaded && !rows.length" class="results-empty">No notes yet.</div>
+    <table *ngIf="rows.length" class="table table-sm table-hover mb-0" id="{{ idPrefix }}Table">
+      <thead>
+      <tr>
+        <th scope="col">About</th>
+        <th scope="col">Text</th>
+        <th scope="col">Shown from</th>
+        <th scope="col">Shown to</th>
+        <th scope="col">Entered</th>
+        <th scope="col">Ended</th>
+        <th scope="col"><span class="visually-hidden">Actions</span></th>
+      </tr>
+      </thead>
+      <tbody>
+      <ng-container *ngFor="let n of rows">
+        <tr [class.over]="isOver(n)">
+          <td>{{ n.topicLabel }}</td>
+          <td class="note-text">{{ n.text }}</td>
+          <td>{{ n.startDate | date: 'MM/dd/yyyy' }}</td>
+          <td>{{ n.endDate ? (n.endDate | date: 'MM/dd/yyyy') : 'Open' }}</td>
+          <td class="text-nowrap">{{ n.createdAt | date: 'MM/dd/yyyy' }}{{ n.createdBy ? ' by ' + n.createdBy : '' }}</td>
+          <td class="text-nowrap"><ng-container *ngIf="n.endedAt">{{ n.endedAt | date: 'MM/dd/yyyy' }}{{ n.endedBy ? ' by ' + n.endedBy : '' }}</ng-container></td>
+          <td class="text-end">
+            <button (click)="endingId = n.noteId" *ngIf="!isOver(n) && endingId !== n.noteId" [disabled]="busy" class="btn btn-sm btn-outline-danger"
+                    type="button">End</button>
+          </td>
+        </tr>
+        <tr *ngIf="endingId === n.noteId">
+          <td colspan="7">
+            <div class="d-flex align-items-center gap-2 py-1">
+              <span class="fw-medium">New reports won't have this note any more, and it can't be brought back.</span>
+              <button (click)="endNote(n)" [disabled]="busy" class="btn btn-sm btn-danger" id="{{ idPrefix }}EndSave" type="button">End the note</button>
+              <button (click)="endingId = null" [disabled]="busy" class="btn btn-sm btn-outline-secondary" type="button">Keep it</button>
+            </div>
+          </td>
+        </tr>
+      </ng-container>
+      </tbody>
+    </table>
+  </div>
+  <mat-paginator (page)="onPage($event)" *ngIf="total > pageSizeOptions[0]" [length]="total" [pageIndex]="pageIndex"
+                 [pageSizeOptions]="pageSizeOptions" [pageSize]="pageSize" aria-label="Note pages" showFirstLastButtons>
+  </mat-paginator>
+</div>

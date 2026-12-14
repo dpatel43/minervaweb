@@ -36,6 +36,11 @@ export interface CompositeSettings {
   cashFlowLimitPct: number | null;
   benchmarkDescription: string | null;
   feeSchedule: string | null;
+  /** Why no benchmark fits it; its report says so when it has no benchmark return */
+  noBenchmarkReason: string | null;
+  /** The period the firm's verifier examined its performance for; both null when not examined */
+  examinedFrom: string | null;
+  examinedTo: string | null;
   /** Sent back on save as loaded, so the API can tell whether someone else saved since */
   version: number | null;
   /** Read only */

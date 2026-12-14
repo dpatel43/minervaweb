@@ -21,8 +21,8 @@ export const JOBS_TAB = 3;
 const ANY = 'DEFAULT';
 
 /**
- * PMA > GIPS Composites: pick a composite, then its members by month, its returns, the exceptions to its rule and the
- * jobs that calculate it; and the firm, which is the same for all. The composite itself, its settings and its fees are
+ * PMA > GIPS Composites: pick a composite, then its members by month, its returns, the exceptions to its rule, the
+ * jobs that calculate it and the notes in its report; and the firm, which is the same for all. The composite itself, its settings and its fees are
  * kept on the Account screen.
  */
 @Component({

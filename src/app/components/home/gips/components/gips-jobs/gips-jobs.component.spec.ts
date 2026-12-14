@@ -26,7 +26,7 @@ describe('GipsJobsComponent', () => {
   let submit: jasmine.Spy;
 
   const composite: CompositeSettings = {
-    creationDate: '2022-01-15', description: 'Growth', minAssets: null, cashFlowLimitPct: 10, benchmarkDescription: null, feeSchedule: null,
+    creationDate: '2022-01-15', description: 'Growth', minAssets: null, cashFlowLimitPct: 10, benchmarkDescription: null, feeSchedule: null, noBenchmarkReason: null, examinedFrom: null, examinedTo: null,
     version: 1, membersFrom: '2020-01-01', membersTo: '2026-10-31',
     account: {
       accountId: 400101, code: 'US_LCG', name: 'US Large Cap Growth', styleId: 'LCG', styleName: 'Large Cap Growth', assetId: 'DEFAULT',

@@ -68,3 +68,8 @@
 .num + :not(.num) {
   padding-left: 16px;
 }
+
+/* as tall as its notes: here the tab scrolls, not the table */
+app-gips-notes {
+  flex: 0 0 auto;
+}

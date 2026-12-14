@@ -23,11 +23,12 @@ describe('CompositeSettingsComponent', () => {
 
   const stored: CompositeSettings = {
     creationDate: '2022-01-15', description: 'US large cap growth', minAssets: 5000000, cashFlowLimitPct: 10,
-    benchmarkDescription: null, feeSchedule: '0.75%', version: 3, membersFrom: '2022-01-01', membersTo: '2025-12-31',
+    benchmarkDescription: null, feeSchedule: '0.75%', noBenchmarkReason: null, examinedFrom: null, examinedTo: null, version: 3, membersFrom: '2022-01-01', membersTo: '2025-12-31',
     updatedBy: 'suadmin', updatedAt: '2026-12-14T15:00:00Z'
   };
   const never: CompositeSettings = {
-    creationDate: null, description: null, minAssets: null, cashFlowLimitPct: null, benchmarkDescription: null, feeSchedule: null, version: null
+    creationDate: null, description: null, minAssets: null, cashFlowLimitPct: null, benchmarkDescription: null, feeSchedule: null,
+    noBenchmarkReason: null, examinedFrom: null, examinedTo: null, version: null
   };
 
   const create = () => {
@@ -76,7 +77,7 @@ describe('CompositeSettingsComponent', () => {
 
     expect(save).toHaveBeenCalledOnceWith(400101, {
       creationDate: '2022-01-15', description: 'Growth', minAssets: 5000000, cashFlowLimitPct: null, benchmarkDescription: null,
-      feeSchedule: null, version: null
+      feeSchedule: null, noBenchmarkReason: null, examinedFrom: null, examinedTo: null, version: null
     });
     expect(fixture.nativeElement.querySelector('#settingsMissing')).toBeNull();
     expect(fixture.nativeElement.querySelector('#settingsNote').textContent).toContain('Settings saved');
@@ -95,6 +96,18 @@ describe('CompositeSettingsComponent', () => {
     component.form.patchValue({minAssets: '', cashFlowLimitPct: '100.5'});
     expect(component.numberError('minAssets')).toBeNull();
     expect(component.numberError('cashFlowLimitPct')).toBe('More than 0%, at most 100%');
+  });
+
+  it('takes both examined dates or neither', () => {
+    create();
+    component.form.patchValue({start: new Date(2024, 0, 1)});
+    component.save();
+    expect(save).not.toHaveBeenCalled();
+    expect(component.check.error('end')).toBe('Required');
+
+    component.form.patchValue({end: new Date(2025, 11, 31), noBenchmarkReason: ' Nothing fits. '});
+    component.save();
+    expect(save.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({examinedFrom: '2024-01-01', examinedTo: '2025-12-31', noBenchmarkReason: 'Nothing fits.'}));
   });
 
   it('sends the loaded version, and keeps the edits when the API refuses', () => {

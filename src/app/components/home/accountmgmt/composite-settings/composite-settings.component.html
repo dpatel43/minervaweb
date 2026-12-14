@@ -54,12 +54,40 @@
           <div *ngIf="check.error('benchmarkDescription') as message" class="small field-error" role="alert">{{ message }}</div>
         </div>
         <div class="col-12">
+          <label class="form-label" for="compositeNoBenchmark">Why no benchmark</label>
+          <textarea [class.is-invalid]="check.invalid('noBenchmarkReason')" [maxlength]="textMaxLength" class="form-control"
+                    formControlName="noBenchmarkReason" id="compositeNoBenchmark" placeholder="Only when no benchmark fits the strategy"
+                    rows="2"></textarea>
+          <div *ngIf="check.error('noBenchmarkReason') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
+        <div class="col-12">
           <label class="form-label" for="compositeFeeSchedule">Fee schedule</label>
           <textarea [class.is-invalid]="check.invalid('feeSchedule')" [maxlength]="textMaxLength" class="form-control"
                     formControlName="feeSchedule" id="compositeFeeSchedule" placeholder="The standard fees offered to a new client"
                     rows="2"></textarea>
           <div *ngIf="check.error('feeSchedule') as message" class="small field-error" role="alert">{{ message }}</div>
         </div>
+        <div class="col-6">
+          <label class="form-label" for="compositeExaminedFrom">Examined from</label>
+          <div class="input-group flex-nowrap date-input">
+            <input [class.is-invalid]="check.invalid('start')" [matDatepicker]="startPicker" [max]="today" class="form-control" formControlName="start"
+                   id="compositeExaminedFrom" placeholder="MM/DD/YYYY">
+            <mat-datepicker-toggle [for]="startPicker"></mat-datepicker-toggle>
+            <mat-datepicker #startPicker></mat-datepicker>
+          </div>
+          <div *ngIf="check.error('start') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
+        <div class="col-6">
+          <label class="form-label" for="compositeExaminedTo">Examined to</label>
+          <div class="input-group flex-nowrap date-input">
+            <input [class.is-invalid]="check.invalid('end')" [matDatepicker]="endPicker" [max]="today" class="form-control" formControlName="end"
+                   id="compositeExaminedTo" placeholder="MM/DD/YYYY">
+            <mat-datepicker-toggle [for]="endPicker"></mat-datepicker-toggle>
+            <mat-datepicker #endPicker></mat-datepicker>
+          </div>
+          <div *ngIf="check.error('end') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
+        <div class="col-12 form-text mt-0">The period the firm's verifier examined this composite's performance for. Leave both empty when not examined.</div>
       </div>
       <div class="d-flex align-items-center gap-2 mt-2">
         <div class="text-body-secondary small me-auto">
