@@ -58,6 +58,9 @@
     <mat-tab label="Notes">
       <app-gips-notes *ngIf="composite as c; else pick" [compositeId]="c.account!.accountId"></app-gips-notes>
     </mat-tab>
+    <mat-tab label="Report">
+      <app-gips-report *ngIf="composite as c; else pick" [active]="activeTab === reportTab" [composite]="c"></app-gips-report>
+    </mat-tab>
     <mat-tab label="Firm">
       <!-- created on its first visit -->
       <ng-template matTabContent>

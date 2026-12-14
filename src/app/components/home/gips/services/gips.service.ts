@@ -12,7 +12,7 @@ import {HttpService} from '../../../../services/http.service';
 import {ownErrorHandling} from '../../../../services/api-error';
 import {Page} from '../../../../models/page';
 import {
-  CompositeMember, CompositeMembersRequest, CompositePerformanceRequest, CompositeReturn, FirmAssets, FirmAssetsJobRequest, GipsFirm,
+  CompositeMember, CompositeMembersRequest, CompositePerformanceRequest, CompositeReport, CompositeReturn, FirmAssets, FirmAssetsJobRequest, GipsFirm,
   GipsJob, GipsJobRequest, GipsNote, MemberOverride, NewGipsNote, NewMemberOverride, NoteSuggestion
 } from '../data/gips';
 
@@ -21,7 +21,7 @@ const COMPOSITES = '/api/gips/composites';
 const FIRM = '/api/gips/firm';
 const NOTES = '/api/gips/notes';
 
-/** A composite's jobs, members, exceptions, returns and notes, and the firm. The job calls handle their own errors, as the list is polled */
+/** A composite's jobs, members, exceptions, returns, notes and report, and the firm. The job calls handle their own errors, as the list is polled */
 @Injectable({
   providedIn: 'root'
 })
@@ -73,6 +73,11 @@ export class GipsService {
   /** Every version of each month, the latest first */
   findReturnVersions(request: CompositePerformanceRequest): Observable<CompositeReturn[]> {
     return this.httpService.post(`${COMPOSITES}/performance/versions`, request);
+  }
+
+  /** Whole years that are over: startDate is a January 1 and endDate a December 31 */
+  findReport(accountId: number, startDate: string, endDate: string): Observable<CompositeReport> {
+    return this.httpService.post(`${COMPOSITES}/report`, {accountId, startDate, endDate});
   }
 
   findFirm(): Observable<GipsFirm> {

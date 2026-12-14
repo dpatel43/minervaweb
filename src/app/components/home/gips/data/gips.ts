@@ -5,6 +5,8 @@
  *
  */
 
+import {CompositeAccount} from '../../accountmgmt/data/composite';
+
 /** Dates are yyyy-MM-dd and times UTC ISO. A composite is calculated by whole months, so periods start on the 1st and end on a month's last day */
 
 export type GipsJobStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED' | 'CANCELLED';
@@ -141,6 +143,41 @@ export interface CompositeReturn {
   createdBy: string | null;
   createdAt: string | null;
   supersededAt: string | null;
+}
+
+/** One row of a GIPS report: a calendar year, or the part of one before or after a break. Returns are fractions, never annualized */
+export interface ReportPeriod {
+  year: number;
+  startDate: string;
+  endDate: string;
+  /** The first day without accounts, when the composite had none right before startDate */
+  breakStartDate: string | null;
+  grossReturn: number;
+  netReturn: number | null;
+  benchmarkName: string | null;
+  benchmarkReturn: number | null;
+  standardDeviation3Y: number | null;
+  benchmarkStandardDeviation3Y: number | null;
+  /** At the year end, as the next ones; null for a period that ends before it, and for five or fewer */
+  accounts: number | null;
+  fiveOrFewerAccounts: boolean;
+  compositeAssets: number | null;
+  firmAssets: number | null;
+  dispersion: number | null;
+}
+
+/** POST /api/gips/composites/report */
+export interface CompositeReport {
+  firmName: string | null;
+  account: CompositeAccount;
+  startDate: string;
+  endDate: string;
+  /** Something GIPS requires is missing: one of the checks is blocking */
+  draft: boolean;
+  checks: { message: string, blocking: boolean }[];
+  periods: ReportPeriod[];
+  /** Paragraphs in a text are separated by an empty line */
+  disclosures: { title: string, text: string }[];
 }
 
 /** The firm as its GIPS reports describe it (/api/gips/firm); version is null until it is saved */

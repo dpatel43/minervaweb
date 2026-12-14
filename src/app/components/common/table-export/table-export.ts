@@ -60,6 +60,8 @@ export interface TableExport {
   rows: ExportRow[];
   /** Column holding the tree labels; indented by level. Defaults to the first column */
   treeColumn?: string;
+  /** Titles and texts under the table, e.g. a report's disclosures. Excel only; the header then has no filter buttons */
+  notes?: [string, string][];
 }
 
 /** One row's values for the given columns, keyed by column key. */
@@ -237,6 +239,10 @@ export async function toXlsx(table: TableExport): Promise<Blob> {
       const cell = r.getCell(i + 1);
       if (c.digits) {
         cell.numFmt = excelNumberFormat(c.digits);
+        if (typeof cell.value === 'string') {
+          // such as n/a, in line with the numbers
+          cell.alignment = {horizontal: 'right'};
+        }
       }
       if (c.key === treeKey && row.level > 0) {
         cell.alignment = {indent: Math.min(row.level * 2, 15)};
@@ -254,12 +260,36 @@ export async function toXlsx(table: TableExport): Promise<Blob> {
     sheet.getColumn(i + 1).width = Math.max(8, Math.round(px / 7));
   });
   sheet.views = [{state: 'frozen', ySplit: headerRow, xSplit: 1, showGridLines: false}];
-  if (table.rows.length) {
+  if (table.notes?.length) {
+    addNotes(sheet, table.notes, lastCol);
+    // all of a header shows, over two or more lines
+    header.eachCell((cell: any) => cell.alignment = {...cell.alignment, vertical: 'bottom', wrapText: true});
+    header.height = 15 * Math.max(...columns.map((c, i) => Math.ceil((c.header + unit(c)).length * 1.3 / sheet.getColumn(i + 1).width)));
+  } else if (table.rows.length) {
     sheet.autoFilter = {from: {row: headerRow, column: 1}, to: {row: headerRow, column: columns.length}};
   }
 
   const buffer = await workbook.xlsx.writeBuffer();
   return new Blob([buffer], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+
+/** Each title in the first column, its text beside it over the others. Excel doesn't fit the height of merged cells, so it is set */
+function addNotes(sheet: any, notes: [string, string][], lastCol: number): void {
+  // a report to read and print: as wide as the page
+  sheet.pageSetup = {...sheet.pageSetup, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0};
+  sheet.addRow([]);
+  let characters = 0;
+  for (let col = 2; col <= lastCol; col++) {
+    characters += sheet.getColumn(col).width ?? 10;
+  }
+  for (const [title, text] of notes) {
+    const r = sheet.addRow([title, text]);
+    r.getCell(1).font = {bold: true, color: {argb: HEADER_INK}};
+    r.getCell(1).alignment = {vertical: 'top', wrapText: true};
+    r.getCell(2).alignment = {vertical: 'top', wrapText: true};
+    sheet.mergeCells(r.number, 2, r.number, lastCol);
+    r.height = 15 * text.split('\n').reduce((lines, part) => lines + Math.max(1, Math.ceil(part.length / characters)), 0);
+  }
 }
 
 function excelValue(v: ExportValue): string | number | null {

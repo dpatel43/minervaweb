@@ -1,0 +1,99 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<form [formGroup]="form" class="card filter-bar">
+  <div class="card-body">
+    <div class="row g-2 align-items-start">
+      <div class="col-auto filter-field-sm">
+        <label class="form-label" for="gipsReportFrom">First year</label>
+        <select class="form-select" formControlName="from" id="gipsReportFrom">
+          <option *ngFor="let y of years" [ngValue]="y">{{ y }}</option>
+        </select>
+      </div>
+      <div class="col-auto filter-field-sm">
+        <label class="form-label" for="gipsReportTo">Last year</label>
+        <select [class.is-invalid]="form.hasError('order')" class="form-select" formControlName="to" id="gipsReportTo">
+          <option *ngFor="let y of years" [ngValue]="y">{{ y }}</option>
+        </select>
+        <div *ngIf="form.hasError('order')" class="small field-error" role="alert">Before the first year</div>
+      </div>
+      <div class="col-auto">
+        <label aria-hidden="true" class="form-label invisible d-block">Output</label>
+        <button (click)="print()" [disabled]="!report || loading" class="btn btn-primary" id="gipsReportPrint" title="Also to save it as PDF" type="button">
+          <i aria-hidden="true" class="bi bi-printer me-1"></i>Print</button>
+        <button (click)="excel()" [disabled]="!report || loading || exporting" class="btn btn-outline-secondary ms-1" id="gipsReportExcel" type="button">
+          <i aria-hidden="true" class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+      </div>
+      <div *ngIf="loading" class="col-auto"><label aria-hidden="true" class="form-label invisible d-block">Loading</label>
+        <span aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span></div>
+    </div>
+    <div class="form-text">Years that are over. GIPS asks for at least five, building up to ten, or the composite's whole record when it is shorter.</div>
+  </div>
+</form>
+
+<ng-container *ngIf="report as r">
+  <div *ngIf="r.checks.length" [class.alert-danger]="r.draft" [class.alert-warning]="!r.draft" class="alert py-2 mb-0" id="gipsReportChecks" role="status">
+    <ng-container *ngIf="r.draft">
+      <div class="fw-medium">This is a draft. GIPS requires what is missing:</div>
+      <ul class="mb-0"><li *ngFor="let c of blocking">{{ c }}</li></ul>
+    </ng-container>
+    <ng-container *ngIf="warnings.length">
+      <div [class.mt-1]="r.draft" class="fw-medium">Please check:</div>
+      <ul class="mb-0"><li *ngFor="let c of warnings">{{ c }}</li></ul>
+    </ng-container>
+  </div>
+
+  <div class="card report-card">
+    <div #paper [class.draft-paper]="r.draft" class="card-body" id="gipsReport">
+      <div *ngIf="r.draft" class="draft-mark">DRAFT: not for distribution</div>
+      <h1>{{ r.account.name }}</h1>
+      <div class="report-sub">GIPS Composite Report{{ r.firmName ? ' · ' + r.firmName : '' }} · As of {{ r.endDate | date: 'MMMM d, yyyy' }} ·
+        {{ r.account.currencyName }}</div>
+
+      <table *ngIf="r.periods.length" id="gipsReportTable">
+        <thead>
+        <tr>
+          <th scope="col">Period</th>
+          <th class="num" scope="col">Gross-of-fees return</th>
+          <th class="num" scope="col">Net-of-fees return</th>
+          <th *ngIf="benchmarks.length" class="num" scope="col">{{ benchmarks.length === 1 ? benchmarks[0] : 'Benchmark' }} return</th>
+          <th class="num" scope="col">Composite 3-year std. dev.</th>
+          <th *ngIf="benchmarks.length" class="num" scope="col">Benchmark 3-year std. dev.</th>
+          <th class="num" scope="col">Internal dispersion</th>
+          <th class="num" scope="col">Number of accounts</th>
+          <th class="num" scope="col">Composite assets</th>
+          <th class="num" scope="col">Firm assets</th>
+        </tr>
+        </thead>
+        <tbody>
+        <ng-container *ngFor="let p of r.periods">
+          <tr *ngIf="p.breakStartDate" class="break-row"><td [attr.colspan]="benchmarks.length ? 10 : 8">{{ breakText(p) }}</td></tr>
+          <tr>
+            <td>{{ periodText(p) }}</td>
+            <td class="num">{{ p.grossReturn | percent: '1.2-2' }}</td>
+            <td class="num">{{ p.netReturn == null ? 'n/a' : (p.netReturn | percent: '1.2-2') }}</td>
+            <td *ngIf="benchmarks.length" class="num">{{ p.benchmarkReturn == null ? 'n/a' : (p.benchmarkReturn | percent: '1.2-2') }}
+              <div *ngIf="benchmarks.length > 1 && p.benchmarkName" class="benchmark-name">{{ p.benchmarkName }}</div></td>
+            <td class="num">{{ p.standardDeviation3Y == null ? 'n/a' : (p.standardDeviation3Y | percent: '1.2-2') }}</td>
+            <td *ngIf="benchmarks.length" class="num">{{ p.benchmarkStandardDeviation3Y == null ? 'n/a' : (p.benchmarkStandardDeviation3Y | percent: '1.2-2') }}</td>
+            <td class="num">{{ p.dispersion == null ? 'n/a' : (p.dispersion | percent: '1.2-2') }}</td>
+            <td class="num">{{ p.fiveOrFewerAccounts ? '5 or fewer' : p.accounts == null ? 'n/a' : (p.accounts | number) }}</td>
+            <td class="num">{{ p.compositeAssets == null ? 'n/a' : (p.compositeAssets | number: '1.0-0') }}</td>
+            <td class="num">{{ p.firmAssets == null ? 'n/a' : (p.firmAssets | number: '1.0-0') }}</td>
+          </tr>
+        </ng-container>
+        </tbody>
+      </table>
+      <p *ngIf="!r.periods.length" class="report-sub">No returns for these years.</p>
+
+      <div *ngFor="let d of r.disclosures" class="disclosure">
+        <h2>{{ d.title }}</h2>
+        <p>{{ d.text }}</p>
+      </div>
+    </div>
+  </div>
+</ng-container>

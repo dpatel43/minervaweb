@@ -1,0 +1,92 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-top: 8px;
+}
+
+.field-error {
+  color: var(--bs-form-invalid-color);
+  margin-top: 2px;
+  line-height: 1.2;
+}
+
+/* the tab scrolls, not the report */
+.report-card {
+  flex: 0 0 auto;
+  overflow-x: auto;
+}
+
+h1 {
+  font-size: 1.35rem;
+  margin: 0;
+}
+
+h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.report-sub {
+  color: var(--bs-secondary-color);
+  margin-bottom: 10px;
+}
+
+table {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+th {
+  background: var(--app-th-bg);
+  color: var(--app-th-color);
+  font-weight: var(--app-th-weight);
+  vertical-align: bottom;
+}
+
+th,
+td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+td {
+  white-space: nowrap;
+}
+
+.num {
+  text-align: right;
+}
+
+.break-row td {
+  text-align: center;
+  color: var(--bs-secondary-color);
+  font-style: italic;
+}
+
+.benchmark-name {
+  color: var(--bs-secondary-color);
+  font-size: 0.7rem;
+}
+
+.disclosure {
+  max-width: 1000px;
+  margin-bottom: 8px;
+}
+
+.disclosure p {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.draft-mark {
+  display: inline-block;
+  color: var(--bs-form-invalid-color);
+  border: 1px solid currentColor;
+  font-weight: 600;
+  padding: 1px 6px;
+  margin-bottom: 6px;
+}

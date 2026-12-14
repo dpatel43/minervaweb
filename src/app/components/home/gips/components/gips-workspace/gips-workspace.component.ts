@@ -18,11 +18,12 @@ import {RematchSetup} from '../../data/gips';
 
 export const MEMBERS_TAB = 0;
 export const JOBS_TAB = 3;
+export const REPORT_TAB = 5;
 const ANY = 'DEFAULT';
 
 /**
  * PMA > GIPS Composites: pick a composite, then its members by month, its returns, the exceptions to its rule, the
- * jobs that calculate it and the notes in its report; and the firm, which is the same for all. The composite itself, its settings and its fees are
+ * jobs that calculate it, its GIPS report and the notes in it; and the firm, which is the same for all. The composite itself, its settings and its fees are
  * kept on the Account screen.
  */
 @Component({
@@ -39,6 +40,7 @@ export class GipsWorkspaceComponent implements OnInit, OnDestroy {
   /** The picked composite, or null */
   composite: CompositeSettings | null = null;
   loading = false;
+  readonly reportTab = REPORT_TAB;
   activeTab = MEMBERS_TAB;
   /** What the Jobs form is filled in with, when the user asks for it */
   jobSetup: RematchSetup | null = null;
