@@ -5,7 +5,7 @@
  *
  */
 
-import {Component, EventEmitter, Inject, Input, LOCALE_ID, OnDestroy, OnInit, Output} from '@angular/core';
+import {Component, EventEmitter, Inject, Input, LOCALE_ID, OnDestroy, OnInit, Output, ViewChild} from '@angular/core';
 import {formatDate} from '@angular/common';
 import {AbstractControl, FormBuilder, FormGroup, UntypedFormControl, ValidationErrors, Validators} from '@angular/forms';
 import {Observable, Subscription} from 'rxjs';
@@ -15,8 +15,11 @@ import {
   ACCOUNT_CODE_PATTERN, ACCOUNT_NAME_MAX_LENGTH, ASSET_CODE_GROUP, AccountDetail, AccountOption, COMPOSITE_TYPE,
   CurrencyOption, EDITABLE_ACCOUNT_TYPES, FUND_OF_FUNDS_TYPE, FUND_TYPE, INDEX_TYPE, REGION_CODE_GROUP, RETURN_TYPE_CODE_GROUP, STYLE_CODE_GROUP
 } from '../data/account';
+import {localDate} from '../data/dates';
 import {AccountService} from '../services/account.service';
 import {CacheResult} from '../../../../models/cache-result';
+import {CompositeSettingsComponent} from '../composite-settings/composite-settings.component';
+import {ModelFeesComponent} from '../model-fees/model-fees.component';
 import {AlertService} from '../../../../services/alert.service';
 
 /** Starting values for a new account: a Fund with the Default codes, active */
@@ -65,6 +68,10 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
   readonly findIndexes: (text: string) => Observable<CacheResult<number>[]>;
   /** Shown after a save, while the form has no newer edits */
   savedNote = '';
+
+  /** A saved Composite's cards, which save on their own */
+  @ViewChild(CompositeSettingsComponent) private settingsCard?: CompositeSettingsComponent;
+  @ViewChild(ModelFeesComponent) private feesCard?: ModelFeesComponent;
 
   private changed = false;
   private request?: Subscription;
@@ -191,6 +198,11 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
   /** The Member of card: for a saved Fund */
   get showMemberOf(): boolean {
     return !!this.account && this.account.accountTypeId === FUND_TYPE;
+  }
+
+  /** The GIPS settings and Model fees cards: for a saved Composite */
+  get showComposite(): boolean {
+    return !!this.account && this.account.accountTypeId === COMPOSITE_TYPE;
   }
 
   onMemberCountChange(count: number): void {
@@ -334,6 +346,8 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
     if (this.confirmDiscard()) {
       this.savedNote = '';
       this.load();
+      this.settingsCard?.load();
+      this.feesCard?.reload();
     }
   }
 
@@ -345,12 +359,7 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
   }
 
   private confirmDiscard(): boolean {
-    return !this.form.dirty || window.confirm('Discard your changes to this account?');
+    const dirty = this.form.dirty || !!this.settingsCard?.dirty || !!this.feesCard?.dirty;
+    return !dirty || window.confirm('Discard your changes to this account?');
   }
-}
-
-/** A yyyy-MM-dd date as local midnight, as the datepicker uses */
-function localDate(iso: string): Date {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d);
 }

@@ -13,6 +13,7 @@ import {Observable, Subscription} from 'rxjs';
 import {debounceTime, distinctUntilChanged, finalize} from 'rxjs/operators';
 import {FormCheck, FormValidators} from '../../common/form-validation/form-validation';
 import {AccountMember, AccountMembersChange} from '../data/account';
+import {localDate} from '../data/dates';
 import {AccountService} from '../services/account.service';
 import {CacheResult} from '../../../../models/cache-result';
 
@@ -208,10 +209,4 @@ export class AccountMembersComponent implements OnInit, OnChanges, OnDestroy {
   private iso(date: Date | null): string | null {
     return date ? formatDate(date, 'yyyy-MM-dd', this.locale) : null;
   }
-}
-
-/** A yyyy-MM-dd date as local midnight, as the datepicker uses */
-function localDate(iso: string): Date {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d);
 }

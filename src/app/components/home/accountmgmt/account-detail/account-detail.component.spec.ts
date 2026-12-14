@@ -15,6 +15,9 @@ import {AccountDetail} from '../data/account';
 import {AccountMembersComponent} from '../account-members/account-members.component';
 import {AccountMemberOfComponent} from '../account-member-of/account-member-of.component';
 import {AccountService} from '../services/account.service';
+import {CompositeService} from '../services/composite.service';
+import {CompositeSettingsComponent} from '../composite-settings/composite-settings.component';
+import {ModelFeesComponent} from '../model-fees/model-fees.component';
 import {AccountDetailComponent} from './account-detail.component';
 import {AlertService} from '../../../../services/alert.service';
 
@@ -25,6 +28,8 @@ describe('AccountDetailComponent', () => {
   let save: jasmine.Spy;
   let findMembers: jasmine.Spy;
   let findMemberOf: jasmine.Spy;
+  let findSettings: jasmine.Spy;
+  let findModelFees: jasmine.Spy;
 
   const sp500: AccountDetail = {
     accountId: 100009, accountCode: 'SP500', accountName: 'S&P 500', accountTypeId: 'INDEX', styleId: 'LOW_CAP',
@@ -42,7 +47,8 @@ describe('AccountDetailComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [AccountDetailComponent, AccountMembersComponent, AccountMemberOfComponent],
+      declarations: [AccountDetailComponent, AccountMembersComponent, AccountMemberOfComponent, CompositeSettingsComponent,
+        ModelFeesComponent],
       imports: [MineraCommonModule, HomeModule],
       providers: [...apiTestingProviders, provideNoopAnimations()]
     }).compileComponents();
@@ -59,6 +65,12 @@ describe('AccountDetailComponent', () => {
     const emptyPage = {content: [], totalElements: 0, totalPages: 0, last: true, first: true, size: 25, sort: '', numberOfElements: 0};
     findMembers = spyOn(service, 'findMembers').and.returnValue(of(emptyPage));
     findMemberOf = spyOn(service, 'findMemberOf').and.returnValue(of(emptyPage));
+    const composites = TestBed.inject(CompositeService);
+    findSettings = spyOn(composites, 'findSettings').and.returnValue(of({
+      creationDate: '2022-01-15', description: 'Growth', minAssets: null, cashFlowLimitPct: null, benchmarkDescription: null,
+      feeSchedule: null, version: 0
+    }));
+    findModelFees = spyOn(composites, 'findModelFees').and.returnValue(of([]));
   });
 
   it('starts a new account as an active Fund with the Default codes and an editable code', () => {
@@ -354,5 +366,31 @@ describe('AccountDetailComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.detail-side')).toBeNull();
+  });
+
+  it('shows the GIPS settings and model fees of a saved Composite only, and asks before dropping their edits', () => {
+    create(100009);
+    expect(fixture.nativeElement.querySelector('app-composite-settings')).toBeNull();
+    expect(findSettings).not.toHaveBeenCalled();
+
+    find.and.returnValue(of({...sp500, accountTypeId: 'ACTY03'}));
+    create(400101);
+    fixture.detectChanges();
+    expect(findSettings).toHaveBeenCalledOnceWith(100009);
+    expect(findModelFees).toHaveBeenCalledOnceWith(100009);
+
+    const confirm = spyOn(window, 'confirm').and.returnValue(false);
+    const closed = spyOn(component.closed, 'emit');
+    const description: HTMLTextAreaElement = fixture.nativeElement.querySelector('#compositeDescription');
+    description.value = 'Changed';
+    description.dispatchEvent(new Event('input'));
+    component.back();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(closed).not.toHaveBeenCalled();
+
+    confirm.and.returnValue(true);
+    component.reload();
+    expect(findSettings).toHaveBeenCalledTimes(2);
+    expect(findModelFees).toHaveBeenCalledTimes(2);
   });
 });
