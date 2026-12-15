@@ -105,7 +105,7 @@ describe('AccountDetailComponent', () => {
 
     expect(component.typeOptions.map(t => t.name)).toEqual(['Fund', 'Fund of funds', 'Index', 'Composite']);
     expect(component.form.get('accountTypeId')!.disabled).toBeTrue();
-    expect(fixture.nativeElement.querySelector('#typeLock').textContent).toContain('A Composite keeps its type.');
+    expect(fixture.nativeElement.querySelector('#typeLock').textContent).toContain('Set when the account is created.');
   });
 
   it('needs an inception date for a Composite only, and explains its rule', () => {
@@ -315,31 +315,37 @@ describe('AccountDetailComponent', () => {
     expect(component.currencyOptions[0]).toEqual({currencyId: 99, code: '', name: 'Old Currency'});
   });
 
-  it('shows the member funds of a fund of funds, and locks its type while it has some', () => {
+  it('shows the member funds of a fund of funds', () => {
     find.and.returnValue(of({...sp500, accountTypeId: 'ACTY02', memberCount: 2, memberOfCount: 0}));
     create(100009);
     fixture.detectChanges();
 
     expect(component.form.get('accountTypeId')!.disabled).toBeTrue();
-    expect(fixture.nativeElement.querySelector('#typeLock').textContent).toContain('Locked while this fund of funds has members.');
+    expect(fixture.nativeElement.querySelector('#typeLock').textContent).toContain('Set when the account is created.');
     expect(fixture.nativeElement.querySelector('app-account-members')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('app-account-member-of')).toBeNull();
     expect(findMembers).toHaveBeenCalledWith(100009, '', 0, 25);
     expect(component.toDetail().accountTypeId).toBe('ACTY02');
   });
 
-  it("unlocks a fund of funds' type once its last member is removed", () => {
+  it('locks the type of every saved account, also with nothing attached', () => {
+    for (const type of ['ACTY01', 'ACTY02', 'ACTY03', 'INDEX']) {
+      find.and.returnValue(of({...sp500, accountTypeId: type, memberCount: 0, memberOfCount: 0}));
+      create(100009);
+      fixture.detectChanges();
+      expect(component.form.get('accountTypeId')!.disabled).withContext(type).toBeTrue();
+      expect(fixture.nativeElement.querySelector('#typeLock').textContent).toContain('Set when the account is created.');
+    }
     find.and.returnValue(of({...sp500, accountTypeId: 'ACTY02', memberCount: 1}));
     create(100009);
-
     component.onMemberCountChange(0);
-
-    expect(component.form.get('accountTypeId')!.enabled).toBeTrue();
+    expect(component.form.get('accountTypeId')!.disabled).toBeTrue();
   });
 
-  it('asks to save first when an account is turned into a fund of funds', () => {
-    find.and.returnValue(of({...sp500, accountTypeId: 'ACTY01'}));
-    create(100009);
+  it('leaves the type open on a new account, which saves first before members can be added', () => {
+    create(0);
+    expect(component.form.get('accountTypeId')!.enabled).toBeTrue();
+    expect(fixture.nativeElement.querySelector('#typeLock')).toBeNull();
     component.form.patchValue({accountTypeId: 'ACTY02'});
     fixture.detectChanges();
 
@@ -348,7 +354,7 @@ describe('AccountDetailComponent', () => {
       .toContain('Save the account as a Fund of funds first');
   });
 
-  it('shows what a Fund is a member of, locks its type while it is one, and opens a fund of funds from there', () => {
+  it('shows what a Fund is a member of, and opens a fund of funds from there', () => {
     find.and.returnValue(of({...sp500, accountTypeId: 'ACTY01', memberCount: 0, memberOfCount: 1}));
     create(100010);
     fixture.detectChanges();

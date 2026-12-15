@@ -166,18 +166,9 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
     return this.formType === FUND_TYPE;
   }
 
-  /** A fund of funds keeps its type while it has members, a Fund once it is a member, and a Composite always */
+  /** The type is picked when the account is created and never changes: composites, results and benchmarks depend on it */
   get typeLockReason(): string | null {
-    if (this.account?.accountTypeId === COMPOSITE_TYPE) {
-      return 'A Composite keeps its type.';
-    }
-    if (this.account?.accountTypeId === FUND_OF_FUNDS_TYPE && (this.account.memberCount ?? 0) > 0) {
-      return 'Locked while this fund of funds has members.';
-    }
-    if (this.account?.accountTypeId === FUND_TYPE && (this.account.memberOfCount ?? 0) > 0) {
-      return 'Locked while this Fund is, or was, a member of a fund of funds or a composite.';
-    }
-    return null;
+    return this.account ? 'Set when the account is created.' : null;
   }
 
   /** The Member funds card: for a fund of funds, or an account about to become one */
@@ -204,7 +195,6 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
     if (this.account) {
       this.account = {...this.account, memberCount: count};
       this.changed = true;
-      this.updateTypeLock();
     }
   }
 
