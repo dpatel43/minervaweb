@@ -5,7 +5,8 @@
  *
  */
 
-import {Component, ElementRef, Inject, LOCALE_ID} from '@angular/core';
+import {Component, ElementRef, HostListener, Inject, LOCALE_ID, ViewChild} from '@angular/core';
+import {isSpacerRow, VirtualRows} from '../../../../common/virtual-rows';
 import {formatDate} from '@angular/common';
 import {formatValue} from '../../../../common/pipes/number-format';
 import {AMOUNT_DIGITS, fixedDigits, loadDecimals, saveDecimals} from '../../../../common/decimals-control/decimals-control.component';
@@ -127,7 +128,36 @@ export class PmaHistoryComponent {
   treeControl = new FlatTreeControl<ExampleFlatNode>(
     node => node.level, node => node.expandable);
   /** The table's rows (see showFlatTree); null until a response is loaded */
-  dataSource: ExampleFlatNode[] | null;
+  get dataSource(): ExampleFlatNode[] | null {
+    return this.rows;
+  }
+
+  set dataSource(rows: ExampleFlatNode[] | null) {
+    this.rows = rows;
+    this.virtual.setRows(rows);
+    // Once rows are rendered: measure their height and size the spacers with it
+    setTimeout(() => this.virtual.refresh());
+  }
+
+  private rows: ExampleFlatNode[] | null = null;
+  /**
+   * The table renders only the rows in view (virtual.rendered): a 10-year Monthly History on a Country and
+   * Sector profile has ~43,000 rows, which took ~8 s to render all at once.
+   */
+  readonly virtual = new VirtualRows<ExampleFlatNode>();
+  /** Row def predicate for the spacer rows that stand in for the rows not rendered */
+  readonly isSpacer = (_: number, row: unknown) => isSpacerRow(row);
+
+  @ViewChild('tableScroller')
+  set tableScroller(el: ElementRef<HTMLElement> | undefined) {
+    this.virtual.attach(el?.nativeElement ?? null);
+  }
+
+  /** Moves the rendered window as the table scrolls or the page resizes */
+  @HostListener('window:resize')
+  onTableScroll() {
+    this.virtual.refresh();
+  }
 
   /** Tree as returned by the API; sorting and filtering always start from this */
   private sourceTree: PmaHistoryRowView[] = [];
@@ -573,8 +603,11 @@ export class PmaHistoryComponent {
     this.convertResponse(level.response);
     if (level.selectedPath) {
       this.selectByNodePath(level.selectedPath, level.selectedPeriod);
-      // After the table renders: the selected row can be far down (the latest month)
-      setTimeout(() => this.host.nativeElement.querySelector('tr.row-selected')?.scrollIntoView({block: 'nearest'}));
+      // After the table renders: the selected row can be far down (the latest month), outside the rendered rows
+      setTimeout(() => {
+        this.virtual.scrollToIndex(this.dataSource?.findIndex(r => r.key === this.selectedKey) ?? -1);
+        setTimeout(() => this.host.nativeElement.querySelector('tr.row-selected')?.scrollIntoView({block: 'nearest'}));
+      });
     }
     const {account, benchmark, profile} = this.retrievedForm ?? {};
     this.assistant.publish('history', {
@@ -827,7 +860,7 @@ export class PmaHistoryComponent {
   }
 
   /** Keeps a row's DOM when the rows are rebuilt (toggles, sort, filters): only rows that come or go are rendered */
-  readonly trackRow = (_: number, node: ExampleFlatNode) => node.key;
+  readonly trackRow = (_: number, node: {key: string}) => node.key;
 
   /** Note under "Current view" in the export menu */
   get exportViewNote(): string {

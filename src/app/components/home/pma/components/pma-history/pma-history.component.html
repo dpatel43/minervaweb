@@ -183,8 +183,8 @@
       </div>
 
       <div *ngIf="dataSource" class="report-split">
-        <div class="report-split-table">
-          <table [dataSource]="dataSource" [trackBy]="trackRow" [style.minWidth.px]="totalWidth"
+        <div #tableScroller (scroll)="onTableScroll()" class="report-split-table">
+          <table [dataSource]="virtual.rendered" [trackBy]="trackRow" [style.minWidth.px]="totalWidth"
                  (matSortChange)="onSortChange($event)" [matSortActive]="sort.active" [matSortDirection]="sort.direction" class="grid-lines resizable-table" mat-table matSort>
             <colgroup>
               <col *ngFor="let c of displayedColumns" [style.width.px]="columnWidths[c]">
@@ -237,6 +237,11 @@
             <ng-container matColumnDef="endDate">
               <th *matHeaderCellDef [appColumnResize]="columnWidths" columnKey="endDate" (resized)="saveColumnWidths()" mat-header-cell mat-sort-header>End Date</th>
               <td *matCellDef="let data" class="text-nowrap" mat-cell>{{ data.pmaExportRow.endDate }}</td>
+            </ng-container>
+
+            <!-- Spacer rows: the height of the rows above and below the rendered ones (VirtualRows) -->
+            <ng-container matColumnDef="spacer">
+              <td *matCellDef="let s" [attr.colspan]="displayedColumns.length" [style.height.px]="s.height" class="spacer-cell" mat-cell></td>
             </ng-container>
 
             <!-- Filter row: one box per column -->
@@ -292,6 +297,7 @@
                 No rows match the column filters.
               </td>
             </tr>
+            <tr *matRowDef="let row; columns: ['spacer']; when: isSpacer" aria-hidden="true" class="spacer-row" mat-row></tr>
             <tr (click)="selectRow(row)" *matRowDef="let row; columns: displayedColumns;"
                 [attr.aria-selected]="row.key === selectedKey" [class.filter-context]="row.filterContext"
                 [class.row-selected]="row.key === selectedKey" class="chart-source-row"
