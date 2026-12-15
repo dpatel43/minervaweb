@@ -9,11 +9,13 @@ import { AccountmgmtComponent } from './accountmgmt.component';
 import {AccountMembersComponent} from './account-members/account-members.component';
 import {AccountMemberOfComponent} from './account-member-of/account-member-of.component';
 import {CompositeSettingsComponent} from './composite-settings/composite-settings.component';
+import {BlendVersionsComponent} from './blend-versions/blend-versions.component';
+import {UsedInBlendsComponent} from './used-in-blends/used-in-blends.component';
 import {ModelFeesComponent} from './model-fees/model-fees.component';
 
 @NgModule({
   declarations: [AccountmgmtComponent, AccountComponent, AccountListComponent, AccountDetailComponent, AccountMembersComponent,
-    AccountMemberOfComponent, CompositeSettingsComponent, ModelFeesComponent],
+    AccountMemberOfComponent, CompositeSettingsComponent, ModelFeesComponent, BlendVersionsComponent, UsedInBlendsComponent],
   imports: [
       MineraCommonModule,
       // the account autocomplete
