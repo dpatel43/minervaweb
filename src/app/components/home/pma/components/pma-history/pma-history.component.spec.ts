@@ -60,6 +60,19 @@ describe('PmaHistoryComponent', () => {
     expect(spy.calls.count()).toBe(2);
   });
 
+  it('filters securities by default, so they are not read, and sends them when the box is cleared', () => {
+    const spy = spyOn(TestBed.inject(PmaExportService), 'runPmaHistory').and.returnValue(of({exportRows: {}} as any));
+    component.exportForm.patchValue({account: {id: 100010}, profile: {id: 3}, start: new Date(2025, 10, 20), end: new Date(2026, 10, 20)});
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#filterSecurities').checked).toBeTrue();
+    component.onSubmit();
+    expect(spy.calls.mostRecent().args[0].filterSecurities).toBeTrue();
+
+    component.exportForm.patchValue({filterSecurities: false});
+    component.onSubmit();
+    expect(spy.calls.mostRecent().args[0].filterSecurities).toBeFalse();
+  });
+
   it('leaves the Benchmark columns out of a report for the account alone, in the table, the chooser and the export', () => {
     const total = {id: 0, parentId: -1, name: 'Total', startDate: '2026-08-01', endDate: '2026-08-31',
       accountValues: {BaseTotalRor: 1}, benchmarkValues: {BaseTotalRor: 2}};

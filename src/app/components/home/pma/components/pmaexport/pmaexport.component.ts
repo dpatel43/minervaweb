@@ -73,7 +73,7 @@ export class PMAExportComponent implements OnInit {
     profile: new UntypedFormControl(null, [Validators.required, FormValidators.picked]),
     end: new UntypedFormControl(null, [Validators.required, FormValidators.notFuture]),
     /** Leave out the security rows, so only the segments come back */
-    filterSecurities: new UntypedFormControl(false),
+    filterSecurities: new UntypedFormControl(true),
     /** Leave out the category rows, so only Total (and the securities, unless filtered) come back */
     filterCategories: new UntypedFormControl(false)
   }, {validators: FormValidators.differentAccounts()});
