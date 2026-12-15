@@ -446,7 +446,7 @@ export class PmaHistoryComponent {
       profile: new UntypedFormControl(null, [Validators.required, FormValidators.picked]),
       start: new UntypedFormControl(null, [Validators.required, FormValidators.notFuture]),
       end: new UntypedFormControl(null, [Validators.required, FormValidators.notFuture]),
-      filterSecurities: [false],
+      filterSecurities: [true],
       filterCategories: [false],
       period: new UntypedFormControl()
     }, {validators: [FormValidators.dateOrder(), FormValidators.differentAccounts()]});

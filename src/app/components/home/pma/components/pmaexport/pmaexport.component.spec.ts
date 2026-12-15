@@ -93,6 +93,16 @@ describe('PMAExportComponent', () => {
       expect(spy.calls.count()).toBe(1);
     });
 
+    it('filters securities by default, so they are not read, and sends them when the box is cleared', () => {
+      const spy = spyOn(TestBed.inject(PmaExportService), 'runPmaSummaryExport').and.returnValue(of(response as any));
+      fill();
+      component.onSubmit();
+      expect(spy.calls.mostRecent().args[0].filterSecurities).toBeTrue();
+      component.exportForm.patchValue({filterSecurities: false});
+      component.onSubmit();
+      expect(spy.calls.mostRecent().args[0].filterSecurities).toBeFalse();
+    });
+
     it('pairs each period\'s portfolio return with the benchmark\'s', () => {
       spyOn(TestBed.inject(PmaExportService), 'runPmaSummaryExport').and.returnValue(of(response as any));
       fill(100009);
