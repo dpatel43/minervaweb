@@ -117,6 +117,21 @@ describe('AccountListComponent', () => {
     expect(table.rows[0].values['accountTypeName']).toBe('Index');
   });
 
+  it('tags a blended benchmark beside its type, also in the export', () => {
+    const blend: AccountRow = {...row, accountId: 400120, accountCode: 'GLOBAL_6040', subTypeCode: 'BLEND',
+      subTypeName: 'Blended Benchmark'};
+    find.and.returnValue(of(page([row, blend], 2)));
+    component.onSubmit();
+    fixture.detectChanges();
+
+    const badges = fixture.nativeElement.querySelectorAll('.sub-type-badge');
+    expect(badges.length).toBe(1);
+    expect(badges[0].textContent.trim()).toBe('Blend');
+    expect(badges[0].getAttribute('title')).toBe('Blended Benchmark');
+    expect(component.buildExport([row, blend], false).rows.map(r => r.values['accountTypeName']))
+      .toEqual(['Index', 'Index (Blended Benchmark)']);
+  });
+
   it('opens a clicked row and starts a new account from the toolbar', () => {
     const open = spyOn(component.open, 'emit');
     const create = spyOn(component.create, 'emit');

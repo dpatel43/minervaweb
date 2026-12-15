@@ -12,6 +12,9 @@ export interface AccountRow {
   accountName: string;
   accountTypeId: string;
   accountTypeName: string;
+  /** e.g. BLEND for a blended benchmark (an Index); null for an ordinary account */
+  subTypeCode?: string | null;
+  subTypeName?: string | null;
   styleId: string;
   styleName: string;
   assetId: string;
@@ -55,6 +58,8 @@ export interface AccountPageRequest {
 export interface AccountOption {
   id: string;
   name: string;
+  /** An account type's sub-types, e.g. Blended Benchmark for Index; absent or empty for most */
+  subTypes?: AccountOption[];
 }
 
 /** TBLS_STATICCODE groups behind the account's codes */
@@ -71,6 +76,11 @@ export interface AccountDetail {
   accountCode: string;
   accountName: string;
   accountTypeId: string;
+  /**
+   * A kind of the type, e.g. BLEND (a blended benchmark) for an Index; null for an ordinary account. Set on create and
+   * never changed: on update, null keeps the stored one
+   */
+  subTypeCode?: string | null;
   styleId: string;
   assetId: string;
   regionId: string;
@@ -103,6 +113,8 @@ export const FUND_OF_FUNDS_TYPE = 'ACTY02';
 /** A GIPS composite: its style, asset type and region are the rule its members are found by. It is one from the start and stays one */
 export const COMPOSITE_TYPE = 'ACTY03';
 export const INDEX_TYPE = 'INDEX';
+/** An Index made of other Indexes with weights; it has no holdings of its own */
+export const BLEND_SUB_TYPE = 'BLEND';
 /** Types an account can change between; a new one can be a Composite too */
 export const EDITABLE_ACCOUNT_TYPES = [FUND_TYPE, INDEX_TYPE, FUND_OF_FUNDS_TYPE];
 export const RETURN_TYPE_CODE_GROUP = 'RETURN_TYPE';

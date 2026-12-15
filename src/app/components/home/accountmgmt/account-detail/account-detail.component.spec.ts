@@ -18,6 +18,9 @@ import {AccountService} from '../services/account.service';
 import {CompositeService} from '../services/composite.service';
 import {CompositeSettingsComponent} from '../composite-settings/composite-settings.component';
 import {ModelFeesComponent} from '../model-fees/model-fees.component';
+import {BlendVersionsComponent} from '../blend-versions/blend-versions.component';
+import {BlendService} from '../services/blend.service';
+import {UsedInBlendsComponent} from '../used-in-blends/used-in-blends.component';
 import {AccountDetailComponent} from './account-detail.component';
 import {AlertService} from '../../../../services/alert.service';
 
@@ -26,6 +29,7 @@ describe('AccountDetailComponent', () => {
   let fixture: ComponentFixture<AccountDetailComponent>;
   let find: jasmine.Spy;
   let save: jasmine.Spy;
+  let uses: jasmine.Spy;
   let findMembers: jasmine.Spy;
   let findMemberOf: jasmine.Spy;
   let findSettings: jasmine.Spy;
@@ -48,17 +52,19 @@ describe('AccountDetailComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       declarations: [AccountDetailComponent, AccountMembersComponent, AccountMemberOfComponent, CompositeSettingsComponent,
-        ModelFeesComponent],
+        ModelFeesComponent, BlendVersionsComponent, UsedInBlendsComponent],
       imports: [MineraCommonModule, HomeModule],
       providers: [...apiTestingProviders, provideNoopAnimations()]
     }).compileComponents();
 
     const service = TestBed.inject(AccountService);
     find = spyOn(service, 'findAccount').and.returnValue(of(sp500));
+    uses = spyOn(TestBed.inject(BlendService), 'findUses').and.returnValue(of({content: [], totalElements: 0} as any));
     save = spyOn(service, 'saveAccount').and.callFake((a: AccountDetail) =>
       of({...a, accountId: a.accountId || 300001, currencyName: 'US Dollar', lastModifiedDate: '2026-11-30T09:00:00'}));
     spyOn(service, 'findAccountTypes').and.returnValue(of([
-      {id: 'ACTY03', name: 'Composite'}, {id: 'ACTY01', name: 'Fund'}, {id: 'ACTY02', name: 'Fund of funds'}, {id: 'INDEX', name: 'Index'}]));
+      {id: 'ACTY03', name: 'Composite'}, {id: 'ACTY01', name: 'Fund'}, {id: 'ACTY02', name: 'Fund of funds'},
+      {id: 'INDEX', name: 'Index', subTypes: [{id: 'BLEND', name: 'Blended Benchmark'}]}]));
     spyOn(service, 'findCodes').and.returnValue(of([{id: 'DEFAULT', name: 'Default'}, {id: 'ASIA', name: 'Asia'}]));
     spyOn(service, 'findCurrencies').and.returnValue(of([
       {currencyId: 2, code: 'EUR', name: 'European Euro'}, {currencyId: 1, code: 'USD', name: 'US Dollar'}]));
@@ -354,6 +360,113 @@ describe('AccountDetailComponent', () => {
       .toContain('Save the account as a Fund of funds first');
   });
 
+  it('offers a sub-type only for a type that has one, and clears it when the type changes', () => {
+    create(0);
+    expect(component.showSubType).toBeFalse();
+    expect(fixture.nativeElement.querySelector('#accountSubType')).toBeNull();
+
+    component.form.patchValue({accountTypeId: 'INDEX'});
+    fixture.detectChanges();
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector('#accountSubType');
+    expect(Array.from(select.options).map(o => o.text.trim())).toEqual(['None', 'Blended Benchmark']);
+    expect(component.form.get('subTypeCode')!.enabled).toBeTrue();
+
+    component.form.patchValue({subTypeCode: 'BLEND'});
+    fixture.detectChanges();
+    expect(component.isBlend).toBeTrue();
+    expect(fixture.nativeElement.querySelector('#blendNote').textContent).toContain('no positions or transactions');
+
+    component.form.patchValue({accountTypeId: 'ACTY01'});
+    expect(component.form.get('subTypeCode')!.value).toBe('');
+  });
+
+  it('creates a blended benchmark as an Index with sub-type BLEND', () => {
+    create(0);
+    component.form.patchValue({accountCode: 'GLOBAL_6040', accountName: 'Global 60/40', accountTypeId: 'INDEX',
+      subTypeCode: 'BLEND', currencyId: 1});
+    component.form.markAsDirty();
+
+    component.save();
+
+    expect(save).toHaveBeenCalledOnceWith(jasmine.objectContaining({accountTypeId: 'INDEX', subTypeCode: 'BLEND'}));
+  });
+
+  it('sends no sub-type for an ordinary new account', () => {
+    create(0);
+    component.form.patchValue({accountCode: 'GROWTH_EQ', accountName: 'Growth', accountTypeId: 'INDEX', currencyId: 1});
+    component.form.markAsDirty();
+
+    component.save();
+
+    expect(save).toHaveBeenCalledOnceWith(jasmine.objectContaining({subTypeCode: null}));
+  });
+
+  it('shows a plain Index which blends use it, and warns when it is turned off', () => {
+    uses.and.returnValue(of({content: [{blendAccountId: 400120, blendCode: 'BLEND_TEST', blendName: 'Blend Test', blendActive: true,
+        startDate: '2026-03-01', endDate: null, weightPct: 70}], totalElements: 2} as any));
+    create(100009);
+    fixture.detectChanges();
+
+    expect(uses).toHaveBeenCalledWith(100009, 0, 25);
+    expect(fixture.nativeElement.querySelector('#usedInBlendsCard').textContent).toContain('BLEND_TEST');
+    expect(fixture.nativeElement.querySelector('#inactiveInBlends')).toBeNull();
+
+    component.form.controls.active.setValue(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#inactiveInBlends').textContent).toContain('Used in 2 blend versions');
+    // a warning only: the save goes ahead
+    component.form.markAsDirty();
+    component.save();
+    expect(save).toHaveBeenCalled();
+  });
+
+  it('has no Used in blends card on a blend or a Fund', () => {
+    spyOn(TestBed.inject(BlendService), 'findBlend').and.returnValue(
+      of({rebalanceFrequency: null, versions: [], version: null, lockedThrough: null}));
+    find.and.returnValue(of({...sp500, subTypeCode: 'BLEND'}));
+    create(100009);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-used-in-blends')).toBeNull();
+    expect(uses).not.toHaveBeenCalled();
+  });
+
+  it('shows the Blend versions card for a blend, asking to save a new one first', () => {
+    const findBlend = spyOn(TestBed.inject(BlendService), 'findBlend').and.returnValue(
+      of({rebalanceFrequency: null, versions: [], version: null, lockedThrough: null}));
+    create(0);
+    component.form.patchValue({accountTypeId: 'INDEX', subTypeCode: 'BLEND'});
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#blendSaveFirst')).not.toBeNull();
+    expect(findBlend).not.toHaveBeenCalled();
+
+    find.and.returnValue(of({...sp500, subTypeCode: 'BLEND'}));
+    create(100009);
+    fixture.detectChanges();
+    expect(findBlend).toHaveBeenCalledWith(100009);
+    expect(fixture.nativeElement.querySelector('#blendVersions')).not.toBeNull();
+
+    find.and.returnValue(of(sp500));
+    create(100009);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-blend-versions')).toBeNull();
+  });
+
+  it("locks a saved blend's sub-type and leaves it alone on update", () => {
+    spyOn(TestBed.inject(BlendService), 'findBlend').and.returnValue(
+      of({rebalanceFrequency: null, versions: [], version: null, lockedThrough: null}));
+    find.and.returnValue(of({...sp500, subTypeCode: 'BLEND'}));
+    create(100009);
+    fixture.detectChanges();
+
+    expect(component.form.get('subTypeCode')!.value).toBe('BLEND');
+    expect(component.form.get('subTypeCode')!.disabled).toBeTrue();
+    expect(fixture.nativeElement.querySelector('#blendNote')).toBeNull();
+    component.form.patchValue({accountName: 'Global 60/40 renamed'});
+    component.form.markAsDirty();
+    component.save();
+    expect(save).toHaveBeenCalledOnceWith(jasmine.objectContaining({subTypeCode: null}));
+  });
+
   it('shows what a Fund is a member of, and opens a fund of funds from there', () => {
     find.and.returnValue(of({...sp500, accountTypeId: 'ACTY01', memberCount: 0, memberOfCount: 1}));
     create(100010);
@@ -371,11 +484,13 @@ describe('AccountDetailComponent', () => {
     expect(component.title).toContain('FOF_TEST');
   });
 
-  it('shows no member card for an index', () => {
+  it('shows no member card for an index, only Used in blends', () => {
     create(100009);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.detail-side')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-account-members')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-account-member-of')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-used-in-blends')).not.toBeNull();
   });
 
   it('shows the GIPS settings and model fees of a saved Composite only, and asks before dropping their edits', () => {

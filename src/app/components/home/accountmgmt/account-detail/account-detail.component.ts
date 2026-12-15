@@ -13,18 +13,19 @@ import {finalize} from 'rxjs/operators';
 import {FormCheck, FormValidators} from '../../common/form-validation/form-validation';
 import {
   ACCOUNT_CODE_PATTERN, ACCOUNT_NAME_MAX_LENGTH, ASSET_CODE_GROUP, AccountDetail, AccountOption, COMPOSITE_TYPE,
-  CurrencyOption, EDITABLE_ACCOUNT_TYPES, FUND_OF_FUNDS_TYPE, FUND_TYPE, REGION_CODE_GROUP, RETURN_TYPE_CODE_GROUP, STYLE_CODE_GROUP
-} from '../data/account';
+  BLEND_SUB_TYPE, CurrencyOption, EDITABLE_ACCOUNT_TYPES, FUND_OF_FUNDS_TYPE, FUND_TYPE, REGION_CODE_GROUP, RETURN_TYPE_CODE_GROUP, STYLE_CODE_GROUP, INDEX_TYPE} from '../data/account';
 import {localDate} from '../data/dates';
 import {AccountService} from '../services/account.service';
 import {CacheResult} from '../../../../models/cache-result';
 import {CompositeSettingsComponent} from '../composite-settings/composite-settings.component';
 import {ModelFeesComponent} from '../model-fees/model-fees.component';
+import {BlendVersionsComponent} from '../blend-versions/blend-versions.component';
+import {UsedInBlendsComponent} from '../used-in-blends/used-in-blends.component';
 import {AlertService} from '../../../../services/alert.service';
 
 /** Starting values for a new account: a Fund with the Default codes, active */
 const NEW_ACCOUNT: AccountDetail = {
-  accountId: 0, accountCode: '', accountName: '', accountTypeId: 'ACTY01', styleId: 'DEFAULT', assetId: 'DEFAULT',
+  accountId: 0, accountCode: '', accountName: '', accountTypeId: 'ACTY01', subTypeCode: null, styleId: 'DEFAULT', assetId: 'DEFAULT',
   regionId: 'DEFAULT', returnTypeCode: 'DEFAULT', currencyId: 0, active: true, perfInceptionDate: null,
   defaultBenchmarkId: null, discretionary: true, feePaying: true
 };
@@ -72,6 +73,8 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
   /** A saved Composite's cards, which save on their own */
   @ViewChild(CompositeSettingsComponent) private settingsCard?: CompositeSettingsComponent;
   @ViewChild(ModelFeesComponent) private feesCard?: ModelFeesComponent;
+  @ViewChild(BlendVersionsComponent) private blendCard?: BlendVersionsComponent;
+  @ViewChild(UsedInBlendsComponent) private usedInBlendsCard?: UsedInBlendsComponent;
 
   private changed = false;
   private request?: Subscription;
@@ -83,6 +86,8 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
       accountCode: new UntypedFormControl('', [Validators.required, codeFormat]),
       accountName: new UntypedFormControl('', [Validators.required, Validators.maxLength(ACCOUNT_NAME_MAX_LENGTH)]),
       accountTypeId: new UntypedFormControl('', [Validators.required]),
+      /** '' for none; only offered when the type has sub-types, and set once, on create */
+      subTypeCode: new UntypedFormControl(''),
       styleId: new UntypedFormControl('', [Validators.required]),
       assetId: new UntypedFormControl('', [Validators.required]),
       regionId: new UntypedFormControl('', [Validators.required]),
@@ -101,6 +106,13 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
     // a composite needs an inception date and the other types don't
     this.subscriptions.add(this.form.get('accountTypeId')!.valueChanges
       .subscribe(() => this.form.get('perfInceptionDate')!.updateValueAndValidity()));
+    // a sub-type belongs to one type, so picking another type clears it
+    this.subscriptions.add(this.form.get('accountTypeId')!.valueChanges.subscribe(() => {
+      const subType = this.form.get('subTypeCode')!;
+      if (subType.value && !this.subTypeOptions.some(o => o.id === subType.value)) {
+        subType.setValue('');
+      }
+    }));
     this.check = new FormCheck(this.form, [
       ['codeFormat', 'Up to 20 capital letters, digits and _'],
       ['maxlength', `At most ${ACCOUNT_NAME_MAX_LENGTH} characters`],
@@ -157,6 +169,26 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
     return this.form?.get('accountTypeId')!.value;
   }
 
+  /** The form type's sub-types, plus the account's own when it isn't one a user can pick */
+  get subTypeOptions(): AccountOption[] {
+    const options = [...(this.accountTypes.find(t => t.id === this.formType)?.subTypes ?? [])];
+    const own = this.account?.subTypeCode;
+    if (own && !options.some(o => o.id === own)) {
+      options.push({id: own, name: own});
+    }
+    return options;
+  }
+
+  /** The Sub-type select: only for a type that has sub-types, or an account that has one */
+  get showSubType(): boolean {
+    return this.subTypeOptions.length > 0;
+  }
+
+  /** A blended benchmark, saved or about to be */
+  get isBlend(): boolean {
+    return (this.form?.get('subTypeCode')!.value ?? '') === BLEND_SUB_TYPE;
+  }
+
   get isComposite(): boolean {
     return this.formType === COMPOSITE_TYPE;
   }
@@ -184,6 +216,29 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
   /** The Member of card: for a saved Fund */
   get showMemberOf(): boolean {
     return !!this.account && this.account.accountTypeId === FUND_TYPE;
+  }
+
+  /** The Used in blends card: for a saved plain Index */
+  get showUsedInBlends(): boolean {
+    return !!this.account && this.account.accountTypeId === INDEX_TYPE && !this.account.subTypeCode;
+  }
+
+  /** Blend versions using this Index, from the Used in blends card; 0 until it has loaded */
+  usedInBlends = 0;
+
+  /** Turning off an Index that blends use is allowed, with a warning */
+  get warnInactiveInBlends(): boolean {
+    return this.showUsedInBlends && this.usedInBlends > 0 && !this.form.controls.active.value;
+  }
+
+  /** The Blend versions card: for a blend, saved or about to be */
+  get showBlend(): boolean {
+    return this.isBlend;
+  }
+
+  /** The blend's versions can be edited once the account is saved as a blend; 0 until then */
+  get blendAccountId(): number {
+    return this.account?.subTypeCode === BLEND_SUB_TYPE ? this.account.accountId : 0;
   }
 
   /** The GIPS settings and Model fees cards: for a saved Composite */
@@ -237,12 +292,17 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
 
   /** Puts an account (or a new one, for null) into the form, with nothing left to save */
   private show(account: AccountDetail | null): void {
+    if (account?.accountId !== this.account?.accountId) {
+      // the Used in blends card reports again for the new account
+      this.usedInBlends = 0;
+    }
     this.account = account;
     const value = account ?? NEW_ACCOUNT;
     this.form.reset({
       accountCode: value.accountCode,
       accountName: value.accountName,
       accountTypeId: value.accountTypeId,
+      subTypeCode: value.subTypeCode ?? '',
       styleId: value.styleId,
       assetId: value.assetId,
       regionId: value.regionId,
@@ -265,12 +325,15 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
     this.check.submitted = false;
   }
 
+  /** The type and sub-type are picked on create and never change */
   private updateTypeLock(): void {
-    const type = this.form.get('accountTypeId')!;
-    if (this.typeLockReason) {
-      type.disable({emitEvent: false});
-    } else {
-      type.enable({emitEvent: false});
+    for (const name of ['accountTypeId', 'subTypeCode']) {
+      const control = this.form.get(name)!;
+      if (this.typeLockReason) {
+        control.disable({emitEvent: false});
+      } else {
+        control.enable({emitEvent: false});
+      }
     }
   }
 
@@ -293,6 +356,8 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
       accountCode: (v.accountCode ?? '').trim(),
       accountName: (v.accountName ?? '').trim(),
       accountTypeId: v.accountTypeId,
+      // set on create only; null on update keeps the stored one
+      subTypeCode: this.account ? null : (v.subTypeCode || null),
       styleId: v.styleId,
       assetId: v.assetId,
       regionId: v.regionId,
@@ -333,6 +398,10 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
       this.load();
       this.settingsCard?.load();
       this.feesCard?.reload();
+      if (this.blendAccountId) {
+        this.blendCard?.load();
+      }
+      this.usedInBlendsCard?.load();
     }
   }
 
@@ -344,7 +413,7 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
   }
 
   private confirmDiscard(): boolean {
-    const dirty = this.form.dirty || !!this.settingsCard?.dirty || !!this.feesCard?.dirty;
+    const dirty = this.form.dirty || !!this.settingsCard?.dirty || !!this.feesCard?.dirty || !!this.blendCard?.dirty;
     return !dirty || window.confirm('Discard your changes to this account?');
   }
 }

@@ -1,0 +1,115 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="card" id="blendVersionsCard">
+  <div class="card-header">Blend versions
+    <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary ms-1" role="status"></span>
+  </div>
+  <div class="card-body">
+    <div *ngIf="!accountId" class="text-body-secondary small" id="blendSaveFirst">
+      Save the account as a Blended Benchmark first, then add its versions here.
+    </div>
+    <form (ngSubmit)="save()" *ngIf="accountId && blend as b" [formGroup]="form" id="blendVersions">
+      <div *ngIf="lockedThrough as through" class="alert alert-secondary py-2 small" id="blendLocked">
+        <i aria-hidden="true" class="bi bi-lock me-1"></i>Has returns up to {{ through | date: 'MM/dd/yyyy' }}: the frequency and
+        the versions starting by then can't change. Add a version starting after it instead.
+      </div>
+      <div class="row g-2 align-items-start mb-2">
+        <div class="col-auto">
+          <label class="form-label required" for="blendFrequency">Rebalances</label>
+          <select class="form-select" formControlName="rebalanceFrequency" id="blendFrequency">
+            <option *ngFor="let f of frequencies" [value]="f.id">{{ f.name }}</option>
+          </select>
+        </div>
+        <div class="col form-text blend-frequency-note">Back to the target weights every day, on the first day of each month,
+          or on the first day of each quarter, and whenever a new version starts.</div>
+      </div>
+
+      <div *ngIf="!versions.length" class="text-body-secondary small mb-2" id="blendNoVersions">No versions yet.</div>
+      <div *ngIf="submitted && form.controls.versions.hasError('sameStart')" class="small field-error mb-2" role="alert">
+        Two versions start on the same day.
+      </div>
+
+      <div *ngFor="let v of versions.controls; let i = index" [formGroup]="v" [class.locked]="isLocked(v)" class="blend-version">
+        <div class="d-flex align-items-start gap-2 mb-1">
+          <div>
+            <label [attr.for]="'blendStart' + i" class="form-label required">From</label>
+            <div class="input-group flex-nowrap date-input">
+              <input [attr.id]="'blendStart' + i" [class.is-invalid]="!!error(v.get('startDate'))" [matDatepicker]="startPicker"
+                     class="form-control" formControlName="startDate" placeholder="MM/DD/YYYY">
+              <mat-datepicker-toggle [for]="startPicker"></mat-datepicker-toggle>
+              <mat-datepicker #startPicker></mat-datepicker>
+            </div>
+            <div *ngIf="error(v.get('startDate')) as message" class="small field-error" role="alert">{{ message }}</div>
+          </div>
+          <div class="version-until form-text">
+            <ng-container *ngIf="endDate(v) as end; else inForce">to {{ end | date: 'MM/dd/yyyy' }}</ng-container>
+            <ng-template #inForce>in force</ng-template>
+          </div>
+          <div class="ms-auto version-actions">
+            <span *ngIf="isLocked(v)" class="text-body-secondary small"><i aria-hidden="true" class="bi bi-lock me-1"></i>Has returns</span>
+            <button (click)="removeVersion(i)" *ngIf="!isLocked(v)" [attr.aria-label]="'Remove the version ' + (i + 1)"
+                    class="btn btn-sm btn-link text-danger p-0" type="button">Remove</button>
+          </div>
+        </div>
+        <table class="table table-sm align-middle mb-1">
+          <thead>
+          <tr>
+            <th>Index</th>
+            <th class="num weight-col">Weight (%)</th>
+            <th class="remove-col"></th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr *ngFor="let r of rows(v).controls; let j = index" [formGroup]="r">
+            <td>
+              <app-minerva-auto-complete [inputId]="'blendIndex' + i + '_' + j" [invalid]="!!error(r.get('index'))"
+                                         [search]="findIndexes" formControlName="index" placeholder="Search Index">
+              </app-minerva-auto-complete>
+              <div *ngIf="error(r.get('index')) as message" class="small field-error" role="alert">{{ message }}</div>
+            </td>
+            <td>
+              <input [attr.aria-label]="'Weight of row ' + (j + 1)" [attr.id]="'blendWeight' + i + '_' + j"
+                     [class.is-invalid]="!!error(r.get('weight'))" autocomplete="off" class="form-control text-end"
+                     formControlName="weight" inputmode="decimal">
+              <div *ngIf="error(r.get('weight')) as message" class="small field-error" role="alert">{{ message }}</div>
+            </td>
+            <td>
+              <button (click)="removeRow(v, j)" *ngIf="!isLocked(v)" [attr.aria-label]="'Remove row ' + (j + 1)"
+                      class="btn btn-sm btn-link text-body-secondary p-0" type="button"><i aria-hidden="true" class="bi bi-x-lg"></i></button>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+        <div class="d-flex align-items-center">
+          <button (click)="addRow(v)" *ngIf="!isLocked(v)" class="btn btn-sm btn-link p-0" type="button">
+            <i aria-hidden="true" class="bi bi-plus-lg me-1"></i>Add Index</button>
+          <div *ngIf="(submitted || v.touched) && rows(v).hasError('sameIndex')" class="small field-error ms-2" role="alert">
+            An Index is listed twice.
+          </div>
+          <div [class.field-error]="!totalIsRight(v)" [class.text-body-secondary]="totalIsRight(v)" class="ms-auto small total">
+            Total {{ total(v) | number: '1.4-4' }}
+            <i *ngIf="totalIsRight(v)" aria-hidden="true" class="bi bi-check-lg text-success"></i>
+            <ng-container *ngIf="!totalIsRight(v)">· must be 100</ng-container>
+          </div>
+        </div>
+      </div>
+
+      <button (click)="addVersion()" class="btn btn-sm btn-outline-secondary" id="blendAddVersion" type="button">
+        <i aria-hidden="true" class="bi bi-plus-lg me-1"></i>Add version</button>
+
+      <div class="d-flex align-items-center gap-2 mt-3">
+        <div class="text-body-secondary small me-auto">
+          <ng-container *ngIf="b.updatedAt">Last saved {{ b.updatedAt | date: 'MM/dd/yyyy HH:mm' }}{{ b.updatedBy ? ' by ' + b.updatedBy : '' }}</ng-container>
+        </div>
+        <span *ngIf="savedNote && !form.dirty" class="text-success small" id="blendSavedNote" role="status">{{ savedNote }}</span>
+        <button [disabled]="!canSave" class="btn btn-primary" id="blendSave" type="submit">{{ saving ? 'Saving…' : 'Save versions' }}</button>
+      </div>
+    </form>
+    <div *ngIf="accountId && !blend && !loading" class="text-body-secondary small">The versions couldn't be loaded. Press Reload to try again.</div>
+  </div>
+</div>

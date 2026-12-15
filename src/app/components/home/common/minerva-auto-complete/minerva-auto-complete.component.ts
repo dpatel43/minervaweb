@@ -95,6 +95,15 @@ export class MinervaAutoCompleteComponent<T> implements OnInit, ControlValueAcce
     this.onTouched = onTouched;
   }
 
+  /** A disabled form control shows a disabled input: nothing can be typed or picked */
+  setDisabledState(disabled: boolean) {
+    if (disabled) {
+      this.searchResultCtrl.disable({emitEvent: false});
+    } else {
+      this.searchResultCtrl.enable({emitEvent: false});
+    }
+  }
+
   /** Leaving the input for the suggestions isn't leaving the field: that counts when the panel closes */
   onBlur() {
     if (!this.trigger?.panelOpen) {

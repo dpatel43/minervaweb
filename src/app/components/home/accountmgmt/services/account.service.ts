@@ -44,7 +44,11 @@ export class AccountService {
 
   findAccountTypes(): Observable<AccountOption[]> {
     return this.httpService.get('/api/accounts/types').pipe(
-      map((types: { accountTypeId: string, name: string }[]) => (types ?? []).map(t => ({id: t.accountTypeId, name: t.name}))));
+      map((types: { accountTypeId: string, name: string, subTypes?: { subTypeCode: string, name: string }[] }[]) =>
+        (types ?? []).map(t => ({
+          id: t.accountTypeId, name: t.name,
+          subTypes: (t.subTypes ?? []).map(st => ({id: st.subTypeCode, name: st.name}))
+        }))));
   }
 
   /** A TBLS_STATICCODE group as dropdown choices */
@@ -81,6 +85,17 @@ export class AccountService {
   /** Active Index accounts matching the text, as picker suggestions; only an Index can be a default benchmark */
   findIndexes(text: string): Observable<CacheResult<number>[]> {
     return this.suggest(text, INDEX_TYPE);
+  }
+
+  /**
+   * Active plain Index accounts matching the text, as picker suggestions: what a blend can hold. A blend can't hold
+   * another blend, nor itself (excludeId)
+   */
+  findPlainIndexes(text: string, excludeId = 0): Observable<CacheResult<number>[]> {
+    const search: AccountSearch = {text: text?.trim() || undefined, accountTypeId: INDEX_TYPE, status: 'active'};
+    return this.findAccounts(search, {page: 0, size: 20, sort: '', direction: ''}).pipe(
+      map(page => (page?.content ?? []).filter(a => !a.subTypeCode && a.accountId !== excludeId)
+        .map(a => ({id: a.accountId, displayValue: `${a.accountCode?.trim()} · ${a.accountName}`}))));
   }
 
   /** Composites matching the text, inactive ones too: their history is still reported */

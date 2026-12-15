@@ -62,11 +62,25 @@
                   <i aria-hidden="true" class="bi bi-lock me-1"></i>{{ reason }}
                 </div>
               </div>
+              <div *ngIf="showSubType" class="col-6 col-md-2">
+                <label class="form-label" for="accountSubType">Sub-type</label>
+                <select class="form-select" formControlName="subTypeCode" id="accountSubType">
+                  <option value="">None</option>
+                  <option *ngFor="let o of subTypeOptions" [value]="o.id">{{ o.name }}</option>
+                </select>
+                <div *ngIf="isNew && isBlend" class="form-text" id="blendNote">
+                  Made of other Indexes with weights; it gets no positions or transactions.
+                </div>
+              </div>
               <div class="col-6 col-md-2">
                 <label aria-hidden="true" class="form-label invisible d-block">Status</label>
                 <div class="form-check form-switch active-switch">
                   <input class="form-check-input" formControlName="active" id="accountActive" role="switch" type="checkbox">
                   <label class="form-check-label" for="accountActive">Active</label>
+                </div>
+                <div *ngIf="warnInactiveInBlends" class="form-text text-warning-emphasis" id="inactiveInBlends" role="status">
+                  <i aria-hidden="true" class="bi bi-exclamation-triangle me-1"></i>Used in {{ usedInBlends }} blend
+                  version{{ usedInBlends === 1 ? '' : 's' }}: they keep it, but it can't be picked for new ones.
                 </div>
               </div>
             </div>
@@ -185,7 +199,10 @@
         </div>
       </form>
 
-      <div *ngIf="showMembers || showMemberOf || showComposite" class="detail-side">
+      <div *ngIf="showMembers || showMemberOf || showComposite || showBlend || showUsedInBlends" class="detail-side">
+        <app-used-in-blends (openAccount)="openAccount($event)" (usedCount)="usedInBlends = $event" *ngIf="showUsedInBlends"
+                            [accountId]="account!.accountId"></app-used-in-blends>
+        <app-blend-versions *ngIf="showBlend" [accountId]="blendAccountId"></app-blend-versions>
         <app-account-members (memberCountChange)="onMemberCountChange($event)" *ngIf="showMembers" [accountId]="memberAccountId"
                              [memberCount]="account?.memberCount ?? 0"></app-account-members>
         <app-account-member-of (openAccount)="openAccount($event)" *ngIf="showMemberOf" [accountId]="account!.accountId">

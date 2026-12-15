@@ -39,6 +39,16 @@ describe('MinervaAutoCompleteComponent', () => {
     expect(changes).toEqual(['Growth Eq', null]);
   });
 
+  it('disables its input with the form control', () => {
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('input');
+    component.setDisabledState(true);
+    fixture.detectChanges();
+    expect(input.disabled).toBeTrue();
+    component.setDisabledState(false);
+    fixture.detectChanges();
+    expect(input.disabled).toBeFalse();
+  });
+
   it('reports touched when the input is left with no suggestions open', () => {
     const touched = jasmine.createSpy('touched');
     component.registerOnTouched(touched);

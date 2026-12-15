@@ -18,7 +18,7 @@ import {
 } from '../../../common/table-export/table-export';
 import {Page} from '../../../../models/page';
 import {
-  ASSET_CODE_GROUP, AccountOption, AccountPageRequest, AccountRow, AccountSearch, AccountStatus, REGION_CODE_GROUP,
+  ASSET_CODE_GROUP, AccountOption, BLEND_SUB_TYPE, AccountPageRequest, AccountRow, AccountSearch, AccountStatus, REGION_CODE_GROUP,
   STYLE_CODE_GROUP
 } from '../data/account';
 import {AccountService} from '../services/account.service';
@@ -26,7 +26,7 @@ import {AccountService} from '../services/account.service';
 export interface AccountColumn {
   key: keyof AccountRow;
   label: string;
-  kind: 'text' | 'status' | 'date' | 'datetime';
+  kind: 'text' | 'type' | 'status' | 'date' | 'datetime';
   width: number;
 }
 
@@ -34,7 +34,7 @@ export interface AccountColumn {
 export const ACCOUNT_COLUMNS: AccountColumn[] = [
   {key: 'accountCode', label: 'Code', kind: 'text', width: 130},
   {key: 'accountName', label: 'Name', kind: 'text', width: 240},
-  {key: 'accountTypeName', label: 'Type', kind: 'text', width: 110},
+  {key: 'accountTypeName', label: 'Type', kind: 'type', width: 130},
   {key: 'styleName', label: 'Style', kind: 'text', width: 90},
   {key: 'assetName', label: 'Asset type', kind: 'text', width: 100},
   {key: 'regionName', label: 'Region', kind: 'text', width: 110},
@@ -227,6 +227,11 @@ export class AccountListComponent implements OnInit, OnDestroy {
     return row[key];
   }
 
+  /** A short tag for the sub-type, to fit beside the type: "Blend" for a blended benchmark */
+  subTypeLabel(row: AccountRow): string {
+    return row.subTypeCode === BLEND_SUB_TYPE ? 'Blend' : (row.subTypeName ?? row.subTypeCode ?? '');
+  }
+
   statusLabel(row: AccountRow): string {
     return row.active ? 'Active' : 'Inactive';
   }
@@ -295,6 +300,9 @@ export class AccountListComponent implements OnInit, OnDestroy {
   private exportValue(row: AccountRow, key: keyof AccountRow): unknown {
     if (key === 'active') {
       return this.statusLabel(row);
+    }
+    if (key === 'accountTypeName' && row.subTypeName) {
+      return `${row.accountTypeName} (${row.subTypeName})`;
     }
     if (key === 'lastModifiedDate') {
       return row.lastModifiedDate ? formatDate(row.lastModifiedDate, 'yyyy-MM-dd HH:mm', this.locale) : '';

@@ -1,0 +1,47 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="card" id="usedInBlendsCard">
+  <div class="card-header">Used in blends <span class="text-body-secondary">({{ total | number }})</span>
+    <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary ms-1" role="status"></span>
+  </div>
+  <div class="card-body">
+    <table *ngIf="rows.length; else none" class="table table-sm table-hover align-middle used-in-blends-table">
+      <thead>
+      <tr>
+        <th scope="col">Blend</th>
+        <th scope="col">Name</th>
+        <th class="num pe-3" scope="col">Weight (%)</th>
+        <th scope="col">Start</th>
+        <th scope="col">End</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr *ngFor="let u of rows">
+        <td>
+          <a (click)="$event.preventDefault(); openAccount.emit(u.blendAccountId)" href="#" title="Open this blend">{{ u.blendCode || u.blendAccountId }}</a>
+          <span *ngIf="!u.blendActive" class="badge text-bg-secondary ms-1">Inactive</span>
+        </td>
+        <td class="text-truncate" [title]="u.blendName">{{ u.blendName }}</td>
+        <td class="num pe-3">{{ u.weightPct | number: '1.0-4' }}</td>
+        <td>{{ u.startDate | date: 'MM/dd/yyyy' }}</td>
+        <td>
+          <ng-container *ngIf="u.endDate; else inForce">{{ u.endDate | date: 'MM/dd/yyyy' }}</ng-container>
+          <ng-template #inForce><span class="text-body-secondary">In force</span></ng-template>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+    <mat-paginator (page)="onPage($event)" *ngIf="total > pageSizeOptions[0]" [length]="total" [pageIndex]="pageIndex"
+                   [pageSizeOptions]="pageSizeOptions" [pageSize]="pageSize" aria-label="Used in blends pages" showFirstLastButtons>
+    </mat-paginator>
+    <ng-template #none>
+      <div *ngIf="!loading" class="text-body-secondary small">No blended benchmark uses this Index.</div>
+    </ng-template>
+    <div class="form-text mt-2">The blended benchmarks with this Index in a version, and its weight there. Change them on the blend.</div>
+  </div>
+</div>

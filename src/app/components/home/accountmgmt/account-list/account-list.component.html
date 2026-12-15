@@ -89,6 +89,10 @@
           <th *matHeaderCellDef mat-header-cell mat-sort-header>{{ c.label }}</th>
           <td *matCellDef="let row" mat-cell>
             <ng-container [ngSwitch]="c.kind">
+              <ng-container *ngSwitchCase="'type'">
+                {{ row.accountTypeName }}
+                <span *ngIf="row.subTypeCode" [title]="row.subTypeName" class="badge sub-type-badge ms-1">{{ subTypeLabel(row) }}</span>
+              </ng-container>
               <ng-container *ngSwitchCase="'status'">
                 <span [class.text-body-secondary]="!row.active">{{ statusLabel(row) }}</span>
               </ng-container>

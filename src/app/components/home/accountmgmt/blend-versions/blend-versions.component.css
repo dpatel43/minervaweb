@@ -1,0 +1,45 @@
+.form-label.required::after {
+  content: ' *';
+  color: var(--bs-form-invalid-color);
+}
+
+.field-error {
+  color: var(--bs-form-invalid-color);
+  margin-top: 2px;
+  line-height: 1.2;
+}
+
+/* One dated version: a quiet box per version, newest first */
+.blend-version {
+  border: 1px solid var(--app-border);
+  border-radius: 4px;
+  padding: 8px;
+  margin-bottom: 8px;
+}
+
+/* A version with returns can't change: shown muted */
+.blend-version.locked {
+  background: var(--app-header-bg);
+}
+
+.version-until {
+  /* lines up with the date box under the label */
+  padding-top: 22px;
+  white-space: nowrap;
+}
+
+.blend-frequency-note {
+  padding-top: 18px;
+}
+
+.weight-col {
+  width: 110px;
+}
+
+.remove-col {
+  width: 24px;
+}
+
+.total {
+  white-space: nowrap;
+}
