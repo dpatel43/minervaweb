@@ -69,4 +69,20 @@ describe('MinervaAutoCompleteComponent', () => {
     expect(cache).not.toHaveBeenCalled();
     expect(component.filteredResults).toEqual([{id: 100010, displayValue: 'GROWTH · Growth Equity'}]);
   }));
+
+  it('shows a result\'s tag after its name in the list', fakeAsync(() => {
+    spyOn(TestBed.inject(CacheService), 'findResults').and.returnValue(of([
+      {id: 400120, displayValue: 'Blend 60/40', tag: 'Blend'}, {id: 100009, displayValue: 'SP500'}] as any));
+    component.cacheName = 'accountCache';
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('input');
+    input.dispatchEvent(new Event('focusin'));
+    input.value = 'ble';
+    input.dispatchEvent(new Event('input'));
+    tick(500);
+    fixture.detectChanges();
+
+    const options = Array.from(document.querySelectorAll('mat-option')).map(o => o.textContent!.trim().replace(/\s+/g, ' '));
+    expect(options).toEqual(['Blend 60/40Blend', 'SP500']);
+    expect(document.querySelectorAll('mat-option .picker-tag').length).toBe(1);
+  }));
 });

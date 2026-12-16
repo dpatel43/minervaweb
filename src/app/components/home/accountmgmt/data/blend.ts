@@ -65,3 +65,27 @@ export interface BlendUse {
   endDate: string | null;
   weightPct: number;
 }
+
+/** Why a blend rebalanced on a date */
+export type RebalanceReason = 'START' | 'NEW_VERSION' | 'SCHEDULED';
+
+/** One Index at a rebalance: weights in percent */
+export interface BlendRebalanceIndex {
+  indexAccountId: number;
+  indexCode: string;
+  indexName: string | null;
+  /** 0 for an Index the new version dropped */
+  targetPct: number;
+  /** null on the blend's first date */
+  driftedPct: number | null;
+}
+
+/** One rebalance of a blend (GET /api/blends/{accountId}/rebalances, newest first) */
+export interface BlendRebalance {
+  rebalanceDate: string;
+  reason: RebalanceReason;
+  versionStartDate: string | null;
+  /** In the blend's base currency, at the previous close (the notional on its first date) */
+  blendValue: number;
+  indexes: BlendRebalanceIndex[];
+}

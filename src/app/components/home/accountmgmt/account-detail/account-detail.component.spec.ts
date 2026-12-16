@@ -430,6 +430,28 @@ describe('AccountDetailComponent', () => {
     expect(uses).not.toHaveBeenCalled();
   });
 
+  it('has no default benchmark for a blend, and removes one stored before', () => {
+    spyOn(TestBed.inject(BlendService), 'findBlend').and.returnValue(
+      of({rebalanceFrequency: null, versions: [], version: null, lockedThrough: null}));
+    create(0);
+    component.form.patchValue({accountTypeId: 'INDEX', defaultBenchmark: {id: 100010, displayValue: 'GROWTH'}});
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#defaultBenchmark')).not.toBeNull();
+    component.form.patchValue({subTypeCode: 'BLEND'});
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#defaultBenchmark')).toBeNull();
+    expect(component.form.value.defaultBenchmark).toBeNull();
+
+    find.and.returnValue(of({...sp500, subTypeCode: 'BLEND', defaultBenchmarkId: 100010, defaultBenchmarkName: 'Growth'}));
+    create(100009);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#defaultBenchmark')).toBeNull();
+    component.form.patchValue({accountName: 'Renamed'});
+    component.form.markAsDirty();
+    component.save();
+    expect(save.calls.mostRecent().args[0].defaultBenchmarkId).toBe(0);
+  });
+
   it('shows the Blend versions card for a blend, asking to save a new one first', () => {
     const findBlend = spyOn(TestBed.inject(BlendService), 'findBlend').and.returnValue(
       of({rebalanceFrequency: null, versions: [], version: null, lockedThrough: null}));

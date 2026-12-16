@@ -1,0 +1,66 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="card" id="blendRebalancesCard">
+  <div class="card-header">Rebalances <span class="text-body-secondary">({{ total | number }})</span>
+    <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary ms-1" role="status"></span>
+    <button (click)="load()" [disabled]="loading" class="btn btn-sm btn-link float-end p-0" title="Reload" type="button">
+      <i class="bi bi-arrow-clockwise"></i>
+    </button>
+  </div>
+  <div class="card-body">
+    <table *ngIf="rows.length; else none" class="table table-sm align-middle blend-rebalances-table">
+      <thead>
+      <tr>
+        <th scope="col">Date</th>
+        <th scope="col">Why</th>
+        <th class="num pe-3" scope="col">Blend value</th>
+        <th scope="col">Index</th>
+        <th class="num" scope="col">Drifted (%)</th>
+        <th class="num" scope="col">Target (%)</th>
+        <th class="num pe-3" scope="col">Change</th>
+      </tr>
+      </thead>
+      <tbody>
+      <ng-container *ngFor="let r of rows">
+        <tr *ngFor="let ix of r.indexes; let first = first" [class.rebalance-first]="first">
+          <ng-container *ngIf="first">
+            <td [attr.rowspan]="r.indexes.length">{{ r.rebalanceDate | date: 'MM/dd/yyyy' }}</td>
+            <td [attr.rowspan]="r.indexes.length">
+              <span [class.text-bg-primary]="r.reason === 'NEW_VERSION'" [class.text-bg-secondary]="r.reason !== 'NEW_VERSION'"
+                    class="badge">{{ reasonLabels[r.reason] }}</span>
+              <div *ngIf="r.reason === 'NEW_VERSION' && r.versionStartDate" class="text-body-secondary">
+                from {{ r.versionStartDate | date: 'MM/dd/yyyy' }}
+              </div>
+            </td>
+            <td [attr.rowspan]="r.indexes.length" class="num pe-3">{{ r.blendValue | number: '1.2-2' }}</td>
+          </ng-container>
+          <td [title]="ix.indexName || ''">{{ ix.indexCode }}</td>
+          <td class="num">
+            <ng-container *ngIf="ix.driftedPct != null; else dash">{{ ix.driftedPct | number: '1.4-4' }}</ng-container>
+          </td>
+          <td class="num">{{ ix.targetPct | number: '1.0-4' }}</td>
+          <td class="num pe-3">
+            <ng-container *ngIf="ix.driftedPct != null; else dash">
+              <span [class.negative]="change(ix.driftedPct, ix.targetPct)! < 0">{{ changeText(ix.driftedPct, ix.targetPct) }}</span>
+            </ng-container>
+          </td>
+        </tr>
+      </ng-container>
+      </tbody>
+    </table>
+    <ng-template #dash><span class="text-body-secondary">–</span></ng-template>
+    <mat-paginator (page)="onPage($event)" *ngIf="total > pageSizeOptions[0]" [length]="total" [pageIndex]="pageIndex"
+                   [pageSizeOptions]="pageSizeOptions" [pageSize]="pageSize" aria-label="Rebalance pages" showFirstLastButtons>
+    </mat-paginator>
+    <ng-template #none>
+      <div *ngIf="!loading" class="text-body-secondary small">No rebalances yet: they are logged when the blend's daily returns run.</div>
+    </ng-template>
+    <div class="form-text mt-2">Each rebalance sets the Indexes back to their target weights. Drifted is the weight an Index had grown or
+      shrunk to since the one before; Change is in percentage points.</div>
+  </div>
+</div>
