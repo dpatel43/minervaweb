@@ -1,0 +1,17 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="wf-workspace">
+  <app-section-rail (select)="show($any($event))" [active]="section" [sections]="sections" [storageKey]="railCollapsedKey"
+                    label="Inbound workflow"></app-section-rail>
+
+  <div class="wf-section">
+    <app-workflow-runs [hidden]="section !== 'runs'"></app-workflow-runs>
+    <app-workflow-files (openRun)="openRun($event)" *ngIf="opened.has('files')" [hidden]="section !== 'files'"></app-workflow-files>
+    <app-workflow-settings (openRun)="openRun($event)" *ngIf="opened.has('settings')" [hidden]="section !== 'settings'"></app-workflow-settings>
+  </div>
+</div>

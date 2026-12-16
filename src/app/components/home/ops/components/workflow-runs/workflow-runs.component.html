@@ -1,0 +1,137 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<app-workflow-run-detail (back)="closeRun()" *ngIf="openRunId !== null" [runId]="openRunId"></app-workflow-run-detail>
+
+<div *ngIf="openRunId === null" class="report-page">
+  <div class="tiles">
+    <div class="card tile">
+      <div class="tile-label">Running now</div>
+      <ng-container *ngIf="summary?.activeRun as active; else idle">
+        <button (click)="open(active.runId)" class="btn btn-link p-0 tile-value" type="button">{{ active.batchName }}</button>
+        <div class="tile-note">{{ progressLabel(active) }}<span *ngIf="active.accountsTotal"> · {{ active.accountsDone | number }}
+          of {{ active.accountsTotal | number }} accounts</span></div>
+      </ng-container>
+      <ng-template #idle>
+        <div class="tile-value text-body-secondary">None</div>
+        <div class="tile-note">{{ summary?.queued ? (summary?.queued + ' queued') : 'Nothing queued' }}</div>
+      </ng-template>
+    </div>
+    <div class="card tile">
+      <div class="tile-label">Succeeded, last 7 days</div>
+      <div class="tile-value">{{ summary?.succeededLast7Days ?? '–' }}</div>
+      <div class="tile-note">Every line loaded and every account recalculated</div>
+    </div>
+    <div class="card tile">
+      <div class="tile-label">Partial or failed, last 7 days</div>
+      <div [class.text-warning-emphasis]="summary?.partialOrFailedLast7Days" class="tile-value">{{ summary?.partialOrFailedLast7Days ?? '–' }}</div>
+      <div class="tile-note">Open one to see what was rejected or failed</div>
+    </div>
+    <div class="card tile">
+      <div class="tile-label">FTP polling</div>
+      <ng-container *ngIf="summary?.pollEnabled; else pollOff">
+        <div class="tile-value">{{ summary?.nextPollAt ? (time(summary?.nextPollAt ?? null)) : 'Soon' }}</div>
+        <div class="tile-note">Every {{ summary?.pollIntervalMinutes }} min · {{ summary?.pollFolder }}</div>
+      </ng-container>
+      <ng-template #pollOff>
+        <div class="tile-value text-body-secondary">Off</div>
+        <div class="tile-note">Batches come by upload only; turn polling on in Settings</div>
+      </ng-template>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body filter-bar d-flex flex-wrap align-items-end gap-3">
+      <div>
+        <label class="form-label" for="wfStatus">Status</label>
+        <select (change)="applyFilters()" [(ngModel)]="status" class="form-select form-select-sm filter-field-sm" id="wfStatus">
+          <option *ngFor="let s of statusFilters" [value]="s.value">{{ s.label }}</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label" for="wfFrom">Received from</label>
+        <input (change)="applyFilters()" [(ngModel)]="from" class="form-control form-control-sm filter-field-sm" id="wfFrom" type="date">
+      </div>
+      <div>
+        <label class="form-label" for="wfTo">To</label>
+        <input (change)="applyFilters()" [(ngModel)]="to" class="form-control form-control-sm filter-field-sm" id="wfTo" type="date">
+      </div>
+      <div class="filter-action">
+        <button (click)="clearFilters()" *ngIf="status || from || to" class="btn btn-sm btn-link" type="button">Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card results-card">
+    <div class="card-header results-toolbar">
+      <span class="fw-medium">Runs</span>
+      <span class="text-body-secondary">{{ total | number }} · newest first · click a run to open it</span>
+      <span *ngIf="anyActive" class="text-body-secondary">
+        <span aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>Updating
+      </span>
+      <span *ngIf="error" class="text-danger" role="alert">{{ error }}</span>
+      <div class="ms-auto">
+        <button (click)="refresh()" [disabled]="loading" aria-label="Refresh runs" class="btn btn-sm toolbar-icon-btn" title="Refresh"
+                type="button">
+          <i [class.spin]="loading" aria-hidden="true" class="bi bi-arrow-clockwise"></i>
+        </button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div *ngIf="loaded && !runs.length" class="text-body-secondary empty">
+        {{ status || from || to ? 'No run matches the filters.' : 'No batch received yet. Upload one under Files, or turn FTP polling on in Settings.' }}
+      </div>
+      <table *ngIf="runs.length" class="table table-sm table-hover runs-table mb-0">
+        <thead>
+        <tr>
+          <th>Run</th>
+          <th>Batch</th>
+          <th>Received</th>
+          <th>Status</th>
+          <th>Progress</th>
+          <th class="num" title="Lines loaded and rejected">Lines</th>
+          <th class="num" title="Accounts recalculated: done of all, failed">Accounts</th>
+          <th class="num">Blends / FoF</th>
+          <th class="num">Composites</th>
+          <th class="num">Duration</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr (click)="open(run.runId)" (keydown.enter)="open(run.runId)" *ngFor="let run of runs; trackBy: trackRun" class="run-row"
+            tabindex="0">
+          <td class="text-nowrap fw-medium">WF-{{ run.runId }}</td>
+          <td class="text-nowrap">{{ run.batchName }} <span class="text-body-secondary small">{{ run.source === 'FTP' ? 'FTP' : 'upload' }}</span></td>
+          <td class="text-nowrap">{{ time(run.createdAt) }}</td>
+          <td class="text-nowrap">
+            <span [ngClass]="statusBadge(run.status)" class="badge">{{ run.cancelRequested && isActive(run) ? 'Cancelling' : statusLabels[run.status] }}</span>
+            <span *ngIf="run.roundNo > 1" class="text-body-secondary small ms-1" title="Failed accounts were retried">round {{ run.roundNo }}</span>
+          </td>
+          <td class="progress-col">
+            <div class="run-progress">
+              <div *ngIf="isActive(run)" [attr.aria-valuenow]="percent(run)" aria-label="Steps done" aria-valuemax="100" aria-valuemin="0"
+                   class="progress" role="progressbar">
+                <div [style.width.%]="percent(run)" class="progress-bar"></div>
+              </div>
+              <span class="text-nowrap">{{ progressLabel(run) }}</span>
+            </div>
+            <div *ngIf="run.errorMessage && !isActive(run)" [class.text-danger]="run.status === 'FAILED'" [title]="run.errorMessage" class="run-note">{{ run.errorMessage }}</div>
+          </td>
+          <td class="num">{{ run.rowsLoaded | number }}<span *ngIf="run.rowsRejected" class="text-danger"> / {{ run.rowsRejected | number }}</span></td>
+          <td class="num">{{ run.accountsDone | number }} / {{ run.accountsTotal | number }}<span *ngIf="run.accountsFailed" class="text-danger">
+            · {{ run.accountsFailed | number }} failed</span></td>
+          <td class="num">{{ run.blends | number }} / {{ run.fundsOfFunds | number }}</td>
+          <td class="num">{{ run.composites | number }}</td>
+          <td class="num">{{ duration(run.startedAt, run.finishedAt) }}</td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+    <mat-paginator (page)="onPage($event)" *ngIf="total > pageSizeOptions[0]" [length]="total" [pageIndex]="pageIndex"
+                   [pageSizeOptions]="pageSizeOptions" [pageSize]="pageSize" aria-label="Run pages" showFirstLastButtons>
+    </mat-paginator>
+  </div>
+</div>

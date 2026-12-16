@@ -1,0 +1,138 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="settings-page">
+  <div *ngIf="error" class="alert alert-danger py-2" role="alert">{{ error }}</div>
+
+  <ng-container *ngIf="form">
+    <div class="card">
+      <div class="card-header results-toolbar">
+        <span class="fw-medium">Workflow settings</span>
+        <span *ngIf="saved && !dirty" class="text-success small"><i aria-hidden="true" class="bi bi-check-lg"></i> Saved</span>
+        <div class="ms-auto d-flex gap-2">
+          <button (click)="discard()" [disabled]="!dirty || saving" class="btn btn-sm btn-outline-secondary" type="button">Discard</button>
+          <button (click)="save()" [disabled]="!dirty || saving" class="btn btn-sm btn-primary" type="button">
+            <span *ngIf="saving" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>Save
+          </button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div *ngIf="saveError" class="alert alert-danger py-2" role="alert">{{ saveError }}</div>
+        <div class="settings-grid">
+          <section>
+            <h3 class="section-title">FTP folder</h3>
+            <div class="mb-2">
+              <label class="form-label" for="wfHost">Host</label>
+              <input [(ngModel)]="form.sftpHost" class="form-control form-control-sm" id="wfHost" placeholder="sftp.example.com">
+            </div>
+            <div class="d-flex gap-2 mb-2">
+              <div class="port">
+                <label class="form-label" for="wfPort">Port</label>
+                <input [(ngModel)]="form.sftpPort" class="form-control form-control-sm" id="wfPort" max="65535" min="1" type="number">
+              </div>
+              <div class="flex-grow-1">
+                <label class="form-label" for="wfFolder">Folder</label>
+                <input [(ngModel)]="form.sftpFolder" class="form-control form-control-sm" id="wfFolder" placeholder="/inbound">
+              </div>
+            </div>
+            <div class="mb-2">
+              <span class="form-label d-block">Sign-in</span>
+              <span *ngIf="form.credentialsConfigured; else noCredentials">
+                <i aria-hidden="true" class="bi bi-shield-lock text-success"></i> User <code>{{ form.sftpUser }}</code>, from the deployment's secret
+              </span>
+              <ng-template #noCredentials>
+                <span class="text-warning-emphasis"><i aria-hidden="true" class="bi bi-shield-exclamation"></i>
+                  Not set: the deployment gives the FTP user and its password or key (workflowSftpUser, workflowSftpPassword or workflowSftpPrivateKey)</span>
+              </ng-template>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <button (click)="testConnection()" [disabled]="testing || dirty" class="btn btn-sm btn-outline-secondary"
+                      [title]="dirty ? 'Save first' : 'Signs in and lists the folder'" type="button">
+                <span *ngIf="testing" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>Test connection
+              </button>
+              <button (click)="pollNow()" [disabled]="polling || dirty" class="btn btn-sm btn-outline-secondary"
+                      title="Picks up the batches that are ready now" type="button">
+                <span *ngIf="polling" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>Poll now
+              </button>
+              <span *ngIf="test" [class.text-danger]="!test.ok" [class.text-success]="test.ok" class="small">{{ test.message }}</span>
+              <span *ngIf="testError" class="small text-danger">{{ testError }}</span>
+              <span *ngIf="pollMessage" class="small">{{ pollMessage }}</span>
+            </div>
+          </section>
+
+          <section>
+            <h3 class="section-title">Schedule and rules</h3>
+            <div class="form-check form-switch mb-2">
+              <input [(ngModel)]="form.pollEnabled" class="form-check-input" id="wfPoll" role="switch" type="checkbox">
+              <label class="form-check-label" for="wfPoll">Poll the folder automatically</label>
+            </div>
+            <div class="mb-2">
+              <label class="form-label" for="wfInterval">Poll every</label>
+              <select [(ngModel)]="form.pollIntervalMinutes" [disabled]="!form.pollEnabled" class="form-select form-select-sm interval" id="wfInterval">
+                <option *ngFor="let minutes of intervals" [ngValue]="minutes">{{ intervalLabel(minutes) }}</option>
+              </select>
+              <div class="form-text">A batch is ready when its <code>&lt;batch&gt;.done</code> file has arrived next to its CSV files.</div>
+            </div>
+            <fieldset class="mb-2">
+              <legend class="form-label">If some accounts fail</legend>
+              <div class="form-check">
+                <input [(ngModel)]="form.failureRule" class="form-check-input" id="wfContinue" name="failureRule" type="radio" value="CONTINUE">
+                <label class="form-check-label" for="wfContinue">Still run blends, funds of funds and composites (the run ends Partial)</label>
+              </div>
+              <div class="form-check">
+                <input [(ngModel)]="form.failureRule" class="form-check-input" id="wfStop" name="failureRule" type="radio" value="STOP">
+                <label class="form-check-label" for="wfStop">Stop before them (the run ends Failed)</label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend class="form-label">Monthly results for months that are over</legend>
+              <div class="form-check">
+                <input [(ngModel)]="form.monthRuns" class="form-check-input" id="wfMonthWorkflow" name="monthRuns" type="radio" value="WORKFLOW">
+                <label class="form-check-label" for="wfMonthWorkflow">Run them in the workflow, after each account's daily run</label>
+              </div>
+              <div class="form-check">
+                <input [(ngModel)]="form.monthRuns" class="form-check-input" id="wfMonthManual" name="monthRuns" type="radio" value="MANUAL">
+                <label class="form-check-label" for="wfMonthManual">Leave them to the month-end run (composites are then skipped too)</label>
+              </div>
+            </fieldset>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header results-toolbar">
+        <span class="fw-medium">File types · loaded in this order</span>
+        <span class="text-body-secondary small">Column names in any order and letter case; other columns are ignored. Dates are YYYY-MM-DD.</span>
+      </div>
+      <div class="card-body p-0 table-wrap">
+        <table class="table table-sm mb-0">
+          <thead>
+          <tr>
+            <th class="num">Order</th>
+            <th>Holds</th>
+            <th>File name</th>
+            <th>Required columns</th>
+            <th>Optional columns</th>
+            <th>How it loads</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr *ngFor="let type of fileTypes">
+            <td class="num">{{ type.order }}</td>
+            <td class="text-nowrap">{{ type.label }}</td>
+            <td class="text-nowrap"><code>{{ type.filePattern }}</code></td>
+            <td class="columns"><code>{{ type.requiredColumns.join(', ') }}</code></td>
+            <td class="columns"><code>{{ type.optionalColumns.join(', ') }}</code></td>
+            <td class="rule">{{ type.rule }}</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-container>
+</div>

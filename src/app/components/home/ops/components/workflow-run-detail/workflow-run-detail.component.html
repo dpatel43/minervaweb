@@ -1,0 +1,172 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="detail-page">
+  <div class="d-flex align-items-center gap-2">
+    <button (click)="back.emit()" class="btn btn-sm btn-link px-0" type="button"><i aria-hidden="true" class="bi bi-arrow-left"></i> Runs</button>
+  </div>
+
+  <div *ngIf="error && !detail" class="alert alert-danger py-2" role="alert">{{ error }}</div>
+
+  <ng-container *ngIf="detail && run as r">
+    <div class="card">
+      <div class="card-body run-head">
+        <div>
+          <h2 class="run-title">WF-{{ r.runId }} · {{ r.batchName }}
+            <span [ngClass]="statusBadge(r.status)" class="badge align-middle">{{ r.cancelRequested && active ? 'Cancelling' : runLabels[r.status] }}</span>
+            <span *ngIf="r.roundNo > 1" class="badge text-bg-light align-middle" title="Failed accounts were run again">Round {{ r.roundNo }}</span>
+          </h2>
+          <div class="text-body-secondary small">
+            Received {{ time(r.createdAt) }}<span *ngIf="r.startedAt"> · started {{ time(r.startedAt) }}</span><span
+            *ngIf="r.finishedAt"> · finished {{ time(r.finishedAt) }} ({{ duration(r.startedAt, r.finishedAt) }})</span>
+            · {{ r.source === 'FTP' ? 'from the FTP folder' : 'uploaded' }}<span *ngIf="r.traceId"> · trace {{ r.traceId }}</span>
+          </div>
+          <div *ngIf="r.errorMessage" class="run-message" [class.text-danger]="r.status === 'FAILED'">{{ r.errorMessage }}</div>
+        </div>
+        <div class="run-actions">
+          <span *ngIf="active" class="text-body-secondary small"><span aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>Updating</span>
+          <button (click)="retry()" *ngIf="detail.canRetry" [disabled]="busy" class="btn btn-sm btn-primary"
+                  title="Runs the failed accounts again, from the earliest step that had one" type="button">
+            Retry{{ detail.run.accountsFailed ? ' ' + detail.run.accountsFailed + ' failed' : '' }}
+          </button>
+          <button (click)="downloadRunRejects()" *ngIf="r.rowsRejected" class="btn btn-sm btn-outline-secondary" type="button">
+            <i aria-hidden="true" class="bi bi-download"></i> Rejected lines
+          </button>
+          <button (click)="cancel()" *ngIf="detail.canCancel && !r.cancelRequested" [disabled]="busy" class="btn btn-sm btn-outline-danger"
+                  title="Stops before the next step; jobs already submitted carry on" type="button">Cancel
+          </button>
+        </div>
+      </div>
+      <div *ngIf="actionError" class="alert alert-danger py-2 mx-3" role="alert">{{ actionError }}</div>
+    </div>
+
+    <div class="steps">
+      <div *ngFor="let step of detail.steps" [class.current]="step.code === r.currentStep && active" class="card step">
+        <div class="step-head">
+          <i [ngClass]="stepIcon(step)" aria-hidden="true" class="bi"></i>
+          <span class="fw-medium">{{ stepNumber(step) }} · {{ step.label }}</span>
+        </div>
+        <div class="step-status">{{ stepStatusLabel(step) }}</div>
+        <div *ngIf="step.summary" [title]="step.summary" class="step-summary">{{ step.summary }}</div>
+        <div *ngIf="step.startedAt" class="step-time">{{ time(step.startedAt) }}<span *ngIf="step.finishedAt"> – {{ time(step.finishedAt) }}</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header results-toolbar">
+        <span class="fw-medium">Files · loaded in this order</span>
+        <span class="text-body-secondary">{{ r.rowsLoaded | number }} lines loaded, {{ r.rowsRejected | number }} rejected</span>
+      </div>
+      <div class="card-body p-0 table-wrap">
+        <table class="table table-sm mb-0">
+          <thead>
+          <tr>
+            <th>File</th>
+            <th>Holds</th>
+            <th class="num">Size</th>
+            <th>State</th>
+            <th class="num">Lines</th>
+            <th class="num">Loaded</th>
+            <th class="num">Rejected</th>
+            <th>Note</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr *ngFor="let file of detail.files">
+            <td class="text-nowrap">{{ file.fileName }}</td>
+            <td class="text-nowrap">{{ file.entityLabel }}</td>
+            <td class="num">{{ fileSize(file.sizeBytes) }}</td>
+            <td><span [ngClass]="statusBadge(file.state)" class="badge">{{ file.state === 'DUPLICATE' ? 'Duplicate' : (file.state | titlecase) }}</span></td>
+            <td class="num">{{ file.rowsTotal | number }}</td>
+            <td class="num">{{ file.rowsLoaded | number }}</td>
+            <td class="num">
+              <button (click)="downloadFileRejects(file.fileId, file.fileName)" *ngIf="file.rowsRejected; else noRejects"
+                      class="btn btn-link btn-sm p-0 text-danger" title="Download this file's rejected lines" type="button">
+                {{ file.rowsRejected | number }}</button>
+              <ng-template #noRejects>0</ng-template>
+            </td>
+            <td [title]="file.errorMessage ?? ''" class="file-note">{{ file.errorMessage }}</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+      <div *ngIf="detail.rejectReasons.length" class="card-footer small text-body-secondary">
+        Top reasons: <span *ngFor="let reason of detail.rejectReasons; let last = last">{{ reason.name }} ({{ reason.count | number }}){{ last ? '' : ' · ' }}</span>
+      </div>
+    </div>
+
+    <div class="card accounts-card">
+      <div class="card-header results-toolbar flex-wrap">
+        <span class="fw-medium">Recalculated</span>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Kind of account">
+          <button (click)="pickLevel(tab.level)" *ngFor="let tab of levelTabs" [class.active]="tab.level === level"
+                  class="btn btn-outline-secondary" type="button">
+            {{ tab.label }} ({{ tab.total | number }}<span *ngIf="tab.failed" [class.text-danger]="tab.level !== level">, {{ tab.failed }} failed</span>)
+          </button>
+        </div>
+        <select (change)="pickStatus(accountStatus)" [(ngModel)]="accountStatus" aria-label="Status" class="form-select form-select-sm status-filter">
+          <option value="">Any status</option>
+          <option value="FAILED">Failed</option>
+          <option value="DONE">Done</option>
+          <option value="SKIPPED">Skipped</option>
+          <option value="PENDING">Waiting</option>
+          <option value="DAY">Daily run</option>
+          <option value="MONTH">Monthly run</option>
+          <option value="GIPS">Composite job</option>
+        </select>
+        <span *ngIf="accountsError" class="text-danger" role="alert">{{ accountsError }}</span>
+      </div>
+      <div class="card-body p-0 table-wrap">
+        <div *ngIf="!accounts.length" class="text-body-secondary empty">
+          {{ level || accountStatus ? 'None match.' : (r.currentStep === 'LOAD' && active ? 'Found once the files are loaded.' : 'No account changed.') }}
+        </div>
+        <table *ngIf="accounts.length" class="table table-sm mb-0">
+          <thead>
+          <tr>
+            <th>Account</th>
+            <th>Kind</th>
+            <th>Why</th>
+            <th>From</th>
+            <th>To</th>
+            <th>Status</th>
+            <th>Jobs</th>
+            <th>Error or note</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr *ngFor="let a of accounts; trackBy: trackAccount">
+            <td class="text-nowrap"><span class="fw-medium">{{ a.accountCode }}</span><span class="text-body-secondary small ms-2">{{ a.accountName }}</span></td>
+            <td class="text-nowrap">{{ levelLabels[a.level] }}</td>
+            <td class="text-nowrap">{{ a.reason }}</td>
+            <td class="text-nowrap">{{ a.fromDate }}</td>
+            <td class="text-nowrap">{{ a.toDate }}</td>
+            <td class="text-nowrap"><span [ngClass]="statusBadge(a.status)" class="badge">{{ accountLabels[a.status] }}</span>
+              <span *ngIf="a.roundNo > 1" class="text-body-secondary small ms-1">round {{ a.roundNo }}</span></td>
+            <td class="text-nowrap small" title="Job numbers on the Processor and GIPS screens">{{ jobs(a) }}</td>
+            <td [class.text-danger]="a.status === 'FAILED'" [title]="a.errorMessage ?? ''" class="account-error">{{ a.errorMessage }}</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+      <mat-paginator (page)="onAccountsPage($event)" *ngIf="accountsTotal > pageSizeOptions[0]" [length]="accountsTotal"
+                     [pageIndex]="accountsPage" [pageSizeOptions]="pageSizeOptions" [pageSize]="accountsSize" aria-label="Account pages"
+                     showFirstLastButtons></mat-paginator>
+    </div>
+
+    <div class="card">
+      <div class="card-header results-toolbar">
+        <span class="fw-medium">Log</span>
+        <button (click)="showAllEvents = !showAllEvents" *ngIf="detail.events.length > 8" class="btn btn-sm btn-link ms-auto" type="button">
+          {{ showAllEvents ? 'Show the latest' : 'Show all ' + detail.events.length }}
+        </button>
+      </div>
+      <ul class="list-unstyled events mb-0">
+        <li *ngFor="let event of events"><span class="event-time">{{ time(event.at) }}</span> {{ event.message }}</li>
+      </ul>
+    </div>
+  </ng-container>
+</div>

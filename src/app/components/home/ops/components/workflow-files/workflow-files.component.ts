@@ -1,0 +1,214 @@
+/*
+ *  Copyright (C) Minerva Systems, Inc - All Rights Reserved
+ *  * Unauthorized copying of this file, via any medium is strictly prohibited
+ *  * Proprietary and confidential.
+ *
+ */
+
+import {Component, EventEmitter, OnDestroy, OnInit, Output} from '@angular/core';
+import {PageEvent} from '@angular/material/paginator';
+import {Subject, Subscription} from 'rxjs';
+import {debounceTime, finalize} from 'rxjs/operators';
+import {apiErrorMessage} from '../../../../../services/api-error';
+import {downloadBlob} from '../../../../common/table-export/table-export';
+import {fileSize, statusBadge, WorkflowFile, WorkflowFileType, WorkflowRun} from '../../data/workflow';
+import {WorkflowService} from '../../services/workflow.service';
+
+/** The kinds of file by name prefix, to tell an upload what each chosen file is before it is sent */
+const PREFIXES: Record<string, string> = {
+  securities: 'Securities', accounts: 'Accounts', memberships: 'Fund of funds members', positions: 'Positions',
+  transactions: 'Transactions'
+};
+
+export function fileKind(name: string): string | null {
+  const match = /^([a-z]+)_.+\.csv$/i.exec(name.trim());
+  return match ? PREFIXES[match[1].toLowerCase()] ?? null : null;
+}
+
+/** The batch a file name says it belongs to: positions_20261216.csv → 20261216 */
+export function batchOf(name: string): string {
+  const match = /^[a-z]+_(.+)\.csv$/i.exec(name.trim());
+  return match ? match[1] : '';
+}
+
+/**
+ * Every file received, newest first, by state or name; and the upload of a batch by hand, which goes through the same
+ * checks and order as one from the FTP folder. An upload opens its run.
+ */
+@Component({
+  selector: 'app-workflow-files',
+  templateUrl: './workflow-files.component.html',
+  styleUrls: ['./workflow-files.component.css'],
+  standalone: false
+})
+export class WorkflowFilesComponent implements OnInit, OnDestroy {
+  /** An uploaded batch's run, or a file's run link */
+  @Output() openRun = new EventEmitter<WorkflowRun | number>();
+
+  readonly statusBadge = statusBadge;
+  readonly fileSize = fileSize;
+  readonly fileKind = fileKind;
+  readonly pageSizeOptions = [50, 100, 200];
+  readonly states = [
+    {value: '', label: 'All'}, {value: 'RECEIVED', label: 'Waiting to load'}, {value: 'LOADING', label: 'Loading'},
+    {value: 'LOADED', label: 'Loaded'}, {value: 'REJECTED', label: 'Rejected'}, {value: 'DUPLICATE', label: 'Duplicate'}
+  ];
+
+  // upload
+  chosen: File[] = [];
+  batchName = '';
+  dragging = false;
+  uploading = false;
+  uploadError: string | null = null;
+  fileTypes: WorkflowFileType[] = [];
+
+  // list
+  files: WorkflowFile[] = [];
+  total = 0;
+  pageIndex = 0;
+  pageSize = 50;
+  state = '';
+  text = '';
+  loading = false;
+  loaded = false;
+  error: string | null = null;
+
+  private readonly search = new Subject<void>();
+  private searchSub?: Subscription;
+  private load?: Subscription;
+
+  constructor(private workflowService: WorkflowService) {
+  }
+
+  ngOnInit(): void {
+    this.searchSub = this.search.pipe(debounceTime(300)).subscribe(() => this.applyFilters());
+    this.workflowService.fileTypes().subscribe({next: types => this.fileTypes = types ?? [], error: () => this.fileTypes = []});
+    this.refresh();
+  }
+
+  ngOnDestroy(): void {
+    this.searchSub?.unsubscribe();
+    this.load?.unsubscribe();
+  }
+
+  /** The chosen files that can't be one of a batch, by name */
+  get unknownFiles(): File[] {
+    return this.chosen.filter(file => !fileKind(file.name));
+  }
+
+  get canUpload(): boolean {
+    return this.chosen.length > 0 && !this.unknownFiles.length && !this.uploading;
+  }
+
+  choose(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.add(Array.from(input.files ?? []));
+    input.value = '';
+  }
+
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    this.dragging = true;
+  }
+
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.dragging = false;
+    this.add(Array.from(event.dataTransfer?.files ?? []));
+  }
+
+  remove(file: File): void {
+    this.chosen = this.chosen.filter(f => f !== file);
+  }
+
+  clearChosen(): void {
+    this.chosen = [];
+    this.batchName = '';
+    this.uploadError = null;
+  }
+
+  upload(): void {
+    if (!this.canUpload) {
+      return;
+    }
+    this.uploading = true;
+    this.uploadError = null;
+    this.workflowService.upload(this.batchName, this.chosen).pipe(finalize(() => this.uploading = false)).subscribe({
+      next: run => {
+        this.clearChosen();
+        this.refresh();
+        this.openRun.emit(run);
+      },
+      error: error => this.uploadError = apiErrorMessage(error)
+    });
+  }
+
+  onText(): void {
+    this.search.next();
+  }
+
+  applyFilters(): void {
+    this.pageIndex = 0;
+    this.refresh();
+  }
+
+  onPage(event: PageEvent): void {
+    this.pageIndex = event.pageIndex;
+    this.pageSize = event.pageSize;
+    this.refresh();
+  }
+
+  refresh(): void {
+    this.load?.unsubscribe();
+    this.loading = true;
+    this.load = this.workflowService.files(this.state || null, this.text, this.pageIndex, this.pageSize)
+      .pipe(finalize(() => this.loading = false))
+      .subscribe({
+        next: page => {
+          this.files = page.content ?? [];
+          this.total = page.totalElements ?? 0;
+          this.loaded = true;
+          this.error = null;
+        },
+        error: error => {
+          this.loaded = true;
+          this.error = apiErrorMessage(error);
+        }
+      });
+  }
+
+  downloadRejects(file: WorkflowFile): void {
+    this.workflowService.fileRejects(file.fileId).subscribe({
+      next: text => downloadBlob(new Blob([text], {type: 'text/csv;charset=utf-8'}), file.fileName.replace(/\.csv$/i, '') + '-rejected-lines.csv'),
+      error: error => this.error = apiErrorMessage(error)
+    });
+  }
+
+  stateLabel(file: WorkflowFile): string {
+    return this.states.find(s => s.value === file.state)?.label ?? file.state;
+  }
+
+  /** "16 Dec 17:01" */
+  time(iso: string | null): string {
+    if (!iso) {
+      return '';
+    }
+    const date = new Date(iso);
+    return date.toLocaleDateString('en-GB', {day: 'numeric', month: 'short'}) + ' '
+      + date.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
+  }
+
+  private add(files: File[]): void {
+    const names = new Set(this.chosen.map(f => f.name.toLowerCase()));
+    for (const file of files) {
+      if (!names.has(file.name.toLowerCase())) {
+        this.chosen = [...this.chosen, file];
+        names.add(file.name.toLowerCase());
+      }
+    }
+    if (!this.batchName && this.chosen.length) {
+      this.batchName = batchOf(this.chosen[0].name);
+    }
+    this.uploadError = null;
+  }
+}
