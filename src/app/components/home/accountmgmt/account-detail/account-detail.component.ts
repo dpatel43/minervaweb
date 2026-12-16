@@ -113,6 +113,12 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
         subType.setValue('');
       }
     }));
+    // a blend is a benchmark itself, so it has no default benchmark
+    this.subscriptions.add(this.form.get('subTypeCode')!.valueChanges.subscribe(subType => {
+      if (subType === BLEND_SUB_TYPE) {
+        this.form.get('defaultBenchmark')!.setValue(null);
+      }
+    }));
     this.check = new FormCheck(this.form, [
       ['codeFormat', 'Up to 20 capital letters, digits and _'],
       ['maxlength', `At most ${ACCOUNT_NAME_MAX_LENGTH} characters`],
@@ -365,7 +371,8 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
       currencyId: Number(v.currencyId) || 0,
       active: !!v.active,
       perfInceptionDate: v.perfInceptionDate ? formatDate(v.perfInceptionDate, 'yyyy-MM-dd', this.locale) : null,
-      defaultBenchmarkId: v.defaultBenchmark?.id ?? 0,
+      // a blend has none: 0 also removes one stored before
+      defaultBenchmarkId: this.isBlend ? 0 : (v.defaultBenchmark?.id ?? 0),
       // only a Fund shows these; any other type leaves them as stored
       discretionary: this.showFundFlags ? !!v.discretionary : null,
       feePaying: this.showFundFlags ? !!v.feePaying : null,

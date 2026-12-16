@@ -159,7 +159,7 @@
                   month that ends after it keeps its own start date. Leave it empty to save every date. Returns already saved
                   for earlier dates stay until they are deleted.</div></ng-template>
               </div>
-              <div class="col-12 col-md-5">
+              <div *ngIf="!isBlend" class="col-12 col-md-5">
                 <label class="form-label" for="defaultBenchmark">Default benchmark</label>
                 <app-minerva-auto-complete [invalid]="check.invalid('defaultBenchmark')" [search]="findIndexes"
                                            formControlName="defaultBenchmark" inputId="defaultBenchmark" placeholder="Search Index">
@@ -203,6 +203,7 @@
         <app-used-in-blends (openAccount)="openAccount($event)" (usedCount)="usedInBlends = $event" *ngIf="showUsedInBlends"
                             [accountId]="account!.accountId"></app-used-in-blends>
         <app-blend-versions *ngIf="showBlend" [accountId]="blendAccountId"></app-blend-versions>
+        <app-blend-rebalances *ngIf="showBlend" [accountId]="blendAccountId"></app-blend-rebalances>
         <app-account-members (memberCountChange)="onMemberCountChange($event)" *ngIf="showMembers" [accountId]="memberAccountId"
                              [memberCount]="account?.memberCount ?? 0"></app-account-members>
         <app-account-member-of (openAccount)="openAccount($event)" *ngIf="showMemberOf" [accountId]="account!.accountId">

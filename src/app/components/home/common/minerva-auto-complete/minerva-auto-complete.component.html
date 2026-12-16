@@ -4,7 +4,7 @@
   <mat-option *ngIf="isLoading" class="is-loading" disabled>Loading...</mat-option>
   <ng-container *ngIf="!isLoading">
     <mat-option *ngFor="let cacheResult of filteredResults" [value]="cacheResult">
-      {{ cacheResult.displayValue }}
+      {{ cacheResult.displayValue }}<span *ngIf="cacheResult.tag" class="badge text-bg-secondary ms-1 picker-tag">{{ cacheResult.tag }}</span>
     </mat-option>
   </ng-container>
 </mat-autocomplete>
