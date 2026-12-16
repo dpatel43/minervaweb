@@ -6,20 +6,14 @@
  */
 
 import {ChangeDetectorRef, Component, ViewChild} from '@angular/core';
+import {SectionLink} from '../../../../../common/section-rail/section-rail.component';
 import {DataQualityRule} from '../../../data/data-quality';
 import {DqRulesComponent} from '../../dq-rules/dq-rules.component';
 import {DataQualityComponent} from '../data-quality.component';
 
 export type DqSection = 'overview' | 'rules';
 
-export interface DqSectionLink {
-  section: DqSection;
-  name: string;
-  icon: string;
-  title: string;
-}
-
-export const DQ_SECTIONS: DqSectionLink[] = [
+export const DQ_SECTIONS: SectionLink<DqSection>[] = [
   {section: 'overview', name: 'Overview', icon: 'bi-speedometer2', title: 'Breaks, checks and their review'},
   {section: 'rules', name: 'Rules', icon: 'bi-sliders', title: 'The rules the checks apply'}
 ];
@@ -44,7 +38,7 @@ export class DqWorkspaceComponent {
   section: DqSection = 'overview';
   /** Rules is created on its first visit */
   rulesOpened = false;
-  railCollapsed = readCollapsed();
+  readonly railCollapsedKey = RAIL_COLLAPSED_KEY;
   /** Shown over the Rules section when a link couldn't open its rule */
   rulesNote = '';
 
@@ -64,15 +58,6 @@ export class DqWorkspaceComponent {
     this.section = section;
   }
 
-  toggleRail(): void {
-    this.railCollapsed = !this.railCollapsed;
-    try {
-      localStorage.setItem(RAIL_COLLAPSED_KEY, String(this.railCollapsed));
-    } catch {
-      // private mode: the choice lasts for this page only
-    }
-  }
-
   /** An Overview edit link: open the rule in Rules (created now if it wasn't yet) */
   editRule(ruleId: number): void {
     this.show('rules');
@@ -87,13 +72,5 @@ export class DqWorkspaceComponent {
   showBreaks(rule: DataQualityRule): void {
     this.show('overview');
     this.overview?.showRule(rule.ruleId, rule.frequency);
-  }
-}
-
-function readCollapsed(): boolean {
-  try {
-    return localStorage.getItem(RAIL_COLLAPSED_KEY) === 'true';
-  } catch {
-    return false;
   }
 }
