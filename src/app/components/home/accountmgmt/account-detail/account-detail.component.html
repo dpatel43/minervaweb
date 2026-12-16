@@ -27,191 +27,211 @@
     </div>
   </div>
 
-  <div class="detail-page">
-    <div class="detail-columns">
-      <!-- the account on the left; its members (fund of funds), memberships (Fund) or GIPS cards
-           (Composite) beside it on a wide screen, below on a narrow one.
-           Those cards are outside the account's form: they save on their own -->
-      <form (ngSubmit)="save()" [formGroup]="form" class="detail-main">
-        <div class="card">
-          <div class="card-header">Account</div>
-          <div class="card-body">
-            <div class="row g-3">
-              <div class="col-12 col-md-3">
-                <label class="form-label required" for="accountCode">Code</label>
-                <input (input)="onCodeInput($event)" [class.is-invalid]="check.invalid('accountCode')" autocomplete="off"
-                       class="form-control" formControlName="accountCode" id="accountCode" maxlength="20"
-                       [placeholder]="isNew ? 'e.g. GROWTH_EQ' : ''">
-                <div *ngIf="check.error('accountCode') as message" class="small field-error" role="alert">{{ message }}</div>
-                <div *ngIf="!isNew" class="form-text">Set when the account is created; feeds find the account by it.</div>
-              </div>
-              <div class="col-12 col-md-5">
-                <label class="form-label required" for="accountName">Name</label>
-                <input [class.is-invalid]="check.invalid('accountName')" [maxlength]="nameMaxLength" autocomplete="off"
-                       class="form-control" formControlName="accountName" id="accountName">
-                <div *ngIf="check.error('accountName') as message" class="small field-error" role="alert">{{ message }}</div>
-              </div>
-              <div class="col-6 col-md-2">
-                <label class="form-label required" for="accountTypeId">Type</label>
-                <select [class.is-invalid]="check.invalid('accountTypeId')" class="form-select" formControlName="accountTypeId"
-                        id="accountTypeId">
-                  <option *ngFor="let o of typeOptions" [value]="o.id">{{ o.name }}</option>
-                </select>
-                <div *ngIf="check.error('accountTypeId') as message" class="small field-error" role="alert">{{ message }}</div>
-                <div *ngIf="typeLockReason as reason" class="form-text" id="typeLock">
-                  <i aria-hidden="true" class="bi bi-lock me-1"></i>{{ reason }}
+  <div class="account-workspace">
+    <app-section-rail (select)="showSection($event)" [active]="shown" [sections]="sections" label="Account sections"
+                      storageKey="accountDetail.railCollapsed"></app-section-rail>
+
+    <div class="detail-page">
+      <div class="detail-columns">
+        <!-- the Account card on top, always shown; under it the section picked in the rail. Main and GIPS are part of the
+             account's form and save with the toolbar's Save; the other sections are outside it and save on their own.
+             Every section of the account's type is created with the account and hidden while another shows, so
+             switching keeps their edits -->
+        <form (ngSubmit)="save()" [formGroup]="form" class="account-form">
+          <div class="card account-card" id="accountCard">
+            <div class="card-header">Account</div>
+            <div class="card-body">
+              <div class="row g-3">
+                <div class="col-12 col-md-3">
+                  <label class="form-label required" for="accountCode">Code</label>
+                  <input (input)="onCodeInput($event)" [class.is-invalid]="check.invalid('accountCode')" autocomplete="off"
+                         class="form-control" formControlName="accountCode" id="accountCode" maxlength="20"
+                         [placeholder]="isNew ? 'e.g. GROWTH_EQ' : ''">
+                  <div *ngIf="check.error('accountCode') as message" class="small field-error" role="alert">{{ message }}</div>
+                  <div *ngIf="!isNew" class="form-text">Set when the account is created; feeds find the account by it.</div>
                 </div>
-              </div>
-              <div *ngIf="showSubType" class="col-6 col-md-2">
-                <label class="form-label" for="accountSubType">Sub-type</label>
-                <select class="form-select" formControlName="subTypeCode" id="accountSubType">
-                  <option value="">None</option>
-                  <option *ngFor="let o of subTypeOptions" [value]="o.id">{{ o.name }}</option>
-                </select>
-                <div *ngIf="isNew && isBlend" class="form-text" id="blendNote">
-                  Made of other Indexes with weights; it gets no positions or transactions.
+                <div class="col-12 col-md">
+                  <label class="form-label required" for="accountName">Name</label>
+                  <input [class.is-invalid]="check.invalid('accountName')" [maxlength]="nameMaxLength" autocomplete="off"
+                         class="form-control" formControlName="accountName" id="accountName">
+                  <div *ngIf="check.error('accountName') as message" class="small field-error" role="alert">{{ message }}</div>
                 </div>
-              </div>
-              <div class="col-6 col-md-2">
-                <label aria-hidden="true" class="form-label invisible d-block">Status</label>
-                <div class="form-check form-switch active-switch">
-                  <input class="form-check-input" formControlName="active" id="accountActive" role="switch" type="checkbox">
-                  <label class="form-check-label" for="accountActive">Active</label>
+                <div class="col-6 col-md-2">
+                  <label class="form-label required" for="accountTypeId">Type</label>
+                  <select [class.is-invalid]="check.invalid('accountTypeId')" class="form-select" formControlName="accountTypeId"
+                          id="accountTypeId">
+                    <option *ngFor="let o of typeOptions" [value]="o.id">{{ o.name }}</option>
+                  </select>
+                  <div *ngIf="check.error('accountTypeId') as message" class="small field-error" role="alert">{{ message }}</div>
+                  <div *ngIf="typeLockReason as reason" class="form-text" id="typeLock">
+                    <i aria-hidden="true" class="bi bi-lock me-1"></i>{{ reason }}
+                  </div>
                 </div>
-                <div *ngIf="warnInactiveInBlends" class="form-text text-warning-emphasis" id="inactiveInBlends" role="status">
-                  <i aria-hidden="true" class="bi bi-exclamation-triangle me-1"></i>Used in {{ usedInBlends }} blend
-                  version{{ usedInBlends === 1 ? '' : 's' }}: they keep it, but it can't be picked for new ones.
+                <div *ngIf="showSubType" class="col-6 col-md-2">
+                  <label class="form-label" for="accountSubType">Sub-type</label>
+                  <select class="form-select" formControlName="subTypeCode" id="accountSubType">
+                    <option value="">None</option>
+                    <option *ngFor="let o of subTypeOptions" [value]="o.id">{{ o.name }}</option>
+                  </select>
+                  <div *ngIf="isNew && isBlend" class="form-text" id="blendNote">
+                    Made of other Indexes with weights; it gets no positions or transactions.
+                  </div>
+                </div>
+                <div class="col-6 col-md-auto active-col">
+                  <label aria-hidden="true" class="form-label invisible d-block">Status</label>
+                  <div class="form-check form-switch active-switch">
+                    <input class="form-check-input" formControlName="active" id="accountActive" role="switch" type="checkbox">
+                    <label class="form-check-label" for="accountActive">Active</label>
+                  </div>
+                  <div *ngIf="warnInactiveInBlends" class="form-text text-warning-emphasis" id="inactiveInBlends" role="status">
+                    <i aria-hidden="true" class="bi bi-exclamation-triangle me-1"></i>Used in {{ usedInBlends }} blend
+                    version{{ usedInBlends === 1 ? '' : 's' }}: they keep it, but it can't be picked for new ones.
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <div class="card">
-          <div class="card-header">Classification</div>
-          <div class="card-body">
-            <div *ngIf="isComposite" class="form-text mt-0 mb-2" id="compositeRule">
-              Style, Asset type and Region are the composite's membership rule: it holds the discretionary Funds that have the
-              same ones. Default means any.
-            </div>
-            <div class="row g-3">
-              <div class="col-6 col-md-2">
-                <label class="form-label required" for="styleId">Style</label>
-                <select [class.is-invalid]="check.invalid('styleId')" class="form-select" formControlName="styleId" id="styleId">
-                  <option *ngFor="let o of styles" [value]="o.id">{{ o.name }}</option>
-                </select>
-                <div *ngIf="check.error('styleId') as message" class="small field-error" role="alert">{{ message }}</div>
-              </div>
-              <div class="col-6 col-md-2">
-                <label class="form-label required" for="assetId">Asset type</label>
-                <select [class.is-invalid]="check.invalid('assetId')" class="form-select" formControlName="assetId" id="assetId">
-                  <option *ngFor="let o of assets" [value]="o.id">{{ o.name }}</option>
-                </select>
-                <div *ngIf="check.error('assetId') as message" class="small field-error" role="alert">{{ message }}</div>
-              </div>
-              <div class="col-6 col-md-2">
-                <label class="form-label required" for="regionId">Region</label>
-                <select [class.is-invalid]="check.invalid('regionId')" class="form-select" formControlName="regionId" id="regionId">
-                  <option *ngFor="let o of regions" [value]="o.id">{{ o.name }}</option>
-                </select>
-                <div *ngIf="check.error('regionId') as message" class="small field-error" role="alert">{{ message }}</div>
-              </div>
-              <div class="col-6 col-md-2">
-                <label class="form-label required" for="returnTypeCode">Return type</label>
-                <select [class.is-invalid]="check.invalid('returnTypeCode')" class="form-select" formControlName="returnTypeCode"
-                        id="returnTypeCode">
-                  <option *ngFor="let o of returnTypes" [value]="o.id">{{ o.name }}</option>
-                </select>
-                <div *ngIf="check.error('returnTypeCode') as message" class="small field-error" role="alert">{{ message }}</div>
-              </div>
-              <div class="col-12 col-md-4">
-                <label class="form-label required" for="accountBaseCurrency">Base Currency</label>
-                <select [class.is-invalid]="check.invalid('currencyId')" class="form-select" formControlName="currencyId"
-                        id="accountBaseCurrency">
-                  <option [ngValue]="0" disabled>Pick a currency</option>
-                  <option *ngFor="let c of currencyOptions" [ngValue]="c.currencyId">{{ c.code ? c.code + ' - ' + c.name : c.name }}</option>
-                </select>
-                <div *ngIf="check.error('currencyId') as message" class="small field-error" role="alert">{{ message }}</div>
-                <div class="form-text">Positions, transactions and returns are in this currency.</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">Performance</div>
-          <div class="card-body">
-            <div class="row g-3">
-              <div class="col-12 col-md-3">
-                <label [class.required]="isComposite" class="form-label" for="perfInceptionDate">Perf inception date</label>
-                <div class="input-group flex-nowrap date-input">
-                  <input [class.is-invalid]="check.invalid('perfInceptionDate')" [matDatepicker]="inception" class="form-control"
-                         formControlName="perfInceptionDate" id="perfInceptionDate" placeholder="MM/DD/YYYY">
-                  <mat-datepicker-toggle [for]="inception"></mat-datepicker-toggle>
-                  <mat-datepicker #inception></mat-datepicker>
+          <div [hidden]="shown !== 'main'" class="detail-section" id="mainSection">
+            <div class="card">
+              <div class="card-header">Classification</div>
+              <div class="card-body">
+                <div *ngIf="isComposite" class="form-text mt-0 mb-2" id="compositeRule">
+                  Style, Asset type and Region are the composite's membership rule: it holds the discretionary Funds that have the
+                  same ones. Default means any.
                 </div>
-                <div *ngIf="check.error('perfInceptionDate') as message" class="small field-error" role="alert">{{ message }}</div>
-              </div>
-              <div class="col-12 col-md-9 d-flex align-items-end">
-                <div *ngIf="isComposite; else inceptionNote" class="form-text">The composite starts in this month: its members and
-                  returns are calculated from here on.</div>
-                <ng-template #inceptionNote><div class="form-text">Calculated returns are saved for days and periods that end on or after this date; a
-                  month that ends after it keeps its own start date. Leave it empty to save every date. Returns already saved
-                  for earlier dates stay until they are deleted.</div></ng-template>
-              </div>
-              <div *ngIf="!isBlend" class="col-12 col-md-5">
-                <label class="form-label" for="defaultBenchmark">Default benchmark</label>
-                <app-minerva-auto-complete [invalid]="check.invalid('defaultBenchmark')" [search]="findIndexes"
-                                           formControlName="defaultBenchmark" inputId="defaultBenchmark" placeholder="Search Index">
-                </app-minerva-auto-complete>
-                <div *ngIf="check.error('defaultBenchmark') as message" class="small field-error" role="alert">{{ message }}</div>
-                <div class="form-text">The Index this account is compared with. Clear it for none.</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div *ngIf="showFundFlags" class="card" id="gipsCard">
-          <div class="card-header">GIPS</div>
-          <div class="card-body">
-            <div class="row g-3">
-              <div class="col-6 col-md-4">
-                <div class="form-check form-switch">
-                  <input class="form-check-input" formControlName="discretionary" id="discretionary" role="switch" type="checkbox">
-                  <label class="form-check-label" for="discretionary">Discretionary</label>
-                </div>
-                <div class="form-text">Only discretionary Funds can be in a composite.</div>
-              </div>
-              <div class="col-6 col-md-3">
-                <div class="form-check form-switch">
-                  <input class="form-check-input" formControlName="feePaying" id="feePaying" role="switch" type="checkbox">
-                  <label class="form-check-label" for="feePaying">Fee-paying</label>
+                <div class="row g-3">
+                  <div class="col-6 col-md-2">
+                    <label class="form-label required" for="styleId">Style</label>
+                    <select [class.is-invalid]="check.invalid('styleId')" class="form-select" formControlName="styleId" id="styleId">
+                      <option *ngFor="let o of styles" [value]="o.id">{{ o.name }}</option>
+                    </select>
+                    <div *ngIf="check.error('styleId') as message" class="small field-error" role="alert">{{ message }}</div>
+                  </div>
+                  <div class="col-6 col-md-2">
+                    <label class="form-label required" for="assetId">Asset type</label>
+                    <select [class.is-invalid]="check.invalid('assetId')" class="form-select" formControlName="assetId" id="assetId">
+                      <option *ngFor="let o of assets" [value]="o.id">{{ o.name }}</option>
+                    </select>
+                    <div *ngIf="check.error('assetId') as message" class="small field-error" role="alert">{{ message }}</div>
+                  </div>
+                  <div class="col-6 col-md-2">
+                    <label class="form-label required" for="regionId">Region</label>
+                    <select [class.is-invalid]="check.invalid('regionId')" class="form-select" formControlName="regionId" id="regionId">
+                      <option *ngFor="let o of regions" [value]="o.id">{{ o.name }}</option>
+                    </select>
+                    <div *ngIf="check.error('regionId') as message" class="small field-error" role="alert">{{ message }}</div>
+                  </div>
+                  <div class="col-6 col-md-2">
+                    <label class="form-label required" for="returnTypeCode">Return type</label>
+                    <select [class.is-invalid]="check.invalid('returnTypeCode')" class="form-select" formControlName="returnTypeCode"
+                            id="returnTypeCode">
+                      <option *ngFor="let o of returnTypes" [value]="o.id">{{ o.name }}</option>
+                    </select>
+                    <div *ngIf="check.error('returnTypeCode') as message" class="small field-error" role="alert">{{ message }}</div>
+                  </div>
+                  <div class="col-12 col-md-4">
+                    <label class="form-label required" for="accountBaseCurrency">Base Currency</label>
+                    <select [class.is-invalid]="check.invalid('currencyId')" class="form-select" formControlName="currencyId"
+                            id="accountBaseCurrency">
+                      <option [ngValue]="0" disabled>Pick a currency</option>
+                      <option *ngFor="let c of currencyOptions" [ngValue]="c.currencyId">{{ c.code ? c.code + ' - ' + c.name : c.name }}</option>
+                    </select>
+                    <div *ngIf="check.error('currencyId') as message" class="small field-error" role="alert">{{ message }}</div>
+                    <div class="form-text">Positions, transactions and returns are in this currency.</div>
+                  </div>
                 </div>
               </div>
             </div>
+
+            <div class="card">
+              <div class="card-header">Performance</div>
+              <div class="card-body">
+                <div class="row g-3">
+                  <div class="col-12 col-md-3">
+                    <label [class.required]="isComposite" class="form-label" for="perfInceptionDate">Perf inception date</label>
+                    <div class="input-group flex-nowrap date-input">
+                      <input [class.is-invalid]="check.invalid('perfInceptionDate')" [matDatepicker]="inception" class="form-control"
+                             formControlName="perfInceptionDate" id="perfInceptionDate" placeholder="MM/DD/YYYY">
+                      <mat-datepicker-toggle [for]="inception"></mat-datepicker-toggle>
+                      <mat-datepicker #inception></mat-datepicker>
+                    </div>
+                    <div *ngIf="check.error('perfInceptionDate') as message" class="small field-error" role="alert">{{ message }}</div>
+                  </div>
+                  <div class="col-12 col-md-9 d-flex align-items-end">
+                    <div *ngIf="isComposite; else inceptionNote" class="form-text">The composite starts in this month: its members and
+                      returns are calculated from here on.</div>
+                    <ng-template #inceptionNote><div class="form-text">Calculated returns are saved for days and periods that end on or after this date; a
+                      month that ends after it keeps its own start date. Leave it empty to save every date. Returns already saved
+                      for earlier dates stay until they are deleted.</div></ng-template>
+                  </div>
+                  <div *ngIf="!isBlend" class="col-12 col-md-5">
+                    <label class="form-label" for="defaultBenchmark">Default benchmark</label>
+                    <app-minerva-auto-complete [invalid]="check.invalid('defaultBenchmark')" [search]="findIndexes"
+                                               formControlName="defaultBenchmark" inputId="defaultBenchmark" placeholder="Search Index">
+                    </app-minerva-auto-complete>
+                    <div *ngIf="check.error('defaultBenchmark') as message" class="small field-error" role="alert">{{ message }}</div>
+                    <div class="form-text">The Index this account is compared with. Clear it for none.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div *ngIf="account" class="text-body-secondary small record-note">
+              ID {{ account.accountId }}
+              <ng-container *ngIf="account.createDate"> · Created {{ account.createDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
+              <ng-container *ngIf="account.lastModifiedDate"> · Last modified {{ account.lastModifiedDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
+            </div>
           </div>
+
+          <div *ngIf="hasSection('gips')" [hidden]="shown !== 'gips'" class="detail-section" id="gipsSection">
+            <div class="card" id="gipsCard">
+              <div class="card-header">GIPS</div>
+              <div class="card-body">
+                <div class="row g-3">
+                  <div class="col-6 col-md-4">
+                    <div class="form-check form-switch">
+                      <input class="form-check-input" formControlName="discretionary" id="discretionary" role="switch" type="checkbox">
+                      <label class="form-check-label" for="discretionary">Discretionary</label>
+                    </div>
+                    <div class="form-text">Only discretionary Funds can be in a composite.</div>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <div class="form-check form-switch">
+                      <input class="form-check-input" formControlName="feePaying" id="feePaying" role="switch" type="checkbox">
+                      <label class="form-check-label" for="feePaying">Fee-paying</label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </form>
+
+        <div *ngIf="hasSection('fundOfFunds')" [hidden]="shown !== 'fundOfFunds'" class="detail-section" id="fundOfFundsSection">
+          <div *ngIf="showMembers" class="form-text section-note">Members save with the buttons on their rows, not with the toolbar's Save.</div>
+          <app-account-members (memberCountChange)="onMemberCountChange($event)" *ngIf="showMembers" [accountId]="memberAccountId"
+                               [memberCount]="account?.memberCount ?? 0"></app-account-members>
+          <app-account-member-of (openAccount)="openAccount($event)" *ngIf="showMemberOf" [accountId]="account!.accountId">
+          </app-account-member-of>
         </div>
 
-        <div *ngIf="account" class="text-body-secondary small record-note">
-          ID {{ account.accountId }}
-          <ng-container *ngIf="account.createDate"> · Created {{ account.createDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
-          <ng-container *ngIf="account.lastModifiedDate"> · Last modified {{ account.lastModifiedDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
-        </div>
-      </form>
-
-      <div *ngIf="showMembers || showMemberOf || showComposite || showBlend || showUsedInBlends" class="detail-side">
-        <app-used-in-blends (openAccount)="openAccount($event)" (usedCount)="usedInBlends = $event" *ngIf="showUsedInBlends"
-                            [accountId]="account!.accountId"></app-used-in-blends>
-        <app-blend-versions *ngIf="showBlend" [accountId]="blendAccountId"></app-blend-versions>
-        <app-blend-rebalances *ngIf="showBlend" [accountId]="blendAccountId"></app-blend-rebalances>
-        <app-account-members (memberCountChange)="onMemberCountChange($event)" *ngIf="showMembers" [accountId]="memberAccountId"
-                             [memberCount]="account?.memberCount ?? 0"></app-account-members>
-        <app-account-member-of (openAccount)="openAccount($event)" *ngIf="showMemberOf" [accountId]="account!.accountId">
-        </app-account-member-of>
-        <ng-container *ngIf="showComposite">
+        <div *ngIf="hasSection('composite')" [hidden]="shown !== 'composite'" class="detail-section" id="compositeSection">
+          <div class="form-text section-note">These cards save with their own buttons, not with the toolbar's Save.</div>
           <app-composite-settings [accountId]="account!.accountId" [currencyName]="account!.currencyName ?? ''"></app-composite-settings>
           <app-model-fees [accountId]="account!.accountId"></app-model-fees>
-        </ng-container>
+        </div>
+
+        <div *ngIf="hasSection('blend')" [hidden]="shown !== 'blend'" class="detail-section" id="blendSection">
+          <div class="form-text section-note">Versions save with Save versions, not with the toolbar's Save.</div>
+          <app-blend-versions [accountId]="blendAccountId"></app-blend-versions>
+          <app-blend-rebalances [accountId]="blendAccountId"></app-blend-rebalances>
+        </div>
+
+        <div *ngIf="hasSection('usedInBlends')" [hidden]="shown !== 'usedInBlends'" class="detail-section" id="usedInBlendsSection">
+          <app-used-in-blends (openAccount)="openAccount($event)" (usedCount)="usedInBlends = $event"
+                              [accountId]="account!.accountId"></app-used-in-blends>
+        </div>
       </div>
     </div>
   </div>
