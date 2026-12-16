@@ -6,22 +6,8 @@
   -->
 
 <div class="dq-workspace">
-  <nav [class.collapsed]="railCollapsed" aria-label="Data quality" class="card dq-rail">
-    <ul class="rail-links">
-      <li *ngFor="let s of sections">
-        <button (click)="show(s.section)" [attr.aria-current]="section === s.section ? 'page' : null"
-                [attr.aria-label]="railCollapsed ? s.name : null" [class.active]="section === s.section"
-                [title]="railCollapsed ? s.name + ': ' + s.title : s.title" class="rail-link" type="button">
-          <i [ngClass]="s.icon" aria-hidden="true" class="bi"></i><span *ngIf="!railCollapsed" class="rail-name">{{ s.name }}</span>
-        </button>
-      </li>
-    </ul>
-    <button (click)="toggleRail()" [attr.aria-expanded]="!railCollapsed" [title]="railCollapsed ? 'Show the section names' : 'Hide the section names'"
-            class="rail-link rail-toggle" type="button">
-      <i [ngClass]="railCollapsed ? 'bi-chevron-double-right' : 'bi-chevron-double-left'" aria-hidden="true" class="bi"></i>
-      <span *ngIf="!railCollapsed" class="rail-name">Collapse</span>
-    </button>
-  </nav>
+  <app-section-rail (select)="show($any($event))" [active]="section" [sections]="sections" [storageKey]="railCollapsedKey"
+                    label="Data quality"></app-section-rail>
 
   <div class="dq-section">
     <app-data-quality (editRule)="editRule($event)" [hidden]="section !== 'overview'"></app-data-quality>

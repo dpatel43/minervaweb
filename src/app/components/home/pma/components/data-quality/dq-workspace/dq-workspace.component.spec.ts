@@ -100,16 +100,26 @@ describe('DqWorkspaceComponent', () => {
     expect(element('app-dq-rules')).not.toBeNull();
   });
 
-  it('collapses the rail to icons and remembers it', () => {
-    component.toggleRail();
+  it('collapses the shared rail to icons and remembers it under its own key', () => {
+    element('.rail-toggle').click();
     fixture.detectChanges();
-    expect(element('.dq-rail').classList).toContain('collapsed');
+    expect(element('.section-rail').classList).toContain('collapsed');
     expect(element('.rail-name')).toBeNull();
     expect(localStorage.getItem(RAIL_COLLAPSED_KEY)).toBe('true');
 
     const again = TestBed.createComponent(DqWorkspaceComponent);
-    expect(again.componentInstance.railCollapsed).toBeTrue();
+    again.detectChanges();
+    expect(again.nativeElement.querySelector('.section-rail').classList).toContain('collapsed');
     again.destroy();
+  });
+
+  it('switches sections from the rail\'s links', () => {
+    const rulesLink = Array.from(fixture.nativeElement.querySelectorAll('.rail-link') as NodeListOf<HTMLElement>)
+      .find(link => link.textContent!.includes('Rules'))!;
+    rulesLink.click();
+    fixture.detectChanges();
+    expect(component.section).toBe('rules');
+    expect(shown('app-dq-rules')).toBeTrue();
   });
 
   it('opens a rule from the Overview\'s edit link in Rules', async () => {
