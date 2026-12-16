@@ -22,6 +22,23 @@ import {ModelFeesComponent} from '../model-fees/model-fees.component';
 import {BlendVersionsComponent} from '../blend-versions/blend-versions.component';
 import {UsedInBlendsComponent} from '../used-in-blends/used-in-blends.component';
 import {AlertService} from '../../../../services/alert.service';
+import {SectionLink} from '../../../common/section-rail/section-rail.component';
+
+/** The Account screen's sections, picked in its left rail */
+export type AccountSection = 'main' | 'fundOfFunds' | 'gips' | 'composite' | 'blend' | 'usedInBlends';
+
+/** The rail's links, in order; an account shows those of its type */
+export const ACCOUNT_SECTIONS: SectionLink<AccountSection>[] = [
+  {section: 'main', name: 'Main', icon: 'bi-card-text', title: 'Classification and performance'},
+  {section: 'fundOfFunds', name: 'Fund of funds', icon: 'bi-diagram-3', title: 'Fund of funds membership'},
+  {section: 'gips', name: 'GIPS', icon: 'bi-award', title: 'Whether the Fund can be in a composite'},
+  {section: 'composite', name: 'Composite', icon: 'bi-collection', title: 'GIPS settings and model fees'},
+  {section: 'blend', name: 'Blend', icon: 'bi-pie-chart', title: 'Versions and rebalances'},
+  {section: 'usedInBlends', name: 'Used in blends', icon: 'bi-link-45deg', title: 'Blend versions with this Index in them'}
+];
+
+/** The Account card's fields, always in view; every other checked field is in Main */
+const ACCOUNT_CARD_FIELDS = ['accountCode', 'accountName', 'accountTypeId', 'subTypeCode', 'active'];
 
 /** Starting values for a new account: a Fund with the Default codes, active */
 const NEW_ACCOUNT: AccountDetail = {
@@ -69,6 +86,8 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
   readonly findIndexes: (text: string) => Observable<CacheResult<number>[]>;
   /** Shown after a save, while the form has no newer edits */
   savedNote = '';
+  /** The section picked under the Account card; Main when the account has no such section */
+  section: AccountSection = 'main';
 
   /** A saved Composite's cards, which save on their own */
   @ViewChild(CompositeSettingsComponent) private settingsCard?: CompositeSettingsComponent;
@@ -209,9 +228,9 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
     return this.account ? 'Set when the account is created.' : null;
   }
 
-  /** The Member funds card: for a fund of funds, or an account about to become one */
+  /** The Member funds card: for a saved fund of funds */
   get showMembers(): boolean {
-    return this.formType === FUND_OF_FUNDS_TYPE;
+    return this.account?.accountTypeId === FUND_OF_FUNDS_TYPE;
   }
 
   /** Members can be changed once the account is saved as a fund of funds; 0 until then */
@@ -237,9 +256,9 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
     return this.showUsedInBlends && this.usedInBlends > 0 && !this.form.controls.active.value;
   }
 
-  /** The Blend versions card: for a blend, saved or about to be */
+  /** The Blend section: for a saved blend */
   get showBlend(): boolean {
-    return this.isBlend;
+    return this.account?.subTypeCode === BLEND_SUB_TYPE;
   }
 
   /** The blend's versions can be edited once the account is saved as a blend; 0 until then */
@@ -250,6 +269,38 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
   /** The GIPS settings and Model fees cards: for a saved Composite */
   get showComposite(): boolean {
     return !!this.account && this.account.accountTypeId === COMPOSITE_TYPE;
+  }
+
+  /** The rail's links: Main, then those of the account's type. A section that saves on its own needs the saved account */
+  get sections(): SectionLink<AccountSection>[] {
+    return ACCOUNT_SECTIONS.filter(s => this.hasSection(s.section))
+      .map(s => s.section === 'usedInBlends' ? {...s, count: this.usedInBlends} : s);
+  }
+
+  hasSection(section: AccountSection): boolean {
+    switch (section) {
+      case 'main':
+        return true;
+      case 'fundOfFunds':
+        return this.showMembers || this.showMemberOf;
+      case 'gips':
+        return this.showFundFlags;
+      case 'composite':
+        return this.showComposite;
+      case 'blend':
+        return this.showBlend;
+      case 'usedInBlends':
+        return this.showUsedInBlends;
+    }
+  }
+
+  /** The section in view */
+  get shown(): AccountSection {
+    return this.hasSection(this.section) ? this.section : 'main';
+  }
+
+  showSection(section: string): void {
+    this.section = section as AccountSection;
   }
 
   onMemberCountChange(count: number): void {
@@ -266,6 +317,7 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
       this.savedNote = '';
       this.account = null;
       this.accountId = accountId;
+      this.section = 'main';
       this.load();
     }
   }
@@ -381,7 +433,14 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
   }
 
   save(): void {
-    if (this.saving || !this.check.submit()) {
+    if (this.saving) {
+      return;
+    }
+    if (!this.check.submit()) {
+      // the messages are under the fields: bring Main into view when they are there
+      if (Object.entries(this.form.controls).some(([name, c]) => c.invalid && !ACCOUNT_CARD_FIELDS.includes(name))) {
+        this.section = 'main';
+      }
       return;
     }
     this.saving = true;
@@ -391,6 +450,10 @@ export class AccountDetailComponent implements OnInit, OnDestroy {
         next: saved => {
           const created = this.isNew;
           this.show(saved);
+          // a new fund of funds, composite or blend goes on to what it is made of
+          if (created) {
+            this.section = this.showMembers ? 'fundOfFunds' : this.showComposite ? 'composite' : this.showBlend ? 'blend' : this.section;
+          }
           this.changed = true;
           this.savedNote = created ? 'Account created' : 'Changes saved';
         },

@@ -5,15 +5,22 @@
   min-height: 0;
 }
 
-.detail-page {
+/* the section rail on the left; the account and the shown section scroll beside it */
+.account-workspace {
   display: flex;
-  flex-direction: column;
   gap: 8px;
-  max-width: 1600px;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+.detail-page {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow-y: auto;
 }
 
-/* one column; on a wide screen the member cards move beside the account instead of below it (as on the profile screen) */
+/* one column: the Account card, then the section picked in the rail */
 .detail-columns {
   display: grid;
   grid-template-columns: minmax(0, 960px);
@@ -21,23 +28,21 @@
   align-items: start;
 }
 
-.detail-main, .detail-side {
+/* the form holds the Account card and the Main and GIPS sections, which are grid items of their own */
+.account-form {
+  display: contents;
+}
+
+.detail-section {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
 }
 
-@media (min-width: 1300px) {
-  .detail-columns {
-    grid-template-columns: minmax(0, 960px) minmax(420px, 1fr);
-  }
-
-  /* stays in view while the account scrolls */
-  .detail-side {
-    position: sticky;
-    top: 0;
-  }
+.section-note {
+  margin: 0;
+  padding: 0 2px;
 }
 
 /* Error and required-star styles as in the report filter bars */
@@ -62,4 +67,9 @@
 
 .record-note {
   padding: 0 2px;
+}
+
+/* the Active switch's column takes its own width; its warning about blends wraps instead of widening it */
+.active-col {
+  max-width: 260px;
 }

@@ -101,6 +101,104 @@ describe('AccountDetailComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('ID 100009');
   });
 
+  const railNames = () => (Array.from(fixture.nativeElement.querySelectorAll('app-section-rail .rail-links .rail-name')) as HTMLElement[])
+    .map(l => l.textContent!.trim());
+  const isShown = (id: string) => {
+    const section: HTMLElement | null = fixture.nativeElement.querySelector('#' + id);
+    return !!section && !section.hidden;
+  };
+
+  it('puts the Account card on top and Main under it, opening on Main', () => {
+    create(100009);
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+
+    expect(page.querySelector('#accountCard #accountCode')).not.toBeNull();
+    expect(page.querySelector('#accountCard #styleId')).toBeNull();
+    expect(page.querySelector('#mainSection #styleId')).not.toBeNull();
+    expect(page.querySelector('#mainSection #perfInceptionDate')).not.toBeNull();
+    expect(page.querySelector('app-section-rail .rail-link.active')!.textContent).toContain('Main');
+    expect(component.shown).toBe('main');
+    expect(isShown('mainSection')).toBeTrue();
+  });
+
+  it("shows the links of the account's type, and only Main and GIPS on a new account", () => {
+    spyOn(TestBed.inject(BlendService), 'findBlend').and.returnValue(
+      of({rebalanceFrequency: null, versions: [], version: null, lockedThrough: null}));
+    const links: [Partial<AccountDetail>, string[]][] = [
+      [{accountTypeId: 'ACTY01'}, ['Main', 'Fund of funds', 'GIPS']],
+      [{accountTypeId: 'ACTY02'}, ['Main', 'Fund of funds']],
+      [{accountTypeId: 'ACTY03'}, ['Main', 'Composite']],
+      [{accountTypeId: 'INDEX', subTypeCode: 'BLEND'}, ['Main', 'Blend']],
+      [{accountTypeId: 'INDEX'}, ['Main', 'Used in blends']]];
+    for (const [type, names] of links) {
+      find.and.returnValue(of({...sp500, memberCount: 0, memberOfCount: 0, ...type}));
+      create(100009);
+      fixture.detectChanges();
+      expect(railNames()).withContext(JSON.stringify(type)).toEqual(names);
+    }
+
+    create(0);
+    expect(railNames()).toEqual(['Main', 'GIPS']);
+    for (const accountTypeId of ['ACTY02', 'ACTY03', 'INDEX']) {
+      component.form.patchValue({accountTypeId, subTypeCode: accountTypeId === 'INDEX' ? 'BLEND' : ''});
+      fixture.detectChanges();
+      expect(railNames()).withContext(accountTypeId).toEqual(['Main']);
+    }
+  });
+
+  it('switches sections, keeping the hidden ones, and falls back to Main when the type loses one', () => {
+    create(0);
+    (fixture.nativeElement.querySelectorAll('app-section-rail .rail-links .rail-link')[1] as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(component.shown).toBe('gips');
+    expect(isShown('gipsSection')).toBeTrue();
+    expect(isShown('mainSection')).toBeFalse();
+    expect(fixture.nativeElement.querySelector('#mainSection #styleId')).not.toBeNull();
+
+    component.form.patchValue({accountTypeId: 'INDEX'});
+    fixture.detectChanges();
+    expect(component.shown).toBe('main');
+    expect(isShown('mainSection')).toBeTrue();
+  });
+
+  it("brings Main into view when Save finds a problem there, and stays put when it's on the Account card", () => {
+    create(0);
+    component.showSection('gips');
+    component.form.patchValue({accountCode: 'GROWTH_EQ', accountName: 'Growth'});
+
+    component.save();
+    expect(save).not.toHaveBeenCalled();
+    expect(component.shown).toBe('main');
+
+    component.showSection('gips');
+    component.form.patchValue({currencyId: 1, accountName: ''});
+    component.save();
+    expect(component.shown).toBe('gips');
+  });
+
+  it('counts the blend versions using a plain Index on its link', () => {
+    uses.and.returnValue(of({content: [], totalElements: 2} as any));
+    create(100009);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    const link: HTMLElement = fixture.nativeElement.querySelectorAll('app-section-rail .rail-links .rail-link')[1];
+    expect(link.querySelector('.rail-name')!.textContent!.trim()).toBe('Used in blends');
+    expect(link.querySelector('.rail-count')!.textContent!.trim()).toBe('2');
+  });
+
+  it('opens another account on Main', () => {
+    find.and.returnValue(of({...sp500, accountTypeId: 'ACTY01', memberCount: 0, memberOfCount: 1}));
+    create(100010);
+    component.showSection('fundOfFunds');
+    expect(component.shown).toBe('fundOfFunds');
+
+    component.openAccount(300001);
+
+    expect(component.section).toBe('main');
+  });
+
   it("doesn't offer Composite to an existing account, and locks the type of a Composite", () => {
     create(100009);
     expect(component.typeOptions.map(t => t.name)).toEqual(['Fund', 'Fund of funds', 'Index']);
@@ -348,16 +446,35 @@ describe('AccountDetailComponent', () => {
     expect(component.form.get('accountTypeId')!.disabled).toBeTrue();
   });
 
-  it('leaves the type open on a new account, which saves first before members can be added', () => {
+  it('leaves the type open on a new account, and goes on to Fund of funds once a new fund of funds is saved', () => {
     create(0);
     expect(component.form.get('accountTypeId')!.enabled).toBeTrue();
     expect(fixture.nativeElement.querySelector('#typeLock')).toBeNull();
-    component.form.patchValue({accountTypeId: 'ACTY02'});
+    component.form.patchValue({accountTypeId: 'ACTY02', accountCode: 'FOF_NEW', accountName: 'New FoF', currencyId: 1});
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-account-members')).toBeNull();
+
+    component.form.markAsDirty();
+    component.save();
     fixture.detectChanges();
 
-    expect(component.memberAccountId).toBe(0);
-    expect(fixture.nativeElement.querySelector('app-account-members').textContent)
-      .toContain('Save the account as a Fund of funds first');
+    expect(component.memberAccountId).toBe(300001);
+    expect(component.shown).toBe('fundOfFunds');
+    expect(isShown('fundOfFundsSection')).toBeTrue();
+    expect(fixture.nativeElement.querySelector('#fundOfFundsSection app-account-members')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#fundOfFundsSection .section-note').textContent).toContain("not with the toolbar's Save");
+  });
+
+  it('stays on Main once a new Fund is saved', () => {
+    create(0);
+    component.form.patchValue({accountCode: 'FUND_NEW', accountName: 'New Fund', currencyId: 1});
+    component.form.markAsDirty();
+    component.save();
+    fixture.detectChanges();
+
+    expect(railNames()).toEqual(['Main', 'Fund of funds', 'GIPS']);
+    expect(component.shown).toBe('main');
+    expect(fixture.nativeElement.querySelector('#fundOfFundsSection .section-note')).toBeNull();
   });
 
   it('offers a sub-type only for a type that has one, and clears it when the type changes', () => {
@@ -452,20 +569,27 @@ describe('AccountDetailComponent', () => {
     expect(save.calls.mostRecent().args[0].defaultBenchmarkId).toBe(0);
   });
 
-  it('shows the Blend versions card for a blend, asking to save a new one first', () => {
+  it('shows the Blend section once a blend is saved, and goes on to it after the save', () => {
     const findBlend = spyOn(TestBed.inject(BlendService), 'findBlend').and.returnValue(
       of({rebalanceFrequency: null, versions: [], version: null, lockedThrough: null}));
     create(0);
-    component.form.patchValue({accountTypeId: 'INDEX', subTypeCode: 'BLEND'});
+    component.form.patchValue({accountTypeId: 'INDEX', subTypeCode: 'BLEND', accountCode: 'BLEND_NEW', accountName: 'New blend',
+      currencyId: 1});
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('#blendSaveFirst')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-blend-versions')).toBeNull();
     expect(findBlend).not.toHaveBeenCalled();
+    component.form.markAsDirty();
+    component.save();
+    fixture.detectChanges();
+    expect(component.shown).toBe('blend');
+    expect(findBlend).toHaveBeenCalledWith(300001);
 
     find.and.returnValue(of({...sp500, subTypeCode: 'BLEND'}));
     create(100009);
     fixture.detectChanges();
     expect(findBlend).toHaveBeenCalledWith(100009);
-    expect(fixture.nativeElement.querySelector('#blendVersions')).not.toBeNull();
+    expect(component.shown).toBe('main');
+    expect(fixture.nativeElement.querySelector('#blendSection #blendVersions')).not.toBeNull();
 
     find.and.returnValue(of(sp500));
     create(100009);

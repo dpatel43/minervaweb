@@ -1,0 +1,24 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<nav [attr.aria-label]="label" [class.collapsed]="collapsed" class="card section-rail">
+  <ul class="rail-links">
+    <li *ngFor="let s of sections">
+      <button (click)="show(s.section)" [attr.aria-current]="active === s.section ? 'page' : null"
+              [attr.aria-label]="collapsed ? s.name : null" [class.active]="active === s.section"
+              [title]="collapsed ? s.name + ': ' + s.title : s.title" class="rail-link" type="button">
+        <i [ngClass]="s.icon" aria-hidden="true" class="bi"></i><span *ngIf="!collapsed" class="rail-name">{{ s.name }}</span>
+        <span *ngIf="!collapsed && s.count != null" class="badge rounded-pill text-bg-secondary rail-count">{{ s.count }}</span>
+      </button>
+    </li>
+  </ul>
+  <button (click)="toggle()" [attr.aria-expanded]="!collapsed" [title]="collapsed ? 'Show the section names' : 'Hide the section names'"
+          class="rail-link rail-toggle" type="button">
+    <i [ngClass]="collapsed ? 'bi-chevron-double-right' : 'bi-chevron-double-left'" aria-hidden="true" class="bi"></i>
+    <span *ngIf="!collapsed" class="rail-name">Collapse</span>
+  </button>
+</nav>
