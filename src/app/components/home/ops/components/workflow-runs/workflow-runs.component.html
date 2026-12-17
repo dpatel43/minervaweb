@@ -13,7 +13,7 @@
       <div class="tile-label">Running now</div>
       <ng-container *ngIf="summary?.activeRun as active; else idle">
         <button (click)="open(active.runId)" class="btn btn-link p-0 tile-value" type="button">{{ active.batchName }}</button>
-        <div class="tile-note">{{ progressLabel(active) }}<span *ngIf="active.accountsTotal"> · {{ active.accountsDone | number }}
+        <div class="tile-note"><span *ngIf="showTypes">{{ active.workflowTypeName }} · </span>{{ progressLabel(active) }}<span *ngIf="active.accountsTotal"> · {{ active.accountsDone | number }}
           of {{ active.accountsTotal | number }} accounts</span></div>
       </ng-container>
       <ng-template #idle>
@@ -24,7 +24,7 @@
     <div class="card tile">
       <div class="tile-label">Succeeded, last 7 days</div>
       <div class="tile-value">{{ summary?.succeededLast7Days ?? '–' }}</div>
-      <div class="tile-note">Every line loaded and every account recalculated</div>
+      <div class="tile-note">{{ pmaColumns && !allTypes ? 'Every line loaded and every account recalculated' : 'Every line loaded and every step done' }}</div>
     </div>
     <div class="card tile">
       <div class="tile-label">Partial or failed, last 7 days</div>
@@ -32,7 +32,7 @@
       <div class="tile-note">Open one to see what was rejected or failed</div>
     </div>
     <div class="card tile">
-      <div class="tile-label">FTP polling</div>
+      <div class="tile-label">FTP polling<span *ngIf="allTypes && summary?.workflowType"> · {{ summary?.workflowType }}</span></div>
       <ng-container *ngIf="summary?.pollEnabled; else pollOff">
         <div class="tile-value">{{ summary?.nextPollAt ? (time(summary?.nextPollAt ?? null)) : 'Soon' }}</div>
         <div class="tile-note">Every {{ summary?.pollIntervalMinutes }} min · {{ summary?.pollFolder }}</div>
@@ -89,14 +89,17 @@
         <thead>
         <tr>
           <th>Run</th>
+          <th *ngIf="allTypes">Workflow</th>
           <th>Batch</th>
           <th>Received</th>
           <th>Status</th>
           <th>Progress</th>
           <th class="num" title="Lines loaded and rejected">Lines</th>
-          <th class="num" title="Accounts recalculated: done of all, failed">Accounts</th>
-          <th class="num">Blends / FoF</th>
-          <th class="num">Composites</th>
+          <ng-container *ngIf="pmaColumns">
+            <th class="num" title="Accounts recalculated: done of all, failed">Accounts</th>
+            <th class="num">Blends / FoF</th>
+            <th class="num">Composites</th>
+          </ng-container>
           <th class="num">Duration</th>
         </tr>
         </thead>
@@ -104,6 +107,7 @@
         <tr (click)="open(run.runId)" (keydown.enter)="open(run.runId)" *ngFor="let run of runs; trackBy: trackRun" class="run-row"
             tabindex="0">
           <td class="text-nowrap fw-medium">WF-{{ run.runId }}</td>
+          <td *ngIf="allTypes" class="text-nowrap">{{ run.workflowTypeName }}</td>
           <td class="text-nowrap">{{ run.batchName }} <span class="text-body-secondary small">{{ run.source === 'FTP' ? 'FTP' : 'upload' }}</span></td>
           <td class="text-nowrap">{{ time(run.createdAt) }}</td>
           <td class="text-nowrap">
@@ -121,10 +125,19 @@
             <div *ngIf="run.errorMessage && !isActive(run)" [class.text-danger]="run.status === 'FAILED'" [title]="run.errorMessage" class="run-note">{{ run.errorMessage }}</div>
           </td>
           <td class="num">{{ run.rowsLoaded | number }}<span *ngIf="run.rowsRejected" class="text-danger"> / {{ run.rowsRejected | number }}</span></td>
-          <td class="num">{{ run.accountsDone | number }} / {{ run.accountsTotal | number }}<span *ngIf="run.accountsFailed" class="text-danger">
-            · {{ run.accountsFailed | number }} failed</span></td>
-          <td class="num">{{ run.blends | number }} / {{ run.fundsOfFunds | number }}</td>
-          <td class="num">{{ run.composites | number }}</td>
+          <ng-container *ngIf="pmaColumns">
+            <ng-container *ngIf="isPma(run); else notPma">
+              <td class="num">{{ run.accountsDone | number }} / {{ run.accountsTotal | number }}<span *ngIf="run.accountsFailed" class="text-danger">
+                · {{ run.accountsFailed | number }} failed</span></td>
+              <td class="num">{{ run.blends | number }} / {{ run.fundsOfFunds | number }}</td>
+              <td class="num">{{ run.composites | number }}</td>
+            </ng-container>
+            <ng-template #notPma>
+              <td class="num text-body-secondary">–</td>
+              <td class="num text-body-secondary">–</td>
+              <td class="num text-body-secondary">–</td>
+            </ng-template>
+          </ng-container>
           <td class="num">{{ duration(run.startedAt, run.finishedAt) }}</td>
         </tr>
         </tbody>

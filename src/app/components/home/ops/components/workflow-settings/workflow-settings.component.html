@@ -6,12 +6,13 @@
   -->
 
 <div class="settings-page">
-  <div *ngIf="error" class="alert alert-danger py-2" role="alert">{{ error }}</div>
+  <div *ngIf="allTypes" class="card"><div class="card-body text-body-secondary">Pick a workflow above to see its settings.</div></div>
+  <div *ngIf="error && !allTypes" class="alert alert-danger py-2" role="alert">{{ error }}</div>
 
-  <ng-container *ngIf="form">
+  <ng-container *ngIf="form && !allTypes">
     <div class="card">
       <div class="card-header results-toolbar">
-        <span class="fw-medium">Workflow settings</span>
+        <span class="fw-medium">{{ showTypes ? typeName + ' workflow settings' : 'Workflow settings' }}</span>
         <span *ngIf="saved && !dirty" class="text-success small"><i aria-hidden="true" class="bi bi-check-lg"></i> Saved</span>
         <div class="ms-auto d-flex gap-2">
           <button (click)="discard()" [disabled]="!dirty || saving" class="btn btn-sm btn-outline-secondary" type="button">Discard</button>
@@ -26,12 +27,12 @@
           <section>
             <h3 class="section-title">FTP folder</h3>
             <div class="mb-2">
-              <label class="form-label" for="wfHost">Host</label>
+              <label class="form-label" for="wfHost">Host<span *ngIf="showTypes" class="text-body-secondary"> · shared by all workflows</span></label>
               <input [(ngModel)]="form.sftpHost" class="form-control form-control-sm" id="wfHost" placeholder="sftp.example.com">
             </div>
             <div class="d-flex gap-2 mb-2">
               <div class="port">
-                <label class="form-label" for="wfPort">Port</label>
+                <label class="form-label" for="wfPort">Port<span *ngIf="showTypes" class="text-body-secondary"> · shared</span></label>
                 <input [(ngModel)]="form.sftpPort" class="form-control form-control-sm" id="wfPort" max="65535" min="1" type="number">
               </div>
               <div class="flex-grow-1">
@@ -77,7 +78,7 @@
               </select>
               <div class="form-text">A batch is ready when its <code>&lt;batch&gt;.done</code> file has arrived next to its CSV files.</div>
             </div>
-            <fieldset class="mb-2">
+            <fieldset *ngIf="isPma" class="mb-2">
               <legend class="form-label">If some accounts fail</legend>
               <div class="form-check">
                 <input [(ngModel)]="form.failureRule" class="form-check-input" id="wfContinue" name="failureRule" type="radio" value="CONTINUE">
@@ -88,7 +89,7 @@
                 <label class="form-check-label" for="wfStop">Stop before them (the run ends Failed)</label>
               </div>
             </fieldset>
-            <fieldset>
+            <fieldset *ngIf="isPma">
               <legend class="form-label">Monthly results for months that are over</legend>
               <div class="form-check">
                 <input [(ngModel)]="form.monthRuns" class="form-check-input" id="wfMonthWorkflow" name="monthRuns" type="radio" value="WORKFLOW">

@@ -11,11 +11,22 @@ import {Observable} from 'rxjs';
 import {HttpService} from '../../../../services/http.service';
 import {ownErrorHandling} from '../../../../services/api-error';
 import {
-  ConnectionTest, PollResult, WorkflowAccount, WorkflowFile, WorkflowFileType, WorkflowPage, WorkflowRun, WorkflowRunDetail,
-  WorkflowSettings, WorkflowSummary
+  ALL_WORKFLOWS, ConnectionTest, PollResult, WorkflowAccount, WorkflowFile, WorkflowFileType, WorkflowPage, WorkflowRun, WorkflowRunDetail,
+  WorkflowSettings, WorkflowSummary, WorkflowType
 } from '../data/workflow';
 
 const API = '/api/workflow';
+
+/** "?type=IBOR" for a POST, or nothing */
+function query(type: string | null): string {
+  const params = typed(type).toString();
+  return params ? '?' + params : '';
+}
+
+/** The params with the workflow type, if one is chosen: none (or ALL) means every type for lists, the default type otherwise */
+function typed(type: string | null, params = new HttpParams()): HttpParams {
+  return type && type !== ALL_WORKFLOWS ? params.set('type', type) : params;
+}
 
 /** The inbound workflow's runs, files and settings. Calls that are polled or shown inline handle their own errors */
 @Injectable({
@@ -26,13 +37,19 @@ export class WorkflowService {
   constructor(private httpService: HttpService) {
   }
 
-  summary(): Observable<WorkflowSummary> {
-    return this.httpService.get(`${API}/runs/summary`, undefined, ownErrorHandling());
+  /** The workflow types, the default first */
+  types(): Observable<WorkflowType[]> {
+    return this.httpService.get(`${API}/types`, undefined, ownErrorHandling());
+  }
+
+  summary(type: string | null): Observable<WorkflowSummary> {
+    return this.httpService.get(`${API}/runs/summary`, typed(type), ownErrorHandling());
   }
 
   /** Newest first; dates are YYYY-MM-DD, inclusive */
-  runs(status: string | null, from: string | null, to: string | null, page: number, size: number): Observable<WorkflowPage<WorkflowRun>> {
-    let params = new HttpParams().set('page', page).set('size', size);
+  runs(type: string | null, status: string | null, from: string | null, to: string | null, page: number,
+       size: number): Observable<WorkflowPage<WorkflowRun>> {
+    let params = typed(type).set('page', page).set('size', size);
     if (status) {
       params = params.set('status', status);
     }
@@ -76,8 +93,8 @@ export class WorkflowService {
     return this.httpService.getText(`${API}/files/${fileId}/rejects.csv`, ownErrorHandling());
   }
 
-  files(state: string | null, text: string, page: number, size: number): Observable<WorkflowPage<WorkflowFile>> {
-    let params = new HttpParams().set('page', page).set('size', size);
+  files(type: string | null, state: string | null, text: string, page: number, size: number): Observable<WorkflowPage<WorkflowFile>> {
+    let params = typed(type).set('page', page).set('size', size);
     if (state) {
       params = params.set('state', state);
     }
@@ -88,8 +105,11 @@ export class WorkflowService {
   }
 
   /** Stores the files of one batch and queues its run (202) */
-  upload(batchName: string, files: File[]): Observable<WorkflowRun> {
+  upload(type: string | null, batchName: string, files: File[]): Observable<WorkflowRun> {
     const form = new FormData();
+    if (type && type !== ALL_WORKFLOWS) {
+      form.append('type', type);
+    }
     if (batchName.trim()) {
       form.append('batchName', batchName.trim());
     }
@@ -97,23 +117,25 @@ export class WorkflowService {
     return this.httpService.multipart(`${API}/uploads`, form, ownErrorHandling());
   }
 
-  settings(): Observable<WorkflowSettings> {
-    return this.httpService.get(`${API}/settings`, undefined, ownErrorHandling());
+  settings(type: string | null): Observable<WorkflowSettings> {
+    return this.httpService.get(`${API}/settings`, typed(type), ownErrorHandling());
   }
 
-  saveSettings(settings: WorkflowSettings): Observable<WorkflowSettings> {
-    return this.httpService.post(`${API}/settings`, settings, ownErrorHandling());
+  saveSettings(type: string | null, settings: WorkflowSettings): Observable<WorkflowSettings> {
+    return this.httpService.post(`${API}/settings${query(type)}`, settings, ownErrorHandling());
   }
 
-  fileTypes(): Observable<WorkflowFileType[]> {
-    return this.httpService.get(`${API}/file-types`, undefined, ownErrorHandling());
+  fileTypes(type: string | null): Observable<WorkflowFileType[]> {
+    return this.httpService.get(`${API}/file-types`, typed(type), ownErrorHandling());
   }
 
-  testConnection(): Observable<ConnectionTest> {
-    return this.httpService.post(`${API}/settings/test-connection`, null, ownErrorHandling());
+  /** Signs in and lists the type's folder */
+  testConnection(type: string | null): Observable<ConnectionTest> {
+    return this.httpService.post(`${API}/settings/test-connection${query(type)}`, null, ownErrorHandling());
   }
 
-  pollNow(): Observable<PollResult> {
-    return this.httpService.post(`${API}/poll`, null, ownErrorHandling());
+  /** Picks up the batches ready in the type's folder */
+  pollNow(type: string | null): Observable<PollResult> {
+    return this.httpService.post(`${API}/poll${query(type)}`, null, ownErrorHandling());
   }
 }

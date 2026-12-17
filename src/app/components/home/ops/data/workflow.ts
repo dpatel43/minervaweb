@@ -8,14 +8,32 @@
 /** Ops > Inbound Workflow: the API's shapes (/api/workflow) */
 
 export type RunStatus = 'QUEUED' | 'RUNNING' | 'WAITING' | 'SUCCEEDED' | 'PARTIAL' | 'FAILED' | 'CANCELLED';
-export type StepCode = 'LOAD' | 'ACCOUNTS' | 'DEPENDANTS' | 'COMPOSITES' | 'FINISH';
+/** LOAD and FINISH in every workflow; the steps between are the workflow type's own (PMA: ACCOUNTS, DEPENDANTS, COMPOSITES) */
+export type StepCode = string;
 export type StepStatus = 'PENDING' | 'RUNNING' | 'WAITING' | 'DONE' | 'PARTIAL' | 'FAILED' | 'SKIPPED';
 export type FileState = 'RECEIVED' | 'LOADING' | 'LOADED' | 'REJECTED' | 'DUPLICATE';
 export type AccountLevel = 'ACCOUNT' | 'BLEND' | 'FOF' | 'COMPOSITE';
 export type AccountStatus = 'PENDING' | 'DAY' | 'MONTH_PENDING' | 'MONTH' | 'GIPS' | 'DONE' | 'FAILED' | 'SKIPPED';
 
+/** The picker's value for every workflow type: runs and files of all types; nothing to upload or set */
+export const ALL_WORKFLOWS = 'ALL';
+
+/** The workflow type whose runs count accounts, blends and composites */
+export const PMA_WORKFLOW = 'PMA';
+
+/** A kind of workflow (GET /api/workflow/types): its steps in order and the files it loads */
+export interface WorkflowType {
+  code: string;
+  name: string;
+  defaultType: boolean;
+  steps: { code: StepCode; label: string }[];
+  fileTypes: WorkflowFileType[];
+}
+
 export interface WorkflowRun {
   runId: number;
+  workflowType: string;
+  workflowTypeName: string;
   batchName: string;
   source: 'FTP' | 'UPLOAD';
   status: RunStatus;
@@ -52,6 +70,7 @@ export interface WorkflowStep {
 
 export interface WorkflowFile {
   fileId: number;
+  workflowType: string;
   runId: number | null;
   batchName: string;
   fileName: string;
@@ -118,6 +137,8 @@ export interface WorkflowPage<T> {
 }
 
 export interface WorkflowSummary {
+  /** The type the counts and polling are for; null: the counts are every type's, the polling the default type's */
+  workflowType: string | null;
   activeRun: WorkflowRun | null;
   queued: number;
   succeededLast7Days: number;
@@ -140,8 +161,10 @@ export interface WorkflowFileType {
 }
 
 export interface WorkflowSettings {
+  workflowType?: string;
   pollEnabled: boolean;
   pollIntervalMinutes: number;
+  /** The host and port are shared by every workflow type (one FTP login); the rest is this type's */
   sftpHost: string;
   sftpPort: number;
   sftpFolder: string;
@@ -240,4 +263,9 @@ export function duration(from: string | null, to: string | null, now = Date.now(
     return minutes + ' min';
   }
   return Math.floor(minutes / 60) + ' h ' + (minutes % 60) + ' min';
+}
+
+/** The prefix a file kind's name starts with: "positions_<batch>.csv" → "positions" */
+export function filePrefix(fileType: WorkflowFileType): string {
+  return fileType.filePattern.replace(/_<batch>\.csv$/i, '').toLowerCase();
 }

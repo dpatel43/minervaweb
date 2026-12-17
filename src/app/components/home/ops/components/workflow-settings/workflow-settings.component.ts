@@ -5,15 +5,18 @@
  *
  */
 
-import {Component, EventEmitter, OnInit, Output} from '@angular/core';
+import {Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges} from '@angular/core';
 import {finalize} from 'rxjs/operators';
 import {apiErrorMessage} from '../../../../../services/api-error';
-import {ConnectionTest, WorkflowFileType, WorkflowRun, WorkflowSettings} from '../../data/workflow';
+import {
+  ALL_WORKFLOWS, ConnectionTest, PMA_WORKFLOW, WorkflowFileType, WorkflowRun, WorkflowSettings, WorkflowType
+} from '../../data/workflow';
 import {WorkflowService} from '../../services/workflow.service';
 
 /**
  * The workflow's settings: the FTP folder and polling, what a run does when accounts fail, and who runs the monthly
  * results; with the file layouts for reference. The FTP user and password are not here: the deployment gives them.
+ * Settings are the picked workflow type's, but the FTP host and port, which every type shares (one FTP login).
  */
 @Component({
   selector: 'app-workflow-settings',
@@ -21,7 +24,11 @@ import {WorkflowService} from '../../services/workflow.service';
   styleUrls: ['./workflow-settings.component.css'],
   standalone: false
 })
-export class WorkflowSettingsComponent implements OnInit {
+export class WorkflowSettingsComponent implements OnInit, OnChanges {
+  /** A type's code, ALL (nothing to show), or null for the API's default type */
+  @Input() workflowType: string | null = null;
+  @Input() types: WorkflowType[] = [];
+
   /** A poll picked up a batch: show its run */
   @Output() openRun = new EventEmitter<WorkflowRun>();
 
@@ -47,13 +54,50 @@ export class WorkflowSettingsComponent implements OnInit {
     this.load();
   }
 
+  /** Another type picked: its settings; unsaved changes to the last one's are dropped */
+  ngOnChanges(changes: SimpleChanges): void {
+    const change = changes['workflowType'];
+    if (change && !change.firstChange) {
+      this.stored = null;
+      this.form = null;
+      this.fileTypes = [];
+      this.saved = false;
+      this.saveError = null;
+      this.test = null;
+      this.testError = null;
+      this.pollMessage = null;
+      this.load();
+    }
+  }
+
+  get allTypes(): boolean {
+    return this.workflowType === ALL_WORKFLOWS;
+  }
+
+  /** More than one type: the shared FTP fields say so */
+  get showTypes(): boolean {
+    return this.types.length > 1;
+  }
+
+  get typeName(): string {
+    return this.types.find(type => type.code === (this.form?.workflowType ?? this.workflowType))?.name ?? '';
+  }
+
+  /** The failure and month rules are about recalculating accounts: PMA's only */
+  get isPma(): boolean {
+    return (this.form?.workflowType ?? this.workflowType ?? PMA_WORKFLOW) === PMA_WORKFLOW;
+  }
+
   get dirty(): boolean {
     return !!this.form && !!this.stored && (['pollEnabled', 'pollIntervalMinutes', 'sftpHost', 'sftpPort', 'sftpFolder', 'failureRule',
       'monthRuns'] as (keyof WorkflowSettings)[]).some(key => this.form![key] !== this.stored![key]);
   }
 
   load(): void {
-    this.workflowService.settings().subscribe({
+    if (this.allTypes) {
+      return;
+    }
+    this.workflowService.settings(this.workflowType).subscribe({
       next: settings => this.show(settings),
       error: error => this.error = apiErrorMessage(error)
     });
@@ -73,7 +117,7 @@ export class WorkflowSettingsComponent implements OnInit {
     this.saving = true;
     this.saveError = null;
     this.saved = false;
-    this.workflowService.saveSettings({...this.form, sftpPort: Number(this.form.sftpPort),
+    this.workflowService.saveSettings(this.workflowType, {...this.form, sftpPort: Number(this.form.sftpPort),
       pollIntervalMinutes: Number(this.form.pollIntervalMinutes)}).pipe(finalize(() => this.saving = false)).subscribe({
       next: settings => {
         this.show(settings);
@@ -87,7 +131,7 @@ export class WorkflowSettingsComponent implements OnInit {
     this.testing = true;
     this.test = null;
     this.testError = null;
-    this.workflowService.testConnection().pipe(finalize(() => this.testing = false)).subscribe({
+    this.workflowService.testConnection(this.workflowType).pipe(finalize(() => this.testing = false)).subscribe({
       next: test => this.test = test,
       error: error => this.testError = apiErrorMessage(error)
     });
@@ -96,7 +140,7 @@ export class WorkflowSettingsComponent implements OnInit {
   pollNow(): void {
     this.polling = true;
     this.pollMessage = null;
-    this.workflowService.pollNow().pipe(finalize(() => this.polling = false)).subscribe({
+    this.workflowService.pollNow(this.workflowType).pipe(finalize(() => this.polling = false)).subscribe({
       next: result => {
         this.pollMessage = result.message;
         if (result.runs?.length) {

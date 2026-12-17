@@ -21,7 +21,7 @@
             <span *ngIf="r.roundNo > 1" class="badge text-bg-light align-middle" title="Failed accounts were run again">Round {{ r.roundNo }}</span>
           </h2>
           <div class="text-body-secondary small">
-            Received {{ time(r.createdAt) }}<span *ngIf="r.startedAt"> · started {{ time(r.startedAt) }}</span><span
+            {{ r.workflowTypeName }} workflow · received {{ time(r.createdAt) }}<span *ngIf="r.startedAt"> · started {{ time(r.startedAt) }}</span><span
             *ngIf="r.finishedAt"> · finished {{ time(r.finishedAt) }} ({{ duration(r.startedAt, r.finishedAt) }})</span>
             · {{ r.source === 'FTP' ? 'from the FTP folder' : 'uploaded' }}<span *ngIf="r.traceId"> · trace {{ r.traceId }}</span>
           </div>
@@ -99,7 +99,7 @@
       </div>
     </div>
 
-    <div class="card accounts-card">
+    <div *ngIf="isPma" class="card accounts-card">
       <div class="card-header results-toolbar flex-wrap">
         <span class="fw-medium">Recalculated</span>
         <div class="btn-group btn-group-sm" role="group" aria-label="Kind of account">

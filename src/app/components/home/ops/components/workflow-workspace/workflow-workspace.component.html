@@ -9,9 +9,20 @@
   <app-section-rail (select)="show($any($event))" [active]="section" [sections]="sections" [storageKey]="railCollapsedKey"
                     label="Inbound workflow"></app-section-rail>
 
-  <div class="wf-section">
-    <app-workflow-runs [hidden]="section !== 'runs'"></app-workflow-runs>
-    <app-workflow-files (openRun)="openRun($event)" *ngIf="opened.has('files')" [hidden]="section !== 'files'"></app-workflow-files>
-    <app-workflow-settings (openRun)="openRun($event)" *ngIf="opened.has('settings')" [hidden]="section !== 'settings'"></app-workflow-settings>
+  <div *ngIf="types" class="wf-section">
+    <div *ngIf="showPicker" class="wf-types">
+      <span class="text-body-secondary small">Workflow</span>
+      <div aria-label="Workflow" class="btn-group btn-group-sm" role="group">
+        <button (click)="pick(type.code)" *ngFor="let type of types" [attr.aria-pressed]="workflowType === type.code"
+                [class.active]="workflowType === type.code" class="btn btn-outline-secondary" type="button">{{ type.name }}</button>
+        <button (click)="pick(allWorkflows)" [attr.aria-pressed]="workflowType === allWorkflows" [class.active]="workflowType === allWorkflows"
+                class="btn btn-outline-secondary" title="Every workflow's runs and files" type="button">All</button>
+      </div>
+    </div>
+    <app-workflow-runs [hidden]="section !== 'runs'" [showTypes]="showPicker" [workflowType]="workflowType"></app-workflow-runs>
+    <app-workflow-files (openRun)="openRun($event)" *ngIf="opened.has('files')" [hidden]="section !== 'files'" [showTypes]="showPicker"
+                        [types]="types" [workflowType]="workflowType"></app-workflow-files>
+    <app-workflow-settings (openRun)="openRun($event)" *ngIf="opened.has('settings')" [hidden]="section !== 'settings'"
+                           [types]="types" [workflowType]="workflowType"></app-workflow-settings>
   </div>
 </div>

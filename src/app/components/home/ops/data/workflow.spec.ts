@@ -5,11 +5,24 @@
  *
  */
 
-import {duration, fileSize, statusBadge, WorkflowRun} from './workflow';
+import {duration, filePrefix, fileSize, statusBadge, WorkflowFileType, WorkflowRun, WorkflowType} from './workflow';
+
+export function wfFileType(prefix: string, label: string, order = 1): WorkflowFileType {
+  return {order, entity: prefix.toUpperCase(), label, filePattern: prefix + '_<batch>.csv', requiredColumns: ['ID'], optionalColumns: [], rule: ''};
+}
+
+/** PMA, the default, and a second type IBOR with its own file and step */
+export const WF_TYPES: WorkflowType[] = [
+  {code: 'PMA', name: 'PMA', defaultType: true, steps: [{code: 'LOAD', label: 'Load'}, {code: 'FINISH', label: 'Finish'}],
+    fileTypes: [wfFileType('positions', 'Positions'), wfFileType('memberships', 'Fund of funds members', 2)]},
+  {code: 'IBOR', name: 'IBOR', defaultType: false, steps: [{code: 'LOAD', label: 'Load'}, {code: 'BOOK', label: 'Book'},
+      {code: 'FINISH', label: 'Finish'}], fileTypes: [wfFileType('trades', 'Trades')]}
+];
 
 export function wfRun(overrides: Partial<WorkflowRun> = {}): WorkflowRun {
   return {
-    runId: 1001, batchName: '20261216', source: 'UPLOAD', status: 'SUCCEEDED', currentStep: 'FINISH', currentStepLabel: 'Finish',
+    runId: 1001, workflowType: 'PMA', workflowTypeName: 'PMA', batchName: '20261216', source: 'UPLOAD', status: 'SUCCEEDED',
+    currentStep: 'FINISH', currentStepLabel: 'Finish',
     stepsDone: 5, stepsTotal: 5, roundNo: 1, cancelRequested: false, accountsTotal: 3, accountsDone: 3, accountsFailed: 0, blends: 1,
     fundsOfFunds: 1, composites: 1, rowsLoaded: 575, rowsRejected: 0, errorMessage: null, traceId: null,
     createdAt: '2026-12-16T17:00:00Z', startedAt: '2026-12-16T17:00:05Z', finishedAt: '2026-12-16T17:06:05Z', updatedAt: null, ...overrides
@@ -37,5 +50,10 @@ describe('workflow helpers', () => {
     expect(statusBadge('REJECTED')).toBe('text-bg-danger');
     expect(statusBadge('MONTH_PENDING')).toBe('text-bg-primary');
     expect(statusBadge('CANCELLED')).toBe('text-bg-secondary');
+  });
+
+  it('takes a file kind\'s name prefix from its pattern', () => {
+    expect(filePrefix(wfFileType('positions', 'Positions'))).toBe('positions');
+    expect(filePrefix({...wfFileType('x', 'X'), filePattern: 'Trades_<batch>.csv'})).toBe('trades');
   });
 });

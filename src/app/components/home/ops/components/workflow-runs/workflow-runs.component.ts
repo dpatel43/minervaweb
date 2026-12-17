@@ -5,12 +5,12 @@
  *
  */
 
-import {Component, OnDestroy, OnInit} from '@angular/core';
+import {Component, Input, OnChanges, OnDestroy, OnInit, SimpleChanges} from '@angular/core';
 import {PageEvent} from '@angular/material/paginator';
 import {EMPTY, Subscription, timer} from 'rxjs';
 import {catchError, finalize, switchMap} from 'rxjs/operators';
 import {apiErrorMessage} from '../../../../../services/api-error';
-import {duration, isActiveRun, RUN_STATUS_LABELS, statusBadge, WorkflowRun, WorkflowSummary} from '../../data/workflow';
+import {ALL_WORKFLOWS, duration, isActiveRun, PMA_WORKFLOW, RUN_STATUS_LABELS, statusBadge, WorkflowRun, WorkflowSummary} from '../../data/workflow';
 import {WorkflowService} from '../../services/workflow.service';
 
 export const RUNS_POLL_MS = 5000;
@@ -18,7 +18,7 @@ export const RUNS_POLL_MS = 5000;
 /**
  * The runs, newest first, with tiles on top: the run being worked on, the last week's outcomes and the next FTP poll.
  * Filter by status and dates; a run opens its detail in place. The page refreshes every {@link RUNS_POLL_MS} while a
- * run on it is queued or running.
+ * run on it is queued or running. The runs are of the workflow type picked over the sections, or of every type.
  */
 @Component({
   selector: 'app-workflow-runs',
@@ -26,7 +26,12 @@ export const RUNS_POLL_MS = 5000;
   styleUrls: ['./workflow-runs.component.css'],
   standalone: false
 })
-export class WorkflowRunsComponent implements OnInit, OnDestroy {
+export class WorkflowRunsComponent implements OnInit, OnChanges, OnDestroy {
+  /** A type's code, ALL, or null for the API's default (every type) */
+  @Input() workflowType: string | null = null;
+  /** More than one type: say each run's type where it may differ */
+  @Input() showTypes = false;
+
   readonly statusBadge = statusBadge;
   readonly statusLabels = RUN_STATUS_LABELS;
   readonly duration = duration;
@@ -60,6 +65,31 @@ export class WorkflowRunsComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.refresh();
+  }
+
+  /** Another type picked: its runs, from the first page */
+  ngOnChanges(changes: SimpleChanges): void {
+    const change = changes['workflowType'];
+    if (change && !change.firstChange) {
+      this.openRunId = null;
+      this.pageIndex = 0;
+      this.stopPolling();
+      this.refresh();
+    }
+  }
+
+  /** Every type's runs: each says its type */
+  get allTypes(): boolean {
+    return this.workflowType === ALL_WORKFLOWS || (this.workflowType === null && this.showTypes);
+  }
+
+  /** Runs that recalculate accounts can be in the list: show their account, blend and composite columns */
+  get pmaColumns(): boolean {
+    return this.workflowType === PMA_WORKFLOW || this.workflowType === ALL_WORKFLOWS || this.workflowType === null;
+  }
+
+  isPma(run: WorkflowRun): boolean {
+    return (run.workflowType ?? PMA_WORKFLOW) === PMA_WORKFLOW;
   }
 
   ngOnDestroy(): void {
@@ -109,7 +139,8 @@ export class WorkflowRunsComponent implements OnInit, OnDestroy {
     this.summaryLoad?.unsubscribe();
     this.loading = true;
     this.summaryLoad = this.loadSummary();
-    this.load = this.workflowService.runs(this.status || null, this.from || null, this.to || null, this.pageIndex, this.pageSize)
+    this.load = this.workflowService.runs(this.workflowType, this.status || null, this.from || null, this.to || null, this.pageIndex,
+      this.pageSize)
       .pipe(finalize(() => this.loading = false))
       .subscribe({
         next: page => this.show(page.content ?? [], page.totalElements ?? 0),
@@ -161,14 +192,14 @@ export class WorkflowRunsComponent implements OnInit, OnDestroy {
 
   /** The tiles; a failure leaves the last ones, since the list shows the error */
   private loadSummary(): Subscription {
-    return this.workflowService.summary().pipe(catchError(() => EMPTY)).subscribe(summary => this.summary = summary);
+    return this.workflowService.summary(this.workflowType).pipe(catchError(() => EMPTY)).subscribe(summary => this.summary = summary);
   }
 
   private updatePolling(): void {
     if (this.anyActive && !this.poll) {
       this.poll = timer(RUNS_POLL_MS, RUNS_POLL_MS).pipe(
         // the list is not refreshed under an open run: its detail polls by itself
-        switchMap(() => this.openRunId ? EMPTY : this.workflowService.runs(this.status || null, this.from || null, this.to || null,
+        switchMap(() => this.openRunId ? EMPTY : this.workflowService.runs(this.workflowType, this.status || null, this.from || null, this.to || null,
           this.pageIndex, this.pageSize).pipe(catchError(error => {
           this.error = apiErrorMessage(error);
           return EMPTY;

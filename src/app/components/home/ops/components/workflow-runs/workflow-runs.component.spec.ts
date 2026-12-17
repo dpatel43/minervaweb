@@ -7,7 +7,7 @@
 
 import {ComponentFixture, discardPeriodicTasks, fakeAsync, TestBed, tick} from '@angular/core/testing';
 import {HttpErrorResponse} from '@angular/common/http';
-import {NO_ERRORS_SCHEMA} from '@angular/core';
+import {NO_ERRORS_SCHEMA, SimpleChange} from '@angular/core';
 import {of, throwError} from 'rxjs';
 import {MineraCommonModule} from '../../../../common/minera-common.module';
 import {apiTestingProviders} from '../../../../../testing/test-providers';
@@ -18,7 +18,7 @@ import {RUNS_POLL_MS, WorkflowRunsComponent} from './workflow-runs.component';
 
 const page = (runs: WorkflowRun[]): WorkflowPage<WorkflowRun> => ({content: runs, totalElements: runs.length, page: 0, size: 20});
 const summary = (overrides: Partial<WorkflowSummary> = {}): WorkflowSummary => ({
-  activeRun: null, queued: 0, succeededLast7Days: 2, partialOrFailedLast7Days: 1, pollEnabled: false, pollFolder: '/inbound',
+  workflowType: null, activeRun: null, queued: 0, succeededLast7Days: 2, partialOrFailedLast7Days: 1, pollEnabled: false, pollFolder: '/inbound',
   pollIntervalMinutes: 15, lastPollAt: null, nextPollAt: null, ...overrides
 });
 
@@ -83,7 +83,7 @@ describe('WorkflowRunsComponent', () => {
     component.pageIndex = 3;
     component.status = 'FAILED';
     component.applyFilters();
-    expect(runs).toHaveBeenCalledWith('FAILED', null, null, 0, 20);
+    expect(runs).toHaveBeenCalledWith(null, 'FAILED', null, null, 0, 20);
   });
 
   it('shows an error from the list', () => {
@@ -100,5 +100,48 @@ describe('WorkflowRunsComponent', () => {
     expect(component.openRunId).toBe(1001);
     expect(fixture.nativeElement.querySelector('app-workflow-run-detail')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('table')).toBeNull();
+  });
+
+  const headers = () => Array.from(fixture.nativeElement.querySelectorAll('th')).map((th: any) => th.textContent.trim());
+
+  it('shows the picked type\'s runs from the first page, closing an open run', () => {
+    runs.and.returnValue(of(page([wfRun()])));
+    create();
+    component.open(1001);
+    component.pageIndex = 2;
+    component.workflowType = 'IBOR';
+    component.ngOnChanges({workflowType: new SimpleChange(null, 'IBOR', false)});
+    expect(component.openRunId).toBeNull();
+    expect(runs).toHaveBeenCalledWith('IBOR', null, null, null, 0, 20);
+    expect(summarySpy).toHaveBeenCalledWith('IBOR');
+  });
+
+  it('drops the account columns for a type without accounts', () => {
+    runs.and.returnValue(of(page([wfRun({workflowType: 'IBOR', workflowTypeName: 'IBOR'})])));
+    fixture = TestBed.createComponent(WorkflowRunsComponent);
+    component = fixture.componentInstance;
+    component.workflowType = 'IBOR';
+    component.showTypes = true;
+    fixture.detectChanges();
+    expect(headers()).not.toContain('Accounts');
+    expect(headers()).not.toContain('Workflow');
+    expect(fixture.nativeElement.textContent).toContain('Every line loaded and every step done');
+  });
+
+  it('says each run\'s type under All, with dashes for counts a type doesn\'t have', () => {
+    runs.and.returnValue(of(page([wfRun(), wfRun({runId: 1002, workflowType: 'IBOR', workflowTypeName: 'IBOR'})])));
+    summarySpy.and.returnValue(of(summary({workflowType: 'PMA', pollEnabled: true})));
+    fixture = TestBed.createComponent(WorkflowRunsComponent);
+    component = fixture.componentInstance;
+    component.workflowType = 'ALL';
+    component.showTypes = true;
+    fixture.detectChanges();
+    expect(runs).toHaveBeenCalledWith('ALL', null, null, null, 0, 20);
+    expect(headers()).toContain('Workflow');
+    expect(headers()).toContain('Accounts');
+    const rows = fixture.nativeElement.querySelectorAll('tbody tr');
+    expect(rows[1].textContent).toContain('IBOR');
+    expect(rows[1].textContent).toContain('–');
+    expect(fixture.nativeElement.textContent).toContain('FTP polling · PMA');
   });
 });
