@@ -23,7 +23,7 @@ function detail(overrides: Partial<WorkflowRunDetail> = {}): WorkflowRunDetail {
       {code: 'ACCOUNTS', label: 'Accounts', status: 'PARTIAL', summary: '2 of 3 done, 1 failed', startedAt: null, finishedAt: null}
     ],
     files: [{
-      fileId: 7, runId: 1001, batchName: '20261216', fileName: 'positions_20261216.csv', entity: 'POSITIONS', entityLabel: 'Positions',
+      fileId: 7, workflowType: 'PMA', runId: 1001, batchName: '20261216', fileName: 'positions_20261216.csv', entity: 'POSITIONS', entityLabel: 'Positions',
       source: 'UPLOAD', sizeBytes: 2048, checksum: 'abcdef0123', state: 'LOADED', rowsTotal: 10, rowsLoaded: 8, rowsRejected: 2,
       errorMessage: null, receivedAt: '2026-12-16T17:00:00Z', loadedAt: null
     }],
@@ -124,5 +124,20 @@ describe('WorkflowRunDetailComponent', () => {
     component.downloadFileRejects(7, 'positions_20261216.csv');
     expect(rejects).toHaveBeenCalledWith(7);
     expect(click).toHaveBeenCalled();
+  });
+
+  it('shows another type\'s run without the accounts card', () => {
+    run.and.returnValue(of(detail({
+      run: wfRun({workflowType: 'IBOR', workflowTypeName: 'IBOR', status: 'SUCCEEDED', stepsTotal: 3, stepsDone: 3}),
+      steps: [{code: 'LOAD', label: 'Load', status: 'DONE', summary: '1 file', startedAt: null, finishedAt: null},
+        {code: 'BOOK', label: 'Book', status: 'DONE', summary: '2 trades booked', startedAt: null, finishedAt: null}],
+      accountCounts: [{level: null, name: 'DONE', count: 2}]
+    })));
+    create();
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('IBOR workflow');
+    expect(text).toContain('2 trades booked');
+    expect(fixture.nativeElement.querySelector('.accounts-card')).toBeNull();
+    expect(accounts).not.toHaveBeenCalled();
   });
 });

@@ -24,3 +24,11 @@
 .wf-section > [hidden] {
   display: none !important;
 }
+
+/* the workflow picker over the section */
+.wf-types {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}

@@ -5,24 +5,21 @@
  *
  */
 
-import {Component, EventEmitter, OnDestroy, OnInit, Output} from '@angular/core';
+import {Component, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges} from '@angular/core';
 import {PageEvent} from '@angular/material/paginator';
 import {Subject, Subscription} from 'rxjs';
 import {debounceTime, finalize} from 'rxjs/operators';
 import {apiErrorMessage} from '../../../../../services/api-error';
 import {downloadBlob} from '../../../../common/table-export/table-export';
-import {fileSize, statusBadge, WorkflowFile, WorkflowFileType, WorkflowRun} from '../../data/workflow';
+import {
+  ALL_WORKFLOWS, filePrefix, fileSize, statusBadge, WorkflowFile, WorkflowFileType, WorkflowRun, WorkflowType
+} from '../../data/workflow';
 import {WorkflowService} from '../../services/workflow.service';
 
-/** The kinds of file by name prefix, to tell an upload what each chosen file is before it is sent */
-const PREFIXES: Record<string, string> = {
-  securities: 'Securities', accounts: 'Accounts', memberships: 'Fund of funds members', positions: 'Positions',
-  transactions: 'Transactions'
-};
-
-export function fileKind(name: string): string | null {
+/** What a chosen file holds, by its name's prefix among the workflow type's file kinds, before it is sent; null: none */
+export function fileKind(name: string, fileTypes: WorkflowFileType[]): string | null {
   const match = /^([a-z]+)_.+\.csv$/i.exec(name.trim());
-  return match ? PREFIXES[match[1].toLowerCase()] ?? null : null;
+  return match ? fileTypes.find(type => filePrefix(type) === match[1].toLowerCase())?.label ?? null : null;
 }
 
 /** The batch a file name says it belongs to: positions_20261216.csv → 20261216 */
@@ -33,7 +30,8 @@ export function batchOf(name: string): string {
 
 /**
  * Every file received, newest first, by state or name; and the upload of a batch by hand, which goes through the same
- * checks and order as one from the FTP folder. An upload opens its run.
+ * checks and order as one from the FTP folder. An upload opens its run. Both are of the workflow type picked over the
+ * sections; with All the list is every type's and there is nothing to upload to.
  */
 @Component({
   selector: 'app-workflow-files',
@@ -41,13 +39,18 @@ export function batchOf(name: string): string {
   styleUrls: ['./workflow-files.component.css'],
   standalone: false
 })
-export class WorkflowFilesComponent implements OnInit, OnDestroy {
+export class WorkflowFilesComponent implements OnInit, OnChanges, OnDestroy {
+  /** A type's code, ALL, or null for the API's default (every type's files; uploads to the default type) */
+  @Input() workflowType: string | null = null;
+  @Input() types: WorkflowType[] = [];
+  /** More than one type: say each file's type */
+  @Input() showTypes = false;
+
   /** An uploaded batch's run, or a file's run link */
   @Output() openRun = new EventEmitter<WorkflowRun | number>();
 
   readonly statusBadge = statusBadge;
   readonly fileSize = fileSize;
-  readonly fileKind = fileKind;
   readonly pageSizeOptions = [50, 100, 200];
   readonly states = [
     {value: '', label: 'All'}, {value: 'RECEIVED', label: 'Waiting to load'}, {value: 'LOADING', label: 'Loading'},
@@ -82,8 +85,32 @@ export class WorkflowFilesComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.searchSub = this.search.pipe(debounceTime(300)).subscribe(() => this.applyFilters());
-    this.workflowService.fileTypes().subscribe({next: types => this.fileTypes = types ?? [], error: () => this.fileTypes = []});
+    this.loadFileTypes();
     this.refresh();
+  }
+
+  /** Another type picked: its files and file kinds; files chosen for the last one are dropped */
+  ngOnChanges(changes: SimpleChanges): void {
+    const change = changes['workflowType'];
+    if (change && !change.firstChange) {
+      this.clearChosen();
+      this.loadFileTypes();
+      this.applyFilters();
+    }
+  }
+
+  /** Every type's files: nothing to upload to */
+  get allTypes(): boolean {
+    return this.workflowType === ALL_WORKFLOWS;
+  }
+
+  /** A file's type by name: "Demo" for DEMO */
+  typeName(code: string): string {
+    return this.types.find(type => type.code === code)?.name ?? code;
+  }
+
+  fileKind(name: string): string | null {
+    return fileKind(name, this.fileTypes);
   }
 
   ngOnDestroy(): void {
@@ -93,11 +120,11 @@ export class WorkflowFilesComponent implements OnInit, OnDestroy {
 
   /** The chosen files that can't be one of a batch, by name */
   get unknownFiles(): File[] {
-    return this.chosen.filter(file => !fileKind(file.name));
+    return this.chosen.filter(file => !this.fileKind(file.name));
   }
 
   get canUpload(): boolean {
-    return this.chosen.length > 0 && !this.unknownFiles.length && !this.uploading;
+    return this.chosen.length > 0 && !this.unknownFiles.length && !this.uploading && !this.allTypes;
   }
 
   choose(event: Event): void {
@@ -133,7 +160,7 @@ export class WorkflowFilesComponent implements OnInit, OnDestroy {
     }
     this.uploading = true;
     this.uploadError = null;
-    this.workflowService.upload(this.batchName, this.chosen).pipe(finalize(() => this.uploading = false)).subscribe({
+    this.workflowService.upload(this.workflowType, this.batchName, this.chosen).pipe(finalize(() => this.uploading = false)).subscribe({
       next: run => {
         this.clearChosen();
         this.refresh();
@@ -161,7 +188,7 @@ export class WorkflowFilesComponent implements OnInit, OnDestroy {
   refresh(): void {
     this.load?.unsubscribe();
     this.loading = true;
-    this.load = this.workflowService.files(this.state || null, this.text, this.pageIndex, this.pageSize)
+    this.load = this.workflowService.files(this.workflowType, this.state || null, this.text, this.pageIndex, this.pageSize)
       .pipe(finalize(() => this.loading = false))
       .subscribe({
         next: page => {
@@ -196,6 +223,14 @@ export class WorkflowFilesComponent implements OnInit, OnDestroy {
     const date = new Date(iso);
     return date.toLocaleDateString('en-GB', {day: 'numeric', month: 'short'}) + ' '
       + date.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
+  }
+
+  private loadFileTypes(): void {
+    if (this.allTypes) {
+      this.fileTypes = [];
+      return;
+    }
+    this.workflowService.fileTypes(this.workflowType).subscribe({next: types => this.fileTypes = types ?? [], error: () => this.fileTypes = []});
   }
 
   private add(files: File[]): void {

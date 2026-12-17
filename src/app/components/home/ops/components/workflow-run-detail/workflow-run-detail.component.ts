@@ -12,7 +12,7 @@ import {catchError, finalize, switchMap} from 'rxjs/operators';
 import {apiErrorMessage} from '../../../../../services/api-error';
 import {downloadBlob} from '../../../../common/table-export/table-export';
 import {
-  ACCOUNT_STATUS_LABELS, AccountLevel, duration, fileSize, isActiveRun, LEVEL_LABELS, RUN_STATUS_LABELS, statusBadge, WorkflowAccount,
+  ACCOUNT_STATUS_LABELS, AccountLevel, duration, fileSize, isActiveRun, LEVEL_LABELS, PMA_WORKFLOW, RUN_STATUS_LABELS, statusBadge, WorkflowAccount,
   WorkflowRun, WorkflowRunDetail, WorkflowStep
 } from '../../data/workflow';
 import {WorkflowService} from '../../services/workflow.service';
@@ -92,6 +92,11 @@ export class WorkflowRunDetailComponent implements OnChanges, OnDestroy {
 
   get run(): WorkflowRun | null {
     return this.detail?.run ?? null;
+  }
+
+  /** A PMA run recalculates accounts: only it has the accounts card */
+  get isPma(): boolean {
+    return (this.run?.workflowType ?? PMA_WORKFLOW) === PMA_WORKFLOW;
   }
 
   get active(): boolean {
@@ -221,7 +226,7 @@ export class WorkflowRunDetailComponent implements OnChanges, OnDestroy {
     this.detail = detail;
     this.error = null;
     this.levelTabs = this.buildTabs(detail);
-    if (first || this.active || this.accounts.length < this.accountsSize) {
+    if (this.isPma && (first || this.active || this.accounts.length < this.accountsSize)) {
       this.loadAccounts();
     }
     this.updatePolling();

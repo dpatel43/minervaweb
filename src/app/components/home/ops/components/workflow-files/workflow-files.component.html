@@ -8,10 +8,11 @@
 <div class="report-page">
   <div class="card">
     <div class="card-header results-toolbar">
-      <span class="fw-medium">Upload a batch by hand</span>
+      <span class="fw-medium">Upload a batch by hand<span *ngIf="showTypes && !allTypes"> · {{ typeName(workflowType ?? '') }}</span></span>
       <span class="text-body-secondary small">The CSV files of one batch go through the same checks and load order as files from the FTP folder.</span>
     </div>
-    <div class="card-body">
+    <div *ngIf="allTypes" class="card-body text-body-secondary">Pick a workflow above to upload a batch to it.</div>
+    <div *ngIf="!allTypes" class="card-body">
       <div (dragleave)="dragging = false" (dragover)="onDragOver($event)" (drop)="onDrop($event)" [class.dragging]="dragging" class="drop-zone">
         <i aria-hidden="true" class="bi bi-cloud-arrow-up drop-icon"></i>
         <div>Drop the files here, or
@@ -89,6 +90,7 @@
         <thead>
         <tr>
           <th>File</th>
+          <th *ngIf="allTypes">Workflow</th>
           <th>Batch</th>
           <th>Holds</th>
           <th>Arrived</th>
@@ -104,6 +106,7 @@
         <tbody>
         <tr *ngFor="let file of files">
           <td class="text-nowrap">{{ file.fileName }}</td>
+          <td *ngIf="allTypes" class="text-nowrap">{{ typeName(file.workflowType) }}</td>
           <td class="text-nowrap">{{ file.batchName }}</td>
           <td class="text-nowrap">{{ file.entityLabel }}</td>
           <td class="text-nowrap">{{ time(file.receivedAt) }}</td>
