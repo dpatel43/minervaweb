@@ -60,9 +60,15 @@ export class HttpService implements OnInit {
     return this.http.post(this.getURL(url), body, { headers: requestOptions, context });
   }
 
-  public multipart(url: string, formData: FormData) {
+  /** context: e.g. ownErrorHandling() from api-error.ts when the caller shows its own error */
+  public multipart(url: string, formData: FormData, context?: HttpContext): Observable<any> {
    // const requestOptions = this.createRequestHeader(JSON_CONTENT_TYPE);
-    return this.http.post(this.getURL(url), formData, { headers: new HttpHeaders({ Accept: 'application/json' }) });
+    return this.http.post(this.getURL(url), formData, { headers: new HttpHeaders({ Accept: 'application/json' }), context });
+  }
+
+  /** A text download, e.g. a CSV file, with the signed-in user's token like any call */
+  public getText(url: string, context?: HttpContext): Observable<string> {
+    return this.http.get(this.getURL(url), { responseType: 'text', context });
   }
 
   ngOnInit(): void {

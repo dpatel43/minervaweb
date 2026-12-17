@@ -1,0 +1,54 @@
+:host {
+  display: block;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 24px;
+}
+
+.section-title {
+  font-size: 1rem;
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+
+.port {
+  width: 100px;
+}
+
+.interval {
+  width: 180px;
+}
+
+legend.form-label {
+  font-size: inherit;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.table-wrap th {
+  font-weight: 500;
+}
+
+.columns {
+  min-width: 220px;
+}
+
+.rule {
+  min-width: 280px;
+  font-size: 0.85rem;
+}

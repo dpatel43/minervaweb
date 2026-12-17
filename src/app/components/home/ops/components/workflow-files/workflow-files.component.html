@@ -1,0 +1,131 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="report-page">
+  <div class="card">
+    <div class="card-header results-toolbar">
+      <span class="fw-medium">Upload a batch by hand</span>
+      <span class="text-body-secondary small">The CSV files of one batch go through the same checks and load order as files from the FTP folder.</span>
+    </div>
+    <div class="card-body">
+      <div (dragleave)="dragging = false" (dragover)="onDragOver($event)" (drop)="onDrop($event)" [class.dragging]="dragging" class="drop-zone">
+        <i aria-hidden="true" class="bi bi-cloud-arrow-up drop-icon"></i>
+        <div>Drop the files here, or
+          <label class="btn btn-link btn-sm p-0 align-baseline" for="wfChoose">choose them</label>
+          <input (change)="choose($event)" accept=".csv,text/csv" class="visually-hidden" id="wfChoose" multiple type="file">
+        </div>
+        <div class="text-body-secondary small">Name each file after what it holds:
+          <span *ngFor="let type of fileTypes; let last = last" [title]="'Required columns: ' + type.requiredColumns.join(', ')"><code>{{ type.filePattern }}</code>{{ last ? '' : ', ' }}</span>
+        </div>
+      </div>
+
+      <div *ngIf="chosen.length" class="chosen">
+        <table class="table table-sm mb-2">
+          <tbody>
+          <tr *ngFor="let file of chosen">
+            <td>{{ file.name }}</td>
+            <td [class.text-danger]="!fileKind(file.name)">{{ fileKind(file.name) ?? "Can't tell what it holds" }}</td>
+            <td class="num">{{ fileSize(file.size) }}</td>
+            <td class="text-end">
+              <button (click)="remove(file)" [attr.aria-label]="'Remove ' + file.name" class="btn btn-sm btn-link p-0" type="button">
+                <i aria-hidden="true" class="bi bi-x-lg"></i></button>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+        <div class="filter-bar d-flex flex-wrap align-items-end gap-3">
+          <div>
+            <label class="form-label" for="wfBatch">Batch name</label>
+            <input [(ngModel)]="batchName" class="form-control form-control-sm filter-field" id="wfBatch" maxlength="100"
+                   placeholder="From the file names">
+          </div>
+          <div class="filter-action gap-2">
+            <button (click)="upload()" [disabled]="!canUpload" class="btn btn-sm btn-primary" type="button">
+              <span *ngIf="uploading" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>Start run
+            </button>
+            <button (click)="clearChosen()" [disabled]="uploading" class="btn btn-sm btn-outline-secondary" type="button">Clear</button>
+          </div>
+        </div>
+        <div *ngIf="unknownFiles.length" class="text-danger small mt-1">Rename or remove the files whose kind can't be told; the batch is refused otherwise.</div>
+      </div>
+      <div *ngIf="uploadError" class="alert alert-danger py-2 mt-2 mb-0" role="alert">{{ uploadError }}</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body filter-bar d-flex flex-wrap align-items-end gap-3">
+      <div>
+        <label class="form-label" for="wfState">State</label>
+        <select (change)="applyFilters()" [(ngModel)]="state" class="form-select form-select-sm filter-field-sm" id="wfState">
+          <option *ngFor="let s of states" [value]="s.value">{{ s.label }}</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label" for="wfText">Search</label>
+        <input (input)="onText()" [(ngModel)]="text" class="form-control form-control-sm filter-field" id="wfText"
+               placeholder="File or batch name">
+      </div>
+    </div>
+  </div>
+
+  <div class="card results-card">
+    <div class="card-header results-toolbar">
+      <span class="fw-medium">Files received</span>
+      <span class="text-body-secondary">{{ total | number }} · newest first</span>
+      <span *ngIf="error" class="text-danger" role="alert">{{ error }}</span>
+      <div class="ms-auto">
+        <button (click)="refresh()" [disabled]="loading" aria-label="Refresh files" class="btn btn-sm toolbar-icon-btn" title="Refresh" type="button">
+          <i aria-hidden="true" class="bi bi-arrow-clockwise"></i>
+        </button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div *ngIf="loaded && !files.length" class="text-body-secondary empty">{{ state || text ? 'No file matches.' : 'No file received yet.' }}</div>
+      <table *ngIf="files.length" class="table table-sm table-hover files-table mb-0">
+        <thead>
+        <tr>
+          <th>File</th>
+          <th>Batch</th>
+          <th>Holds</th>
+          <th>Arrived</th>
+          <th class="num">Size</th>
+          <th>State</th>
+          <th class="num">Loaded</th>
+          <th class="num">Rejected</th>
+          <th>Run</th>
+          <th title="SHA-256 of the file: the same bytes are loaded once">Checksum</th>
+          <th>Note</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr *ngFor="let file of files">
+          <td class="text-nowrap">{{ file.fileName }}</td>
+          <td class="text-nowrap">{{ file.batchName }}</td>
+          <td class="text-nowrap">{{ file.entityLabel }}</td>
+          <td class="text-nowrap">{{ time(file.receivedAt) }}</td>
+          <td class="num">{{ fileSize(file.sizeBytes) }}</td>
+          <td><span [ngClass]="statusBadge(file.state)" class="badge">{{ stateLabel(file) }}</span></td>
+          <td class="num">{{ file.rowsLoaded | number }}</td>
+          <td class="num">
+            <button (click)="downloadRejects(file)" *ngIf="file.rowsRejected; else none" class="btn btn-link btn-sm p-0 text-danger"
+                    title="Download the rejected lines" type="button">{{ file.rowsRejected | number }}</button>
+            <ng-template #none>0</ng-template>
+          </td>
+          <td>
+            <button (click)="openRun.emit(file.runId!)" *ngIf="file.runId" class="btn btn-link btn-sm p-0" type="button">WF-{{ file.runId }}</button>
+          </td>
+          <td class="checksum" [title]="file.checksum">{{ file.checksum | slice:0:4 }}…{{ file.checksum | slice:-4 }}</td>
+          <td [title]="file.errorMessage ?? ''" class="file-note">{{ file.errorMessage }}</td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+    <mat-paginator (page)="onPage($event)" *ngIf="total > pageSizeOptions[0]" [length]="total" [pageIndex]="pageIndex"
+                   [pageSizeOptions]="pageSizeOptions" [pageSize]="pageSize" aria-label="File pages" showFirstLastButtons>
+    </mat-paginator>
+  </div>
+</div>
