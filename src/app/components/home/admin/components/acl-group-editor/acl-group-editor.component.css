@@ -7,38 +7,109 @@
   overflow: auto;
 }
 
-/* the menus side by side, as many columns as fit */
-.permission-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 12px 24px;
-  align-items: start;
+/* the toolbar wraps on a narrow screen instead of squeezing the search */
+.permissions-toolbar {
+  flex-wrap: wrap;
+  row-gap: 4px;
 }
 
-.menu-head {
+.permission-search {
+  width: 220px;
+}
+
+/* One section per menu: a head line, then a row per screen with its actions beside it */
+.permission-section + .permission-section {
+  border-top: 1px solid var(--app-border);
+}
+
+.section-head {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding-bottom: 4px;
-  margin-bottom: 4px;
-  border-bottom: 1px solid var(--app-border);
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 4px 6px;
+  background: var(--app-tree-root-bg);
 }
 
-.module + .module {
-  margin-top: 6px;
+.permission-section.nested {
+  border-top: 1px solid var(--app-row-border);
 }
 
-.action {
-  margin-bottom: 2px;
+.permission-section.nested .section-head {
+  padding-left: 30px;
+  background: transparent;
 }
 
-/* a padding-left set by depth must keep Bootstrap's room for the box */
-.action.form-check {
-  margin-left: 0;
+.section-toggle {
+  width: 22px;
+  padding: 0;
+  border: 0;
+  color: var(--app-muted);
 }
 
-.action .form-check-input {
-  margin-left: 0;
-  margin-right: 6px;
+.section-toggle:disabled {
+  opacity: .4;
+}
+
+.section-count {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.permission-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 240px) 1fr;
+  gap: 4px 16px;
+  align-items: start;
+  padding: 4px 12px 4px 34px;
+  border-top: 1px solid var(--app-row-border);
+}
+
+.permission-section.nested .permission-row {
+  padding-left: 58px;
+}
+
+.permission-row:hover {
+  background: var(--app-row-stripe);
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+}
+
+.row-action .bi-arrow-return-right {
+  margin-right: 3px;
+  color: var(--app-muted);
+}
+
+/* Bootstrap floats the box into a padding; here it sits in line with its label */
+.permission-row .form-check,
+.section-head .form-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 0;
+  min-height: 0;
+}
+
+.permission-row .form-check-input,
+.section-head .form-check-input {
   float: none;
+  margin: 0;
+  flex: none;
+}
+
+.permission-empty {
+  padding: 12px;
+}
+
+@media (max-width: 640px) {
+  .permission-row {
+    grid-template-columns: 1fr;
+  }
+
+  .row-actions {
+    padding-left: 18px;
+  }
 }

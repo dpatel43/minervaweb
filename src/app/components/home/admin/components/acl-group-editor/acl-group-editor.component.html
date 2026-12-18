@@ -59,33 +59,85 @@
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-header results-toolbar">
+    <div class="card permissions-card">
+      <div class="card-header results-toolbar permissions-toolbar">
         <span class="fw-medium">What its staff users may do</span>
         <span class="text-body-secondary">{{ selectedCount }} of {{ tree.allIds.length }} actions</span>
+        <i *ngIf="!readOnly" [title]="permissionHint" aria-label="How ticking works" class="bi bi-info-circle text-body-secondary" role="img"></i>
         <span *ngIf="locked" class="text-body-secondary">· All Rights has every action, also ones added later</span>
-        <span *ngIf="!readOnly" class="text-body-secondary small">· an action needs its menu item, so ticking one ticks the item too</span>
+        <div class="table-toolbar-actions">
+          <div class="input-group input-group-sm permission-search">
+            <span class="input-group-text"><i aria-hidden="true" class="bi bi-search"></i></span>
+            <input (ngModelChange)="search = $event; filter()" [ngModel]="search" aria-label="Find a screen or action" class="form-control"
+                   id="agPermissionSearch" placeholder="Find a screen or action" type="search">
+          </div>
+          <div class="form-check form-switch mb-0">
+            <input (ngModelChange)="grantedOnly = $event; filter()" [ngModel]="grantedOnly" class="form-check-input" id="agGrantedOnly" role="switch"
+                   type="checkbox">
+            <label class="form-check-label" for="agGrantedOnly">Granted only</label>
+          </div>
+          <button (click)="expandAll(true)" class="btn btn-sm btn-outline-secondary" title="Expand all" type="button">
+            <i aria-hidden="true" class="bi bi-arrows-expand"></i><span class="visually-hidden">Expand all</span>
+          </button>
+          <button (click)="expandAll(false)" class="btn btn-sm btn-outline-secondary" title="Collapse all" type="button">
+            <i aria-hidden="true" class="bi bi-arrows-collapse"></i><span class="visually-hidden">Collapse all</span>
+          </button>
+        </div>
       </div>
-      <div class="card-body permission-grid">
-        <section *ngFor="let menu of tree.groups; trackBy: trackMenu" class="menu-block">
-          <div class="menu-head">
-            <span class="fw-medium">{{ groupLabel(menu) }}</span>
-            <span class="text-body-secondary small">{{ countOn(menu) }} / {{ countAll(menu) }}</span>
-            <button (click)="toggleMenu(menu)" *ngIf="!readOnly" class="btn btn-link btn-sm p-0 ms-auto" type="button">{{ allOn(menu) ? 'Clear' : 'All' }}</button>
-          </div>
-          <div *ngFor="let module of menu.modules; trackBy: trackModule" class="module">
-            <div *ngFor="let placed of tree.placed(module); trackBy: trackAction" [style.padding-left.rem]="placed.depth * 1.25" class="form-check action">
-              <input (change)="toggle(placed.action, $any($event.target).checked)" [checked]="isOn(placed.action)" [disabled]="readOnly"
-                     [id]="'agAction' + placed.action.actionId" class="form-check-input" type="checkbox">
-              <label [class.fw-medium]="placed.depth === 0" [for]="'agAction' + placed.action.actionId" [title]="placed.action.description || ''"
-                     class="form-check-label">
-                {{ placed.depth === 0 ? module.name : placed.action.name }}
-                <span *ngIf="placed.depth === 0" class="text-body-secondary small fw-normal">menu</span>
-              </label>
-            </div>
-          </div>
-        </section>
+      <div class="permission-list">
+        <ng-container *ngFor="let shownSection of shown; trackBy: trackSection">
+          <ng-container *ngTemplateOutlet="sectionTemplate; context: {$implicit: shownSection, nested: false}"></ng-container>
+        </ng-container>
+        <div *ngIf="!shown.length" class="permission-empty text-body-secondary">
+          {{ search.trim() ? 'No screen or action matches “' + search.trim() + '”.' : 'This group has no actions yet.' }}
+        </div>
       </div>
     </div>
   </ng-container>
 </div>
+
+<ng-template #sectionTemplate let-nested="nested" let-shownSection>
+  <section [class.nested]="nested" class="permission-section">
+    <div class="section-head">
+      <button (click)="toggleExpanded(shownSection.section)" [attr.aria-controls]="'agSectionBody' + shownSection.section.group.moduleGroupId"
+              [attr.aria-expanded]="isExpanded(shownSection.section)" [disabled]="!!search.trim()" class="btn btn-sm section-toggle" type="button"
+              [title]="isExpanded(shownSection.section) ? 'Collapse' : 'Expand'">
+        <i [class.bi-chevron-down]="isExpanded(shownSection.section)" [class.bi-chevron-right]="!isExpanded(shownSection.section)" aria-hidden="true"
+           class="bi"></i>
+      </button>
+      <div class="form-check mb-0">
+        <input (change)="toggleSection(shownSection.section)" [checked]="sectionState(shownSection.section) === 'all'" [disabled]="readOnly"
+               [id]="'agSection' + shownSection.section.group.moduleGroupId" [indeterminate]="sectionState(shownSection.section) === 'some'"
+               class="form-check-input" type="checkbox">
+        <label [for]="'agSection' + shownSection.section.group.moduleGroupId" class="form-check-label fw-medium">
+          {{ sectionLabel(shownSection.section, nested) }}</label>
+      </div>
+      <span class="section-count text-body-secondary">{{ sectionOn(shownSection.section) }} / {{ sectionAll(shownSection.section) }}</span>
+    </div>
+    <div *ngIf="isExpanded(shownSection.section)" [id]="'agSectionBody' + shownSection.section.group.moduleGroupId" class="section-body">
+      <div *ngFor="let row of shownSection.rows; trackBy: trackRow" class="permission-row">
+        <div class="screen">
+          <div *ngIf="row.screen; else noScreen" class="form-check mb-0">
+            <input (change)="toggle(row.screen, $any($event.target).checked)" [checked]="isOn(row.screen)" [disabled]="readOnly"
+                   [id]="'agAction' + row.screen.actionId" class="form-check-input" type="checkbox">
+            <label [for]="'agAction' + row.screen.actionId" [title]="row.screen.description || 'Opens the screen from the menu'"
+                   class="form-check-label">{{ row.module.name }}</label>
+          </div>
+          <ng-template #noScreen><span>{{ row.module.name }}</span></ng-template>
+        </div>
+        <div class="row-actions">
+          <div *ngFor="let rowAction of row.actions; trackBy: trackRowAction" [class.dependent]="!!rowAction.needs" class="form-check mb-0 row-action">
+            <input (change)="toggle(rowAction.action, $any($event.target).checked)" [checked]="isOn(rowAction.action)" [disabled]="readOnly"
+                   [id]="'agAction' + rowAction.action.actionId" class="form-check-input" type="checkbox">
+            <label [for]="'agAction' + rowAction.action.actionId" [title]="actionTitle(rowAction)" class="form-check-label">
+              <i *ngIf="rowAction.needs" aria-hidden="true" class="bi bi-arrow-return-right"></i>{{ rowAction.action.name }}</label>
+          </div>
+          <span *ngIf="!row.actions.length" class="text-body-secondary">Open only</span>
+        </div>
+      </div>
+      <ng-container *ngFor="let child of shownSection.children; trackBy: trackSection">
+        <ng-container *ngTemplateOutlet="sectionTemplate; context: {$implicit: child, nested: true}"></ng-container>
+      </ng-container>
+    </div>
+  </section>
+</ng-template>

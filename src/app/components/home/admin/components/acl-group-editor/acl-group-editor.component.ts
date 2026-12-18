@@ -9,14 +9,22 @@ import {Component, EventEmitter, Input, OnInit, Output} from '@angular/core';
 import {forkJoin, of} from 'rxjs';
 import {finalize} from 'rxjs/operators';
 import {apiErrorMessage} from '../../../../../services/api-error';
-import {AclGroup, ActionModule, ActionModuleGroup, ActionNode, DESCRIPTION_MAX, NAME_MAX, newAclGroup} from '../../data/acl-group';
-import {groupLabel, PermissionTree, PlacedAction} from '../../data/permission-tree';
+import {AclGroup, ActionNode, DESCRIPTION_MAX, NAME_MAX, newAclGroup} from '../../data/acl-group';
+import {groupLabel, PermissionRow, PermissionSection, PermissionTree, RowAction} from '../../data/permission-tree';
 import {AclGroupService} from '../../services/acl-group.service';
 import {AccessService, Actions} from '../../../../../services/access.service';
 
+/** A section as shown: the rows and sub-menus left by the search and "Granted only" */
+export interface ShownSection {
+  section: PermissionSection;
+  rows: PermissionRow[];
+  children: ShownSection[];
+}
+
 /**
- * One ACL group: its name, description, whether it is offered for staff users, and the actions its users may do, by
- * menu. Ticking an action ticks the menu item it is done on; clearing a menu item clears its actions. The built-in
+ * One ACL group: its name, description, whether it is offered for staff users, and the actions its users may do: one
+ * folding section per menu (sub-menus inside), a row per screen with its actions beside it, a search and "Granted
+ * only". Ticking an action ticks the menu item it is done on; clearing a menu item clears its actions. The built-in
  * All Rights group shows every action and can't be changed. A group is deleted only when it has no staff users.
  */
 @Component({
@@ -31,7 +39,6 @@ export class AclGroupEditorComponent implements OnInit {
 
   readonly nameMax = NAME_MAX;
   readonly descriptionMax = DESCRIPTION_MAX;
-  readonly groupLabel = groupLabel;
 
   group: AclGroup | null = null;
   tree: PermissionTree | null = null;
@@ -42,6 +49,15 @@ export class AclGroupEditorComponent implements OnInit {
   saving = false;
   saved = false;
   deleting = false;
+  /** The search box and the "Granted only" switch */
+  search = '';
+  grantedOnly = false;
+  /** The sections as shown, rebuilt only when the search, "Granted only" or the group changes: never on a tick, so a
+   * row doesn't vanish under the mouse and the checkboxes stay the same elements */
+  shown: ShownSection[] = [];
+  readonly permissionHint = 'Ticking an action also ticks the screen it is done on, and an action it depends on. '
+    + 'Clearing a screen clears its actions. Changes apply to the group\'s staff users on their next click.';
+  private readonly expanded = new Set<number>();
   private savedState = '';
 
   constructor(private aclGroupService: AclGroupService, private access: AccessService) {
@@ -99,24 +115,67 @@ export class AclGroupEditorComponent implements OnInit {
     }
   }
 
-  /** Ticks every action of a menu, or clears them when all are ticked */
-  toggleMenu(menu: ActionModuleGroup): void {
+  /** all, some or none of a section's actions, sub-menus included */
+  sectionState(section: PermissionSection): 'all' | 'some' | 'none' {
+    const on = this.sectionOn(section);
+    return on === 0 ? 'none' : on === this.sectionAll(section) ? 'all' : 'some';
+  }
+
+  sectionOn(section: PermissionSection): number {
+    return this.locked ? this.sectionAll(section) : this.tree?.count(this.selected, section.modules) ?? 0;
+  }
+
+  sectionAll(section: PermissionSection): number {
+    return section.modules.reduce((n, m) => n + m.actions.length, 0);
+  }
+
+  /** Ticks every action of a section, or clears them when all are ticked */
+  toggleSection(section: PermissionSection): void {
     if (this.tree && !this.readOnly) {
-      this.selected = this.tree.setAll(this.selected, menu.modules, !this.allOn(menu));
+      this.selected = this.tree.setAll(this.selected, section.modules, this.sectionState(section) !== 'all');
       this.changed();
     }
   }
 
-  allOn(menu: ActionModuleGroup): boolean {
-    return this.countOn(menu) === this.countAll(menu);
+  /** A search opens every section it finds something in */
+  isExpanded(section: PermissionSection): boolean {
+    return !!this.search.trim() || this.expanded.has(section.group.moduleGroupId);
   }
 
-  countOn(menu: ActionModuleGroup): number {
-    return this.locked ? this.countAll(menu) : this.tree?.count(this.selected, menu.modules) ?? 0;
+  toggleExpanded(section: PermissionSection): void {
+    const id = section.group.moduleGroupId;
+    this.expanded.has(id) ? this.expanded.delete(id) : this.expanded.add(id);
   }
 
-  countAll(menu: ActionModuleGroup): number {
-    return menu.modules.reduce((n, m) => n + m.actions.length, 0);
+  expandAll(on: boolean): void {
+    this.expanded.clear();
+    if (on) {
+      this.tree?.allSections.forEach(s => this.expanded.add(s.group.moduleGroupId));
+    }
+  }
+
+  /** The section's title: a sub-menu inside its menu needs only its own name */
+  sectionLabel(section: PermissionSection, nested: boolean): string {
+    return nested ? section.group.name : groupLabel(section.group);
+  }
+
+  actionTitle(rowAction: RowAction): string {
+    const needs = rowAction.needs ? `Needs ${rowAction.needs.name}, which is ticked with it.` : '';
+    return [rowAction.action.description, needs].filter(t => !!t).join(' ');
+  }
+
+  /** Rebuilds what the list shows from the search and "Granted only" */
+  filter(): void {
+    const text = this.search.trim().toLowerCase();
+    const granted = (row: PermissionRow) => this.locked || [row.screen, ...row.actions.map(a => a.action)]
+      .some(a => !!a && this.selected.has(a.actionId));
+    const show = (section: PermissionSection): ShownSection | null => {
+      const sectionMatches = !text || section.group.name.toLowerCase().includes(text);
+      const rows = section.rows.filter(r => (sectionMatches || r.searchText.includes(text)) && (!this.grantedOnly || granted(r)));
+      const children = section.children.map(show).filter((c): c is ShownSection => !!c);
+      return rows.length || children.length ? {section, rows, children} : null;
+    };
+    this.shown = (this.tree?.sections ?? []).map(show).filter((s): s is ShownSection => !!s);
   }
 
   changed(): void {
@@ -172,17 +231,17 @@ export class AclGroupEditorComponent implements OnInit {
     this.back.emit();
   }
 
-  trackMenu(index: number, menu: ActionModuleGroup): number {
-    return menu.moduleGroupId;
+  trackSection(index: number, shown: ShownSection): number {
+    return shown.section.group.moduleGroupId;
   }
 
-  trackModule(index: number, module: ActionModule): number {
-    return module.moduleId;
+  /** Keeps each row and checkbox element across change detection, so a mouse click lands on the element it started on */
+  trackRow(index: number, row: PermissionRow): number {
+    return row.module.moduleId;
   }
 
-  /** Keeps each checkbox element across change detection, so a mouse click lands on the element it started on */
-  trackAction(index: number, placed: PlacedAction): number {
-    return placed.action.actionId;
+  trackRowAction(index: number, rowAction: RowAction): number {
+    return rowAction.action.actionId;
   }
 
   private checkName(): string | null {
@@ -190,12 +249,26 @@ export class AclGroupEditorComponent implements OnInit {
   }
 
   private use(group: AclGroup): void {
+    const first = !this.group;
     group.description = group.description ?? '';
     this.group = group;
     this.selected = new Set(group.actionIds ?? []);
+    if (first) {
+      this.openSections();
+    }
+    this.filter();
     this.nameError = null;
     this.saveError = null;
     this.savedState = this.state();
+  }
+
+  /** A new group opens every section; a saved one the sections it has something in */
+  private openSections(): void {
+    for (const section of this.tree?.allSections ?? []) {
+      if (this.isNew || this.sectionOn(section) > 0) {
+        this.expanded.add(section.group.moduleGroupId);
+      }
+    }
   }
 
   /** What Save would change: the fields and the ticked actions, in any order */
