@@ -20,6 +20,9 @@ export interface PlacedAction {
 export class PermissionTree {
   private readonly byId = new Map<number, ActionNode>();
   private readonly children = new Map<number, number[]>();
+  /** placed() per menu item, built once: the template calls it on every change detection, and new rows there would
+   * replace the checkboxes between a mousedown and its mouseup, so the browser never fires the click */
+  private readonly placedRows = new Map<ActionModule, PlacedAction[]>();
 
   constructor(readonly groups: ActionModuleGroup[]) {
     for (const action of actionsOf(groups.reduce((all, g) => all.concat(g.modules), [] as ActionModule[]))) {
@@ -40,6 +43,15 @@ export class PermissionTree {
 
   /** A menu item's actions, each after its parent */
   placed(module: ActionModule): PlacedAction[] {
+    let rows = this.placedRows.get(module);
+    if (!rows) {
+      rows = this.place(module);
+      this.placedRows.set(module, rows);
+    }
+    return rows;
+  }
+
+  private place(module: ActionModule): PlacedAction[] {
     const inModule = new Set(module.actions.map(a => a.actionId));
     const out: PlacedAction[] = [];
     const visit = (action: ActionNode, depth: number) => {
