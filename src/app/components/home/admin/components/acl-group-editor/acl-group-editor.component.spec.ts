@@ -64,6 +64,19 @@ describe('AclGroupEditorComponent', () => {
     expect(component.dirty).toBeFalse();
   });
 
+  it('keeps each checkbox across change detection, so a mouse click is not lost', () => {
+    // A mouse click is only fired when mousedown and mouseup hit the same element; the rows were rebuilt in between
+    open(OPS());
+    const before = box(4);
+    fixture.detectChanges();
+    expect(box(4)).toBe(before);
+    before.click();
+    fixture.detectChanges();
+    expect(box(4)).toBe(before);
+    expect(box(4).checked).toBeTrue();
+    expect(box(3).checked).toBeTrue();
+  });
+
   it('needs a name, and shows the server\'s refusal', () => {
     open(null);
     const save = spyOn(service, 'save').and.returnValue(throwError(() =>

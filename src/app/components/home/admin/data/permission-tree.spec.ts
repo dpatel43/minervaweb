@@ -29,6 +29,11 @@ describe('PermissionTree', () => {
     expect(tree.placed(ACTION_TREE[0].modules[0]).map(p => `${p.action.actionId}:${p.depth}`)).toEqual(['3:0', '4:1', '34:1', '35:2']);
   });
 
+  it('returns the same rows for a menu item every time', () => {
+    const module = ACTION_TREE[0].modules[0];
+    expect(tree.placed(module)).toBe(tree.placed(module));
+  });
+
   it('ticking an action ticks the ones above it', () => {
     expect(ids(tree.toggle(new Set(), 35, true))).toEqual([3, 34, 35]);
   });

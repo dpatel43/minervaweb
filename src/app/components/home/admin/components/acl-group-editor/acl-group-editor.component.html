@@ -73,8 +73,8 @@
             <span class="text-body-secondary small">{{ countOn(menu) }} / {{ countAll(menu) }}</span>
             <button (click)="toggleMenu(menu)" *ngIf="!readOnly" class="btn btn-link btn-sm p-0 ms-auto" type="button">{{ allOn(menu) ? 'Clear' : 'All' }}</button>
           </div>
-          <div *ngFor="let module of menu.modules" class="module">
-            <div *ngFor="let placed of tree.placed(module)" [style.padding-left.rem]="placed.depth * 1.25" class="form-check action">
+          <div *ngFor="let module of menu.modules; trackBy: trackModule" class="module">
+            <div *ngFor="let placed of tree.placed(module); trackBy: trackAction" [style.padding-left.rem]="placed.depth * 1.25" class="form-check action">
               <input (change)="toggle(placed.action, $any($event.target).checked)" [checked]="isOn(placed.action)" [disabled]="readOnly"
                      [id]="'agAction' + placed.action.actionId" class="form-check-input" type="checkbox">
               <label [class.fw-medium]="placed.depth === 0" [for]="'agAction' + placed.action.actionId" [title]="placed.action.description || ''"

@@ -9,8 +9,8 @@ import {Component, EventEmitter, Input, OnInit, Output} from '@angular/core';
 import {forkJoin, of} from 'rxjs';
 import {finalize} from 'rxjs/operators';
 import {apiErrorMessage} from '../../../../../services/api-error';
-import {AclGroup, ActionModuleGroup, ActionNode, DESCRIPTION_MAX, NAME_MAX, newAclGroup} from '../../data/acl-group';
-import {groupLabel, PermissionTree} from '../../data/permission-tree';
+import {AclGroup, ActionModule, ActionModuleGroup, ActionNode, DESCRIPTION_MAX, NAME_MAX, newAclGroup} from '../../data/acl-group';
+import {groupLabel, PermissionTree, PlacedAction} from '../../data/permission-tree';
 import {AclGroupService} from '../../services/acl-group.service';
 import {AccessService, Actions} from '../../../../../services/access.service';
 
@@ -174,6 +174,15 @@ export class AclGroupEditorComponent implements OnInit {
 
   trackMenu(index: number, menu: ActionModuleGroup): number {
     return menu.moduleGroupId;
+  }
+
+  trackModule(index: number, module: ActionModule): number {
+    return module.moduleId;
+  }
+
+  /** Keeps each checkbox element across change detection, so a mouse click lands on the element it started on */
+  trackAction(index: number, placed: PlacedAction): number {
+    return placed.action.actionId;
   }
 
   private checkName(): string | null {
