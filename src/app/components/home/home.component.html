@@ -68,9 +68,19 @@
             </li>
           </ul>
         </div>
-        <div *ngIf="username" [title]="'Signed in as ' + username" class="app-user">
-          <span aria-hidden="true" class="app-user-avatar">{{ userInitials }}</span>
-          <span class="app-user-name">{{ username }}</span>
+        <div *ngIf="username" class="dropdown">
+          <button [title]="'Signed in as ' + username" aria-expanded="false" class="btn app-user" data-bs-toggle="dropdown" type="button">
+            <span aria-hidden="true" class="app-user-avatar">{{ userInitials }}</span>
+            <span class="app-user-name">{{ username }}</span>
+            <i aria-hidden="true" class="bi bi-chevron-down app-user-caret"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li>
+              <button (click)="passwordOpen = true" class="dropdown-item" type="button">
+                <i aria-hidden="true" class="bi bi-key me-2"></i>Change password
+              </button>
+            </li>
+          </ul>
         </div>
         <button (click)="logout()" class="btn app-logout" type="button">
           <i aria-hidden="true" class="bi bi-box-arrow-right"></i><span>Sign out</span>
@@ -131,4 +141,4 @@
   </div>
 </aside>
 
-
+<app-change-password (closed)="passwordOpen = false" *ngIf="passwordOpen"></app-change-password>

@@ -1,0 +1,44 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+}
+
+/* the menus side by side, as many columns as fit */
+.permission-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px 24px;
+  align-items: start;
+}
+
+.menu-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--app-border);
+}
+
+.module + .module {
+  margin-top: 6px;
+}
+
+.action {
+  margin-bottom: 2px;
+}
+
+/* a padding-left set by depth must keep Bootstrap's room for the box */
+.action.form-check {
+  margin-left: 0;
+}
+
+.action .form-check-input {
+  margin-left: 0;
+  margin-right: 6px;
+  float: none;
+}
