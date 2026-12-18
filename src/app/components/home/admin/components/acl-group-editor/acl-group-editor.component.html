@@ -1,0 +1,91 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="report-page">
+  <div class="detail-toolbar">
+    <button (click)="goBack()" class="btn btn-sm btn-outline-secondary" type="button"><i aria-hidden="true" class="bi bi-arrow-left me-1"></i>ACL groups</button>
+    <span class="detail-title">{{ title }}</span>
+    <span *ngIf="locked" class="badge text-bg-light border">Built in</span>
+    <span *ngIf="group && !isNew && !group.active" class="badge text-bg-secondary">Inactive</span>
+    <span *ngIf="group && !locked && !canEdit" class="text-body-secondary small">· view only: your ACL group may not change ACL groups</span>
+    <span *ngIf="saved && !dirty" class="text-success small"><i aria-hidden="true" class="bi bi-check-lg"></i> Saved</span>
+    <div *ngIf="group && !readOnly" class="ms-auto d-flex gap-2">
+      <button (click)="remove()" *ngIf="!isNew" [disabled]="deleting || group.memberCount > 0" class="btn btn-sm btn-outline-danger"
+              [title]="group.memberCount > 0 ? 'Move its staff users to another group first' : 'Delete this group'" type="button">
+        <i aria-hidden="true" class="bi bi-trash me-1"></i>Delete
+      </button>
+      <button (click)="discard()" *ngIf="!isNew" [disabled]="!dirty || saving" class="btn btn-sm btn-outline-secondary" type="button">Discard</button>
+      <button (click)="save()" [disabled]="saving || (!dirty && !isNew)" class="btn btn-sm btn-primary" type="button">
+        <span *ngIf="saving" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>{{ isNew ? 'Create group' : 'Save' }}
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="loadError" class="alert alert-danger py-2" role="alert">{{ loadError }}</div>
+  <div *ngIf="saveError" class="alert alert-danger py-2" role="alert">{{ saveError }}</div>
+
+  <ng-container *ngIf="group && tree">
+    <div class="card">
+      <div class="card-header">Group</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="agEditName">Name <span *ngIf="!readOnly" class="text-danger">*</span></label>
+            <input (ngModelChange)="changed()" [(ngModel)]="group.name" [class.is-invalid]="nameError" [maxlength]="nameMax" [readonly]="readOnly"
+                   [class.readonly-value]="readOnly" class="form-control form-control-sm" id="agEditName">
+            <div class="invalid-feedback">{{ nameError }}</div>
+          </div>
+          <div class="col-12 col-md-5">
+            <label class="form-label" for="agEditDescription">Description</label>
+            <input (ngModelChange)="changed()" [(ngModel)]="group.description" [maxlength]="descriptionMax" [readonly]="readOnly"
+                   [class.readonly-value]="readOnly" class="form-control form-control-sm" id="agEditDescription">
+          </div>
+          <div class="col-12 col-md-3">
+            <span class="form-label d-block">Status</span>
+            <div class="form-check form-switch">
+              <input (ngModelChange)="changed()" [(ngModel)]="group.active" [disabled]="readOnly" class="form-check-input" id="agEditActive" role="switch"
+                     type="checkbox">
+              <label class="form-check-label" for="agEditActive">{{ group.active ? 'Active: offered for staff users' : 'Inactive: not offered for new members' }}</label>
+            </div>
+            <div *ngIf="!group.active && group.memberCount" class="form-text">Its {{ group.memberCount }} staff users keep their access.</div>
+          </div>
+        </div>
+        <div *ngIf="!isNew" class="form-text mt-2">{{ group.memberCount | number }} staff {{ group.memberCount === 1 ? 'user is' : 'users are' }} in this group.
+          Changes apply to them on their next click, without signing in again.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header results-toolbar">
+        <span class="fw-medium">What its staff users may do</span>
+        <span class="text-body-secondary">{{ selectedCount }} of {{ tree.allIds.length }} actions</span>
+        <span *ngIf="locked" class="text-body-secondary">· All Rights has every action, also ones added later</span>
+        <span *ngIf="!readOnly" class="text-body-secondary small">· an action needs its menu item, so ticking one ticks the item too</span>
+      </div>
+      <div class="card-body permission-grid">
+        <section *ngFor="let menu of tree.groups; trackBy: trackMenu" class="menu-block">
+          <div class="menu-head">
+            <span class="fw-medium">{{ groupLabel(menu) }}</span>
+            <span class="text-body-secondary small">{{ countOn(menu) }} / {{ countAll(menu) }}</span>
+            <button (click)="toggleMenu(menu)" *ngIf="!readOnly" class="btn btn-link btn-sm p-0 ms-auto" type="button">{{ allOn(menu) ? 'Clear' : 'All' }}</button>
+          </div>
+          <div *ngFor="let module of menu.modules" class="module">
+            <div *ngFor="let placed of tree.placed(module)" [style.padding-left.rem]="placed.depth * 1.25" class="form-check action">
+              <input (change)="toggle(placed.action, $any($event.target).checked)" [checked]="isOn(placed.action)" [disabled]="readOnly"
+                     [id]="'agAction' + placed.action.actionId" class="form-check-input" type="checkbox">
+              <label [class.fw-medium]="placed.depth === 0" [for]="'agAction' + placed.action.actionId" [title]="placed.action.description || ''"
+                     class="form-check-label">
+                {{ placed.depth === 0 ? module.name : placed.action.name }}
+                <span *ngIf="placed.depth === 0" class="text-body-secondary small fw-normal">menu</span>
+              </label>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </ng-container>
+</div>

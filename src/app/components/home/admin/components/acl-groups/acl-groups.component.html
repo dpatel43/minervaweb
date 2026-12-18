@@ -1,0 +1,66 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<app-acl-group-editor (back)="close()" *ngIf="openGroupId !== null" [aclGroupId]="openGroupId"></app-acl-group-editor>
+
+<div *ngIf="openGroupId === null" class="report-page">
+  <div class="card">
+    <div class="card-body filter-bar d-flex flex-wrap align-items-end gap-3">
+      <div>
+        <label class="form-label" for="agName">Search</label>
+        <input (input)="onType()" (keydown.enter)="search()" [(ngModel)]="name" class="form-control form-control-sm filter-field" id="agName"
+               placeholder="Group name" type="search">
+      </div>
+    </div>
+  </div>
+
+  <div class="card results-card">
+    <div class="card-header results-toolbar">
+      <span class="fw-medium">ACL groups</span>
+      <span class="text-body-secondary">{{ total | number }} · click a group to see what it may do</span>
+      <span *ngIf="error" class="text-danger" role="alert">{{ error }}</span>
+      <div class="ms-auto d-flex gap-1">
+        <button (click)="refresh()" [disabled]="loading" aria-label="Refresh ACL groups" class="btn btn-sm toolbar-icon-btn" title="Refresh"
+                type="button">
+          <i [class.spin]="loading" aria-hidden="true" class="bi bi-arrow-clockwise"></i>
+        </button>
+        <button (click)="open(0)" *ngIf="canEdit" class="btn btn-sm btn-primary" type="button"><i aria-hidden="true" class="bi bi-plus-lg me-1"></i>New group</button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div *ngIf="loaded && !groups.length && !error" class="text-body-secondary empty">
+        {{ name.trim() ? 'No ACL group matches the name.' : 'No ACL groups yet.' }}
+      </div>
+      <table *ngIf="groups.length" class="table table-sm table-hover align-middle users-table mb-0">
+        <thead>
+        <tr>
+          <th>Name</th>
+          <th>Description</th>
+          <th class="num">Staff users</th>
+          <th>Status</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr (click)="open(group.aclGroupId)" (keydown.enter)="open(group.aclGroupId)" *ngFor="let group of groups; trackBy: trackGroup"
+            [class.text-body-secondary]="!group.active" class="user-row" tabindex="0">
+          <td class="fw-medium text-nowrap">{{ group.name }}
+            <span *ngIf="group.systemRecord" class="badge text-bg-light border ms-1" title="Every action, also ones added later; can't be changed">Built in</span>
+          </td>
+          <td>{{ group.description }}</td>
+          <td class="num">{{ group.memberCount | number }}</td>
+          <td>
+            <span [ngClass]="group.active ? 'text-bg-success' : 'text-bg-secondary'" class="badge">{{ group.active ? 'Active' : 'Inactive' }}</span>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+    <mat-paginator (page)="onPage($event)" *ngIf="total > pageSizeOptions[0]" [length]="total" [pageIndex]="pageIndex"
+                   [pageSizeOptions]="pageSizeOptions" [pageSize]="pageSize" aria-label="ACL group pages" showFirstLastButtons>
+    </mat-paginator>
+  </div>
+</div>

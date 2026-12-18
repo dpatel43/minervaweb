@@ -60,6 +60,10 @@ export class HttpService implements OnInit {
     return this.http.post(this.getURL(url), body, { headers: requestOptions, context });
   }
 
+  public delete(url: string, context?: HttpContext): Observable<any> {
+    return this.http.delete(this.getURL(url), {context});
+  }
+
   /** context: e.g. ownErrorHandling() from api-error.ts when the caller shows its own error */
   public multipart(url: string, formData: FormData, context?: HttpContext): Observable<any> {
    // const requestOptions = this.createRequestHeader(JSON_CONTENT_TYPE);

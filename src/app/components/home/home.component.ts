@@ -9,6 +9,7 @@ import {Component, OnInit} from '@angular/core';
 import {ActivatedRoute, Router} from "@angular/router";
 import {AuthenticationService} from "../../services/authentication.service";
 import {UserService} from "./admin/services/user.service";
+import {AccessService} from "../../services/access.service";
 import {ModuleGroupVO} from "./admin/data/moduleGroupVO";
 import {ModuleVO} from "./admin/data/moduleVO";
 import {ColDef} from "@ag-grid-community/core";
@@ -61,6 +62,8 @@ export class HomeComponent implements OnInit {
   openSubGroup: number | null = null;
   modules: ModuleVO[] = [];
   username = '';
+  /** The Change password dialog */
+  passwordOpen = false;
   userInitials = '';
   readonly themeModes: ThemeMode[] = ['light', 'dark', 'system'];
 
@@ -77,6 +80,7 @@ export class HomeComponent implements OnInit {
     private route: ActivatedRoute,
     private authenticationService: AuthenticationService,
     private userService: UserService,
+    private access: AccessService,
     public tabService: TabService,
     private assistantContexts: AssistantContextService,
     traceIds: TraceIdService,
@@ -92,6 +96,9 @@ export class HomeComponent implements OnInit {
   ngOnInit() {
     this.username = this.authenticationService.username;
     this.userInitials = this.username.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase();
+    // a new sign-in: this user's permissions, not the last one's
+    this.access.reset();
+    this.access.load();
     this.userService.getPermittedModuleGroups().subscribe(
       (data: ModuleGroupVO[]) => {
         this.moduleGroups = data;

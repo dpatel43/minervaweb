@@ -696,6 +696,28 @@ app-root {
   color: rgba(255, 255, 255, .9);
 }
 
+/* the user chip opens the user menu (Change password) */
+.btn.app-user {
+  height: 26px;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: var(--app-font-size);
+}
+
+.btn.app-user:hover,
+.btn.app-user:focus-visible,
+.btn.app-user.show {
+  color: #fff;
+}
+
+.app-user-caret {
+  font-size: 10px;
+  opacity: .7;
+}
+
 .app-user-avatar {
   display: inline-flex;
   align-items: center;

@@ -14,12 +14,14 @@ import {MinervaCacheSelectComponent} from './common/minerva-cache-select/minerva
 import {AgGridAngular} from "@ag-grid-community/angular";
 import {NavSearchComponent} from "./nav-search/nav-search.component";
 
+import {ChangePasswordComponent} from './change-password/change-password.component';
 @NgModule({
   declarations: [
     HomeComponent,
     NavSearchComponent,
     MinervaAutoCompleteComponent,
-    MinervaCacheSelectComponent
+    MinervaCacheSelectComponent,
+    ChangePasswordComponent
   ],
     exports: [
       MinervaAutoCompleteComponent,

@@ -1,0 +1,16 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="access-workspace">
+  <app-section-rail (select)="show($any($event))" [active]="section" [sections]="sections" [storageKey]="railCollapsedKey"
+                    label="Users and access"></app-section-rail>
+
+  <div class="access-section">
+    <app-staff-users [hidden]="section !== 'staff'"></app-staff-users>
+    <app-acl-groups *ngIf="opened.has('groups')" [hidden]="section !== 'groups'"></app-acl-groups>
+  </div>
+</div>

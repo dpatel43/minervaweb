@@ -1,0 +1,128 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="report-page editor">
+  <div class="detail-toolbar">
+    <button (click)="goBack()" class="btn btn-sm btn-outline-secondary" type="button"><i aria-hidden="true" class="bi bi-arrow-left me-1"></i>Staff users</button>
+    <span class="detail-title">{{ title }}</span>
+    <span *ngIf="user && !isNew && !user.active" class="badge text-bg-secondary">Inactive</span>
+    <span *ngIf="user && !canSave" class="text-body-secondary small">· view only: your ACL group may not change staff users</span>
+    <span *ngIf="saved && !dirty" class="text-success small"><i aria-hidden="true" class="bi bi-check-lg"></i> Saved</span>
+    <div class="ms-auto d-flex gap-2">
+      <button (click)="toggleReset()" *ngIf="user && !isNew && canReset" [class.active]="resetOpen" class="btn btn-sm btn-outline-secondary" type="button">
+        <i aria-hidden="true" class="bi bi-key me-1"></i>Reset password
+      </button>
+      <button (click)="discard()" *ngIf="!isNew && canSave" [disabled]="!dirty || saving" class="btn btn-sm btn-outline-secondary" type="button">Discard</button>
+      <button (click)="save()" *ngIf="canSave" [disabled]="!user || saving || (!dirty && !isNew)" class="btn btn-sm btn-primary" type="button">
+        <span *ngIf="saving" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>{{ isNew ? 'Create user' : 'Save' }}
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="loadError" class="alert alert-danger py-2" role="alert">{{ loadError }}</div>
+  <div *ngIf="saveError" class="alert alert-danger py-2" role="alert">{{ saveError }}</div>
+
+  <div *ngIf="resetOpen && user" class="card reset-card">
+    <div class="card-header">Set a new password for <code>{{ user.user.username }}</code></div>
+    <div class="card-body">
+      <div class="row g-3 align-items-start">
+        <div class="col-12 col-md-4">
+          <label class="form-label" for="suResetPassword">New password</label>
+          <input [(ngModel)]="resetPassword" [class.is-invalid]="resetErrors.password" autocomplete="new-password" class="form-control form-control-sm"
+                 id="suResetPassword" type="password">
+          <div class="invalid-feedback">{{ resetErrors.password }}</div>
+        </div>
+        <div class="col-12 col-md-4">
+          <label class="form-label" for="suResetConfirm">Repeat it</label>
+          <input (keydown.enter)="setPassword()" [(ngModel)]="resetConfirm" [class.is-invalid]="resetErrors.confirm" autocomplete="new-password"
+                 class="form-control form-control-sm" id="suResetConfirm" type="password">
+          <div class="invalid-feedback">{{ resetErrors.confirm }}</div>
+        </div>
+        <div class="col-12 col-md-4 reset-actions">
+          <button (click)="setPassword()" [disabled]="resetting" class="btn btn-sm btn-primary" type="button">
+            <span *ngIf="resetting" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>Set password
+          </button>
+          <span *ngIf="resetDone" class="text-success small"><i aria-hidden="true" class="bi bi-check-lg"></i> Password set. Tell the user; their old one no longer works.</span>
+          <span *ngIf="resetError" class="text-danger small" role="alert">{{ resetError }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- a user who may not save sees the fields disabled -->
+  <fieldset *ngIf="user" [disabled]="!canSave" class="editor-fields">
+    <div class="card">
+      <div class="card-header">Name</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="suFirstName">First name <span class="text-danger">*</span></label>
+            <input (ngModelChange)="changed()" [(ngModel)]="user.firstName" [class.is-invalid]="errors.firstName" class="form-control form-control-sm"
+                   id="suFirstName" maxlength="60">
+            <div class="invalid-feedback">{{ errors.firstName }}</div>
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="suMiddleName">Middle name</label>
+            <input (ngModelChange)="changed()" [(ngModel)]="user.middleName" class="form-control form-control-sm" id="suMiddleName" maxlength="60">
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="suLastName">Last name</label>
+            <input (ngModelChange)="changed()" [(ngModel)]="user.lastName" class="form-control form-control-sm" id="suLastName" maxlength="60">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Sign-in and access</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="suUsername">User name <span *ngIf="isNew" class="text-danger">*</span></label>
+            <input (ngModelChange)="changed()" *ngIf="isNew; else fixedName" [(ngModel)]="user.user.username" [class.is-invalid]="errors.username"
+                   autocomplete="off" class="form-control form-control-sm" id="suUsername" maxlength="20">
+            <ng-template #fixedName>
+              <input [value]="user.user.username" class="form-control form-control-sm readonly-value" id="suUsername" readonly tabindex="-1"
+                     title="A user name is set once">
+            </ng-template>
+            <div class="invalid-feedback">{{ errors.username }}</div>
+            <div *ngIf="isNew" class="form-text">Letters, digits and . _ - &#64;; it can't be changed later.</div>
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="suGroup">ACL group <span class="text-danger">*</span></label>
+            <app-minerva-auto-complete (ngModelChange)="changed()" [(ngModel)]="user.aclGroup" [cacheName]="aclGroupCacheName"
+                                       [invalid]="!!errors.aclGroup" inputId="suGroup" placeholder="Search ACL group">
+            </app-minerva-auto-complete>
+            <div *ngIf="errors.aclGroup" class="invalid-feedback d-block">{{ errors.aclGroup }}</div>
+          </div>
+          <div class="col-12 col-md-4">
+            <span class="form-label d-block">Status</span>
+            <div class="form-check form-switch">
+              <input (ngModelChange)="changed()" [(ngModel)]="user.active" class="form-check-input" id="suActive" role="switch" type="checkbox">
+              <label class="form-check-label" for="suActive">{{ user.active ? 'Active: can sign in' : 'Inactive: can\'t sign in' }}</label>
+            </div>
+          </div>
+        </div>
+        <div *ngIf="isNew" class="row g-3 mt-0">
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="suPassword">Password <span class="text-danger">*</span></label>
+            <input (ngModelChange)="changed()" [(ngModel)]="user.user.password" [class.is-invalid]="errors.password" autocomplete="new-password"
+                   class="form-control form-control-sm" id="suPassword" type="password">
+            <div class="invalid-feedback">{{ errors.password }}</div>
+            <div *ngIf="!errors.password" class="form-text">At least {{ minPasswordLength }} characters.</div>
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="suConfirm">Repeat the password <span class="text-danger">*</span></label>
+            <input (ngModelChange)="changed()" [(ngModel)]="confirm" [class.is-invalid]="errors.confirm" autocomplete="new-password"
+                   class="form-control form-control-sm" id="suConfirm" type="password">
+            <div class="invalid-feedback">{{ errors.confirm }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </fieldset>
+</div>

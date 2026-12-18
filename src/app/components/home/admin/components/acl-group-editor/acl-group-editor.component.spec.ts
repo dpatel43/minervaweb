@@ -1,0 +1,109 @@
+/*
+ *  Copyright (C) Minerva Systems, Inc - All Rights Reserved
+ *  * Unauthorized copying of this file, via any medium is strictly prohibited
+ *  * Proprietary and confidential.
+ *
+ */
+
+import {ComponentFixture, TestBed} from '@angular/core/testing';
+import {NO_ERRORS_SCHEMA} from '@angular/core';
+import {HttpErrorResponse} from '@angular/common/http';
+import {of, throwError} from 'rxjs';
+import {MineraCommonModule} from '../../../../common/minera-common.module';
+import {apiTestingProviders} from '../../../../../testing/test-providers';
+import {AccessService} from '../../../../../services/access.service';
+import {AclGroup} from '../../data/acl-group';
+import {ACTION_TREE} from '../../data/permission-tree.spec';
+import {AclGroupService} from '../../services/acl-group.service';
+import {AclGroupEditorComponent} from './acl-group-editor.component';
+
+const OPS = (): AclGroup => ({aclGroupId: 1004, name: 'Operations', description: null, active: true, systemRecord: false, memberCount: 2,
+  actionIds: [19, 20]});
+
+describe('AclGroupEditorComponent', () => {
+  let fixture: ComponentFixture<AclGroupEditorComponent>;
+  let component: AclGroupEditorComponent;
+  let service: AclGroupService;
+  let canEdit: boolean;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      declarations: [AclGroupEditorComponent],
+      imports: [MineraCommonModule],
+      providers: [...apiTestingProviders],
+      schemas: [NO_ERRORS_SCHEMA]
+    }).compileComponents();
+    service = TestBed.inject(AclGroupService);
+    canEdit = true;
+    spyOn(TestBed.inject(AccessService), 'can').and.callFake(() => canEdit);
+    spyOn(service, 'actions').and.returnValue(of(ACTION_TREE));
+  });
+
+  const open = (group: AclGroup | null) => {
+    if (group) {
+      spyOn(service, 'group').and.returnValue(of(group));
+    }
+    fixture = TestBed.createComponent(AclGroupEditorComponent);
+    component = fixture.componentInstance;
+    component.aclGroupId = group?.aclGroupId ?? 0;
+    fixture.detectChanges();
+  };
+  const box = (actionId: number) => fixture.nativeElement.querySelector('#agAction' + actionId) as HTMLInputElement;
+
+  it('ticks the menu item with an action and saves the ticked actions', () => {
+    open(OPS());
+    box(35).click();
+    fixture.detectChanges();
+    expect(box(3).checked).toBeTrue();
+    expect(box(34).checked).toBeTrue();
+    expect(component.dirty).toBeTrue();
+    const save = spyOn(service, 'save').and.callFake(g => of({...g, memberCount: 2}));
+    component.save();
+    expect([...save.calls.mostRecent().args[0].actionIds!].sort((a, b) => a - b)).toEqual([3, 19, 20, 34, 35]);
+    expect(component.saved).toBeTrue();
+    expect(component.dirty).toBeFalse();
+  });
+
+  it('needs a name, and shows the server\'s refusal', () => {
+    open(null);
+    const save = spyOn(service, 'save').and.returnValue(throwError(() =>
+      new HttpErrorResponse({status: 409, error: {message: 'An ACL group named Operations already exists.'}})));
+    component.save();
+    expect(component.nameError).toBe('The name is required.');
+    expect(save).not.toHaveBeenCalled();
+    component.group!.name = 'Operations';
+    component.save();
+    expect(component.saveError).toBe('An ACL group named Operations already exists.');
+  });
+
+  it('shows the built-in group with every action, read-only', () => {
+    open({...OPS(), aclGroupId: -101, name: 'All Rights', systemRecord: true, actionIds: []});
+    expect(box(4).checked).toBeTrue();
+    expect(box(4).disabled).toBeTrue();
+    expect(component.selectedCount).toBe(6);
+    expect(fixture.nativeElement.textContent).not.toContain('Save');
+  });
+
+  it('deletes only a group without staff users', () => {
+    open(OPS());
+    expect((fixture.nativeElement.querySelector('.btn-outline-danger') as HTMLButtonElement).disabled).toBeTrue();
+  });
+
+  it('goes back after a delete', () => {
+    open({...OPS(), memberCount: 0});
+    spyOn(window, 'confirm').and.returnValue(true);
+    spyOn(service, 'delete').and.returnValue(of(undefined));
+    const back = spyOn(component.back, 'emit');
+    component.remove();
+    expect(service.delete).toHaveBeenCalledWith(1004);
+    expect(back).toHaveBeenCalled();
+  });
+
+  it('is read-only without EDIT_ACL_GROUP', () => {
+    canEdit = false;
+    open(OPS());
+    expect(box(4).disabled).toBeTrue();
+    component.toggle(ACTION_TREE[0].modules[0].actions[1], true);
+    expect(component.selected.has(4)).toBeFalse();
+  });
+});

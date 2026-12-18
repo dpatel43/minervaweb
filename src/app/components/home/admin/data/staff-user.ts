@@ -7,6 +7,8 @@ export class StaffUser {
   firstName = '';
   middleName = '';
   lastName = '';
+  /** An inactive user can't sign in; a new user is active */
+  active = true;
   aclGroup: CacheResult<number> = new CacheResult();
   user: UserVO = new UserVO();
 }

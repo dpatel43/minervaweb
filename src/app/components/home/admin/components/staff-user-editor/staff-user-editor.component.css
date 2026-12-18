@@ -1,0 +1,25 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+}
+
+.reset-card {
+  border-color: var(--bs-primary-border-subtle);
+}
+
+.reset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 1.9rem;
+}
+
+/* the cards stay direct children of the page's flex column */
+.editor-fields {
+  display: contents;
+}

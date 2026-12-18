@@ -1,0 +1,82 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<app-staff-user-editor (back)="close()" *ngIf="openUserId !== null" [staffUserId]="openUserId"></app-staff-user-editor>
+
+<div *ngIf="openUserId === null" class="report-page">
+  <div class="card">
+    <div class="card-body filter-bar d-flex flex-wrap align-items-end gap-3">
+      <div>
+        <label class="form-label" for="suText">Search</label>
+        <input (input)="onType()" (keydown.enter)="applyFilters()" [(ngModel)]="filter.text" class="form-control form-control-sm filter-field"
+               id="suText" placeholder="First, last or user name" type="search">
+      </div>
+      <div>
+        <label class="form-label" for="suGroup">ACL group</label>
+        <select (change)="applyFilters()" [(ngModel)]="filter.aclGroupId" class="form-select form-select-sm filter-field-sm" id="suGroup">
+          <option [ngValue]="null">All</option>
+          <option *ngFor="let group of groups" [ngValue]="group.id">{{ group.displayValue }}</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label" for="suActive">Status</label>
+        <select (change)="applyFilters()" [(ngModel)]="filter.active" class="form-select form-select-sm filter-field-sm" id="suActive">
+          <option [ngValue]="null">All</option>
+          <option [ngValue]="true">Active</option>
+          <option [ngValue]="false">Inactive</option>
+        </select>
+      </div>
+      <div class="filter-action">
+        <button (click)="clearFilters()" *ngIf="filtered" class="btn btn-sm btn-link" type="button">Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card results-card">
+    <div class="card-header results-toolbar">
+      <span class="fw-medium">Staff users</span>
+      <span class="text-body-secondary">{{ total | number }} · click a user to open it</span>
+      <span *ngIf="error" class="text-danger" role="alert">{{ error }}</span>
+      <div class="ms-auto d-flex gap-1">
+        <button (click)="refresh()" [disabled]="loading" aria-label="Refresh staff users" class="btn btn-sm toolbar-icon-btn" title="Refresh"
+                type="button">
+          <i [class.spin]="loading" aria-hidden="true" class="bi bi-arrow-clockwise"></i>
+        </button>
+        <button (click)="open(0)" *ngIf="canCreate" class="btn btn-sm btn-primary" type="button"><i aria-hidden="true" class="bi bi-plus-lg me-1"></i>New user</button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div *ngIf="loaded && !users.length && !error" class="text-body-secondary empty">
+        {{ filtered ? 'No staff user matches the filters.' : 'No staff users yet.' }}
+      </div>
+      <table *ngIf="users.length" class="table table-sm table-hover align-middle users-table mb-0">
+        <thead>
+        <tr>
+          <th>Name</th>
+          <th>User name</th>
+          <th>ACL group</th>
+          <th>Status</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr (click)="open(user.staffUserId)" (keydown.enter)="open(user.staffUserId)" *ngFor="let user of users; trackBy: trackUser"
+            [class.text-body-secondary]="!user.active" class="user-row" tabindex="0">
+          <td class="fw-medium">{{ fullName(user) }}</td>
+          <td><code>{{ user.userName }}</code></td>
+          <td>{{ user.aclGroupName }}</td>
+          <td>
+            <span [ngClass]="user.active ? 'text-bg-success' : 'text-bg-secondary'" class="badge">{{ user.active ? 'Active' : 'Inactive' }}</span>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+    <mat-paginator (page)="onPage($event)" *ngIf="total > pageSizeOptions[0]" [length]="total" [pageIndex]="pageIndex"
+                   [pageSizeOptions]="pageSizeOptions" [pageSize]="pageSize" aria-label="Staff user pages" showFirstLastButtons>
+    </mat-paginator>
+  </div>
+</div>
