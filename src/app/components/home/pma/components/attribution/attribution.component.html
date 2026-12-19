@@ -134,8 +134,8 @@
       </div>
 
       <div *ngIf="dataSource" class="report-split">
-        <div class="report-split-table">
-          <table (matSortChange)="onSortChange($event)" [dataSource]="dataSource" [trackBy]="trackRow" [matSortActive]="sort.active"
+        <div #tableScroller (scroll)="onTableScroll()" class="report-split-table">
+          <table (matSortChange)="onSortChange($event)" [dataSource]="virtual.rendered" [trackBy]="trackRow" [matSortActive]="sort.active"
                  [matSortDirection]="sort.direction" [style.minWidth.px]="totalWidth"
                  class="grid-lines resizable-table" mat-table matSort>
             <colgroup>
@@ -188,6 +188,11 @@
               </td>
             </ng-container>
 
+            <!-- Spacer rows: the height of the rows above and below the rendered ones (VirtualRows) -->
+            <ng-container matColumnDef="spacer">
+              <td *matCellDef="let s" [attr.colspan]="displayedColumns.length" [style.height.px]="s.height" class="spacer-cell" mat-cell></td>
+            </ng-container>
+
             <!-- Filter row: one box per column -->
             <ng-container *ngFor="let c of textColumns" [matColumnDef]="'filter-' + c.key">
               <th *matHeaderCellDef class="filter-cell" mat-header-cell>
@@ -214,6 +219,7 @@
                 No rows match the column filters.
               </td>
             </tr>
+            <tr *matRowDef="let row; columns: ['spacer']; when: isSpacer" aria-hidden="true" class="spacer-row" mat-row></tr>
             <tr (click)="selectRow(row)" *matRowDef="let row; columns: displayedColumns;"
                 [attr.aria-selected]="row.key === selectedKey" [class.filter-context]="row.filterContext"
                 [class.row-selected]="row.key === selectedKey" [class.tree-parent]="row.expandable"

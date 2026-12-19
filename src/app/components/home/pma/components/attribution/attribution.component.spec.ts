@@ -207,4 +207,26 @@ describe('AttributionComponent', () => {
     expect(table.details).toContain(['Period', 'Cumulative']);
     expect(table.rows.length).toBe(3);
   });
+  it('renders only the rows in view of a long report, with a spacer for the rest', () => {
+    const rows = [{id: 0, parentId: -1, name: 'Total', startDate: '2025-11-20', endDate: '2026-11-20',
+      accountValues: {BaseTotalRor: 1, ...effects(0.1, 0.2, 0.3)}, benchmarkValues: {BaseTotalRor: 0.5}}];
+    for (let i = 1; i <= 600; i++) {
+      rows.push({id: i, parentId: 0, name: `Segment ${i}`, startDate: '2025-11-20', endDate: '2026-11-20',
+        accountValues: {BaseTotalRor: i / 100, ...effects(0.001, 0.002, 0.003)}, benchmarkValues: {BaseTotalRor: 0.5}});
+    }
+    spyOn(TestBed.inject(PmaExportService), 'runPmaHistory')
+      .and.returnValue(of({exportRows: {'C_2025-11-20_2026-11-20': rows}} as any));
+    fill(100010, 100009);
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(component.dataSource.length).toBe(601);
+    const dataRows = fixture.nativeElement.querySelectorAll('tbody tr.chart-source-row');
+    expect(dataRows.length).toBeGreaterThan(0);
+    expect(dataRows.length).toBeLessThan(601);
+    expect(dataRows[0].textContent).toContain('Total');
+    const spacer = fixture.nativeElement.querySelector('tbody tr.spacer-row td.spacer-cell');
+    expect(spacer).toBeTruthy();
+    expect(parseFloat(spacer.style.height)).toBeGreaterThan(0);
+  });
 });

@@ -16,3 +16,18 @@
 td.total-effect {
   font-weight: 600;
 }
+
+/* Stands in for the rows above or below the rendered ones (VirtualRows): no lines, no padding, not clickable */
+.spacer-row td.spacer-cell {
+  padding: 0;
+  border: 0;
+}
+
+.spacer-row:hover {
+  background: transparent;
+}
+
+/* The browser must not shift the scroll position when VirtualRows swaps rows and spacers above the view */
+.report-split-table {
+  overflow-anchor: none;
+}
