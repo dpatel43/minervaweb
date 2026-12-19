@@ -5,7 +5,7 @@
  *
  */
 
-import {Component, Inject, LOCALE_ID} from '@angular/core';
+import {Component, ElementRef, HostListener, Inject, LOCALE_ID, ViewChild} from '@angular/core';
 import {formatDate} from '@angular/common';
 import {FormBuilder, FormGroup, UntypedFormControl, Validators} from '@angular/forms';
 import {FormCheck, FormValidators, today} from '../../../common/form-validation/form-validation';
@@ -16,6 +16,7 @@ import {finalize} from 'rxjs/operators';
 import {formatValue} from '../../../../common/pipes/number-format';
 import {fixedDigits, loadDecimals, saveDecimals} from '../../../../common/decimals-control/decimals-control.component';
 import {ColumnWidths} from '../../../../common/column-resize.directive';
+import {isSpacerRow, VirtualRows} from '../../../../common/virtual-rows';
 import {
   buildRowFilter, compareValues, countTree, FilterContext, filterTreeMatches, HiddenRowKinds, hideRowKinds, rowKindsPresent, showFlatTree,
   sortTree, visibleFlatRows
@@ -132,7 +133,36 @@ export class AttributionComponent {
 
   treeControl = new FlatTreeControl<FlatNode>(node => node.level, node => node.expandable);
   /** The table's rows (see showFlatTree); null until a response is loaded */
-  dataSource: FlatNode[] | null;
+  get dataSource(): FlatNode[] | null {
+    return this.rows;
+  }
+
+  set dataSource(rows: FlatNode[] | null) {
+    this.rows = rows;
+    this.virtual.setRows(rows);
+    // Once rows are rendered: measure their height and size the spacers with it
+    setTimeout(() => this.virtual.refresh());
+  }
+
+  private rows: FlatNode[] | null = null;
+  /**
+   * The table renders only the rows in view (virtual.rendered): a 10-year Monthly attribution on a Country and
+   * Sector profile has ~4,300 rows of 17 columns, which took 3-4 s to render all at once.
+   */
+  readonly virtual = new VirtualRows<FlatNode>();
+  /** Row def predicate for the spacer rows that stand in for the rows not rendered */
+  readonly isSpacer = (_: number, row: unknown) => isSpacerRow(row);
+
+  @ViewChild('tableScroller')
+  set tableScroller(el: ElementRef<HTMLElement> | undefined) {
+    this.virtual.attach(el?.nativeElement ?? null);
+  }
+
+  /** Moves the rendered window as the table scrolls or the page resizes */
+  @HostListener('window:resize')
+  onTableScroll() {
+    this.virtual.refresh();
+  }
 
   /** Tree as returned by the API; sorting and filtering always start from this */
   private sourceTree: AttributionRowView[] = [];
