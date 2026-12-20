@@ -209,6 +209,8 @@ export class PmaHistoryComponent {
     {key: 'feesPaid', label: 'Fees Paid', field: 'CompositeFeesPaid'},
     {key: 'weight', label: 'Weight', field: 'CompositeBeginWeight', percent: true},
     {key: 'return', label: 'Return', field: 'BaseTotalRor', percent: true},
+    // Return is gross of fees; this one takes the fees paid off. Only the Total row has it (backend migration 082)
+    {key: 'netOfFeeReturn', label: 'Net of Fee Return', field: 'NetOfFeeTotalRor', percent: true},
     {key: 'contribution', label: 'Contribution', field: 'CompositeBaseContribution', percent: true},
     // In each security's local currency (FX moves taken out); categories weight their securities by base weight
     {key: 'localReturn', label: 'Local Return', field: 'CompositeLocalTotalRor', percent: true},
@@ -314,7 +316,7 @@ export class PmaHistoryComponent {
     const widths: ColumnWidths = {name: 200, startDate: 100, endDate: 100};
     for (const m of this.metrics) {
       const width = m.key === 'weight' || m.key === 'return' ? 84 : ['contribution', 'localReturn', 'currencyReturn', 'incomeReturn'].includes(m.key) ? 96
-        : m.key === 'principalReturn' ? 104 : 125;
+        : m.key === 'principalReturn' || m.key === 'netOfFeeReturn' ? 104 : 125;
       widths['account-' + m.key] = width;
       widths['benchmark-' + m.key] = width;
     }

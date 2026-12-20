@@ -155,4 +155,30 @@ describe('PMAExportComponent', () => {
     table = component.buildExport({scope: 'all', format: 'csv'} as any);
     expect(table.rows[0].values['YTD']).toBe(1.75);
   });
+
+  it('shows the net of fee return on the Total row and leaves the rows below it blank', () => {
+    const response = {
+      exportRows: [
+        {id: 0, parentId: -1, name: 'Total', accountValues: {YTD: {BaseTotalRor: 2.5, NetOfFeeTotalRor: 2.25}}, benchmarkValues: {}},
+        {id: 1, parentId: 0, name: 'Equity', accountValues: {YTD: {BaseTotalRor: 3.0, NetOfFeeTotalRor: null}}, benchmarkValues: {}}]
+    };
+    spyOn(TestBed.inject(PmaExportService), 'runPmaSummaryExport').and.returnValue(of(response as any));
+    component.exportForm.patchValue({account: {id: 100010, displayValue: 'Growth Equity'}, profile: {id: 3, displayValue: 'Gics'},
+      end: new Date(2026, 10, 20)});
+    component.onSubmit();
+    fixture.detectChanges();
+    const select = fixture.nativeElement.querySelector('select[aria-label="Return shown"]') as HTMLSelectElement;
+    expect(Array.from(select.options).map(o => o.textContent.trim())).toContain('Net of Fee');
+
+    component.onReturnTypeChange('netOfFee');
+    fixture.detectChanges();
+    const ytd = component.displayedColumns.indexOf('YTD');
+    const cell = (row: number) => ((fixture.nativeElement.querySelectorAll('tr.mat-mdc-row') as NodeListOf<HTMLElement>)[row]
+      .querySelectorAll('td')[ytd] as HTMLElement).textContent.trim();
+    expect(cell(0)).toBe('2.2500');
+    expect(cell(1)).toBe('');
+    const table = component.buildExport({scope: 'all', format: 'csv'} as any);
+    expect(table.details).toContain(['Return', 'Net of Fee']);
+    expect(table.columns[1].group).toBe('Net of Fee Return');
+  });
 });

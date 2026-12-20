@@ -56,7 +56,7 @@ interface ExampleFlatNode {
 
 
 /** The return a Summary column shows */
-export type ReturnType = 'total' | 'income' | 'principal';
+export type ReturnType = 'total' | 'income' | 'principal' | 'netOfFee';
 
 @Component({
   selector: 'app-pmaexport',
@@ -127,11 +127,15 @@ export class PMAExportComponent implements OnInit {
     return fixedDigits(this.percentDecimals);
   }
 
-  /** Which return the period columns show: total, or its income or principal part (income + principal = total) */
+  /**
+   * Which return the period columns show: total (gross of fees), its income or principal part (income + principal =
+   * total), or the account's net of fee return, which only the Total row has
+   */
   readonly returnTypes: { key: ReturnType; label: string; field: string }[] = [
     {key: 'total', label: 'Total', field: 'BaseTotalRor'},
     {key: 'income', label: 'Income', field: 'CompositeIncomeTotalRor'},
-    {key: 'principal', label: 'Principal', field: 'PrincipalTotalRor'}
+    {key: 'principal', label: 'Principal', field: 'PrincipalTotalRor'},
+    {key: 'netOfFee', label: 'Net of Fee', field: 'NetOfFeeTotalRor'}
   ];
   returnType: ReturnType = 'total';
 
