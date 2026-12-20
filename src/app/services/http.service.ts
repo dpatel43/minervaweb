@@ -50,9 +50,9 @@ export class HttpService implements OnInit {
     return this.apiServer + baseUrl;
   }
 
-  public put(url: string, body: any): Observable<any> {
+  public put(url: string, body: any, context?: HttpContext): Observable<any> {
     const requestOptions = this.createRequestHeader(JSON_CONTENT_TYPE);
-    return this.http.put(this.getURL(url), body, {headers: requestOptions});
+    return this.http.put(this.getURL(url), body, {headers: requestOptions, context});
   }
 
   public post(url: string, body: any, context?: HttpContext) : Observable<any> {

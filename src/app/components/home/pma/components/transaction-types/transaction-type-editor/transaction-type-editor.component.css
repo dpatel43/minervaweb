@@ -1,0 +1,56 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+}
+
+.report-page {
+  gap: 8px;
+}
+
+.code-input {
+  font-family: var(--bs-font-monospace);
+  text-transform: uppercase;
+}
+
+.code-input::placeholder {
+  font-family: var(--bs-font-sans-serif);
+  text-transform: none;
+}
+
+.role-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.role-option {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 6px 8px;
+  border: 1px solid var(--app-border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.role-option .form-check-input {
+  margin-top: 3px;
+  flex: 0 0 auto;
+}
+
+.role-option.selected {
+  border-color: var(--app-accent);
+  background: color-mix(in srgb, var(--app-accent) 8%, transparent);
+}
+
+.role-option.disabled {
+  cursor: default;
+}
+
+.role-option.disabled:not(.selected) {
+  opacity: .6;
+}

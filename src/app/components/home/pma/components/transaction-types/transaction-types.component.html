@@ -1,0 +1,79 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<app-transaction-type-editor (back)="close()" *ngIf="openCode !== null" [code]="openCode"></app-transaction-type-editor>
+
+<div *ngIf="openCode === null" class="report-page">
+  <div class="card">
+    <div class="card-body filter-bar d-flex flex-wrap align-items-end gap-3">
+      <div>
+        <label class="form-label" for="ttText">Search</label>
+        <input [(ngModel)]="text" class="form-control form-control-sm filter-field" id="ttText" placeholder="Code, name or description"
+               type="search">
+      </div>
+      <div>
+        <label class="form-label" for="ttCategory">Category</label>
+        <select [(ngModel)]="category" class="form-select form-select-sm" id="ttCategory">
+          <option value="">Any</option>
+          <option *ngFor="let c of options.categories" [value]="c.code">{{ c.name }}</option>
+        </select>
+      </div>
+      <div class="form-check form-switch mb-1">
+        <input [(ngModel)]="showInactive" class="form-check-input" id="ttInactive" role="switch" type="checkbox">
+        <label class="form-check-label" for="ttInactive">Show inactive ({{ inactiveCount }})</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="card results-card">
+    <div class="card-header results-toolbar">
+      <span class="fw-medium">Transaction types</span>
+      <span class="text-body-secondary">{{ shown.length | number }} · the role says how returns treat a type</span>
+      <span *ngIf="error" class="text-danger" role="alert">{{ error }}</span>
+      <div class="ms-auto d-flex gap-1">
+        <button (click)="refresh()" [disabled]="loading" aria-label="Refresh transaction types" class="btn btn-sm toolbar-icon-btn"
+                title="Refresh" type="button">
+          <i [class.spin]="loading" aria-hidden="true" class="bi bi-arrow-clockwise"></i>
+        </button>
+        <button (click)="open('')" *ngIf="canEdit" class="btn btn-sm btn-primary" type="button">
+          <i aria-hidden="true" class="bi bi-plus-lg me-1"></i>New type
+        </button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div *ngIf="loaded && !shown.length && !error" class="text-body-secondary empty">No transaction type matches.</div>
+      <table *ngIf="shown.length" class="table table-sm table-hover align-middle types-table mb-0">
+        <thead>
+        <tr>
+          <th>Code</th>
+          <th>Name</th>
+          <th>Category</th>
+          <th>Role</th>
+          <th class="text-center">Sign</th>
+          <th>Status</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr (click)="open(type.code)" (keydown.enter)="open(type.code)" *ngFor="let type of shown; trackBy: trackType"
+            [attr.aria-label]="'Open ' + type.code" [class.text-body-secondary]="!type.active" class="type-row" tabindex="0">
+          <td class="fw-medium text-nowrap code">{{ type.code }}</td>
+          <td [title]="type.description ?? ''">{{ type.name }}</td>
+          <td class="text-nowrap">{{ categoryName(type.category) }}</td>
+          <td class="text-nowrap">{{ roleName(type.calcRole) }}</td>
+          <td [title]="type.sign < 0 ? 'Counted as minus the amount' : 'Counted as stored'" class="text-center sign">{{ type.sign < 0 ? '−' : '+' }}</td>
+          <td class="text-nowrap">
+            <span [ngClass]="type.active ? 'text-bg-success' : 'text-bg-secondary'" class="badge">{{ type.active ? 'Active' : 'Inactive' }}</span>
+            <span *ngIf="type.system" class="badge bg-body-secondary text-body border ms-1" title="Shipped with the application; can't be changed">Built in</span>
+            <span *ngIf="type.inUse && !type.system" class="badge bg-body-secondary text-body border ms-1"
+                  title="Stored transactions have it, so its role and sign can't change">In use</span>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
