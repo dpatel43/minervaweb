@@ -309,8 +309,8 @@ describe('PmaHistoryComponent', () => {
       expect(equities.values['benchmark-localReturn']).toBe(0.02);
       // Placed after the base return and contribution
       const keys = component.metrics.map(m => m.key);
-      const at = keys.indexOf('return');
-      expect(keys.slice(at, at + 4)).toEqual(['return', 'contribution', 'localReturn', 'localContribution']);
+      const at = keys.indexOf('contribution');
+      expect(keys.slice(at, at + 3)).toEqual(['contribution', 'localReturn', 'localContribution']);
 
       fixture.detectChanges();
       const text = fixture.nativeElement.querySelector('.mat-mdc-table')?.textContent ?? '';
@@ -358,6 +358,37 @@ describe('PmaHistoryComponent', () => {
       const text = fixture.nativeElement.querySelector('.mat-mdc-table')?.textContent ?? '';
       expect(text).toContain('Income Return (%)');
       expect(text).toContain('Principal Contribution (%)');
+    });
+
+    it('shows the net of fee return right after the return, blank below the Total', () => {
+      const keys = component.metrics.map(m => m.key);
+      expect(keys.slice(keys.indexOf('return'), keys.indexOf('return') + 3)).toEqual(['return', 'netOfFeeReturn', 'contribution']);
+      const t = component.buildExport({scope: 'all', format: 'csv'});
+      expect(t.columns.find(c => c.key === 'account-netOfFeeReturn')).toEqual(jasmine.objectContaining(
+        {header: 'Net of Fee Return', group: 'Portfolio', digits: '.4-4', percent: true}));
+      const equities = t.rows.find(r => r.values['name'] === 'Equities' && r.values['endDate'] === '2026-08-31');
+      expect(equities.values['account-netOfFeeReturn']).toBeNull();
+
+      fixture.detectChanges();
+      const text = fixture.nativeElement.querySelector('.mat-mdc-table')?.textContent ?? '';
+      expect(text).toContain('Net of Fee Return (%)');
+    });
+
+    it('shows the end-of-day flows, income and fees as amounts after the BOD flows', () => {
+      const keys = component.metrics.map(m => m.key);
+      const at = keys.indexOf('bodOutflow');
+      expect(keys.slice(at + 1, at + 6)).toEqual(['eodInflow', 'eodOutflow', 'incomeReceived', 'incomeCashIn', 'feesPaid']);
+      const t = component.buildExport({scope: 'all', format: 'csv'});
+      expect(t.columns.find(c => c.key === 'account-eodInflow')).toEqual(jasmine.objectContaining(
+        {header: 'EOD Inflow', group: 'Portfolio', digits: '.2-2'}));
+      expect(t.columns.find(c => c.key === 'account-eodInflow')?.percent).toBeFalsy();
+      expect(t.columns.find(c => c.key === 'benchmark-feesPaid')?.header).toBe('Fees Paid');
+
+      fixture.detectChanges();
+      const text = fixture.nativeElement.querySelector('.mat-mdc-table')?.textContent ?? '';
+      for (const label of ['EOD Inflow', 'EOD Outflow', 'Income Received', 'Income to Cash', 'Fees Paid']) {
+        expect(text).toContain(label);
+      }
     });
 
     it('shows percentages with 4 decimals and amounts with 2', () => {
