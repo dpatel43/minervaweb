@@ -200,6 +200,13 @@ export class PmaHistoryComponent {
     {key: 'emv', label: 'EMV', field: 'CompositeEndMV'},
     {key: 'bodInflow', label: 'BOD Inflow', field: 'CompositeBODInflow'},
     {key: 'bodOutflow', label: 'BOD Outflow', field: 'CompositeBODOutflow'},
+    // Flows after the day's price move: in the end value, but not in the value the day's return is measured on
+    {key: 'eodInflow', label: 'EOD Inflow', field: 'CompositeEODInflow'},
+    {key: 'eodOutflow', label: 'EOD Outflow', field: 'CompositeEODOutflow'},
+    // Dividends and coupons paid (profit, not a flow), the income credited to cash from other holdings, and fees paid
+    {key: 'incomeReceived', label: 'Income Received', field: 'CompositeIncomeReceived'},
+    {key: 'incomeCashIn', label: 'Income to Cash', field: 'CompositeIncomeCashIn'},
+    {key: 'feesPaid', label: 'Fees Paid', field: 'CompositeFeesPaid'},
     {key: 'weight', label: 'Weight', field: 'CompositeBeginWeight', percent: true},
     {key: 'return', label: 'Return', field: 'BaseTotalRor', percent: true},
     {key: 'contribution', label: 'Contribution', field: 'CompositeBaseContribution', percent: true},
