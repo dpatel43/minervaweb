@@ -5,7 +5,20 @@
   min-height: 0;
 }
 
-/* The tab group fills the page under the filter bar; the active tab's table scrolls inside it,
+/* The tabs and, when an event is open, its panel on the right fill the page under the filter bar */
+.ibor-split {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.ibor-split.with-panel {
+  grid-template-columns: minmax(0, 1fr) 460px;
+}
+
+/* The tab group fills its column; the active tab's table scrolls inside it,
    so the paginator stays in view */
 .ibor-tabs {
   flex: 1 1 auto;

@@ -1,0 +1,68 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<aside [attr.aria-label]="'Corporate action ' + (event?.eventId ?? corporateActionId)" class="card event-panel">
+  <div class="card-header d-flex align-items-center gap-2">
+    <span class="fw-medium panel-title" [title]="event?.eventId ?? ''">{{ event?.eventId ?? 'Corporate action' }}</span>
+    <span *ngIf="event" class="badge text-bg-light border kind-badge">{{ event.kindName }}</span>
+    <button (click)="closed.emit()" aria-label="Close" class="btn btn-sm btn-link ms-auto close-panel" title="Close" type="button">
+      <i aria-hidden="true" class="bi bi-x-lg"></i></button>
+  </div>
+  <div class="card-body">
+    <dl *ngIf="event" class="facts">
+      <dt>Ex-date</dt>
+      <dd>{{ event.exDate | date: 'MM/dd/yyyy' }}</dd>
+      <dt>Security</dt>
+      <dd>{{ event.ticker }} · {{ event.securityName }}</dd>
+      <ng-container *ngIf="event.newSecurityId">
+        <dt>New security</dt>
+        <dd>{{ event.newTicker }} · {{ event.newSecurityName }}</dd>
+      </ng-container>
+      <dt>Terms</dt>
+      <dd class="terms">{{ event.termsText }}</dd>
+      <ng-container *ngIf="event.description">
+        <dt>Description</dt>
+        <dd>{{ event.description }}</dd>
+      </ng-container>
+    </dl>
+
+    <div class="d-flex align-items-center gap-2 legs-toolbar">
+      <h3 class="panel-heading mb-0">Legs by account</h3>
+      <span *ngIf="loadingAccounts" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+      <div class="form-check form-switch ms-auto mb-0">
+        <input (ngModelChange)="onUnbalancedOnly($event)" [ngModel]="unbalancedOnly" class="form-check-input" id="iborUnbalancedOnly"
+               role="switch" type="checkbox">
+        <label class="form-check-label" for="iborUnbalancedOnly">Unbalanced only</label>
+      </div>
+    </div>
+    <div *ngIf="accountsLoaded" class="small text-body-secondary mb-1 accounts-note">{{ accountsNote }}</div>
+    <table *ngIf="accounts.length" class="table table-sm table-hover legs-table mb-1">
+      <thead>
+      <tr>
+        <th scope="col">Account</th>
+        <th class="num" scope="col" title="Leaving the old security (outflow legs)">Out</th>
+        <th class="num" scope="col" title="Arriving in the new security or cash (inflow legs)">In</th>
+        <th class="num" scope="col" title="In less out; a leg set should net to 0">Net</th>
+        <th scope="col"><span class="visually-hidden">Balance</span></th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr (click)="onAccount(a)" (keydown.enter)="onAccount(a)" *ngFor="let a of accounts" [title]="'Show ' + a.accountCode + '\'s legs'"
+          class="account-row" tabindex="0">
+        <td class="account-cell"><span class="fw-medium">{{ a.accountCode }}</span>
+          <span class="text-body-secondary"> · {{ a.accountName }}</span></td>
+        <td [class.negative]="a.valueOut < 0" class="num">{{ a.valueOut | numberValue: amountDigits }}</td>
+        <td [class.negative]="a.valueIn < 0" class="num">{{ a.valueIn | numberValue: amountDigits }}</td>
+        <td [class.negative]="a.net < 0" class="num">{{ a.net | numberValue: amountDigits }}</td>
+        <td><span *ngIf="!a.balanced" class="badge status-badge status-open">Doesn't balance</span></td>
+      </tr>
+      </tbody>
+    </table>
+    <mat-paginator (page)="onPage($event)" *ngIf="totalAccounts > pageSize" [hidePageSize]="true" [length]="totalAccounts"
+                   [pageIndex]="pageIndex" [pageSize]="pageSize" aria-label="Account pages"></mat-paginator>
+  </div>
+</aside>

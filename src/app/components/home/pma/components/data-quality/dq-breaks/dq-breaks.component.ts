@@ -21,6 +21,9 @@ import {DataQualityService} from '../../../services/data-quality.service';
 import {DqQuery} from '../dq-break-accounts/dq-break-accounts.component';
 import {COMMENT_MAX_LENGTH} from '../dq-break-panel/dq-break-panel.component';
 
+/** The Data Quality value of a corporate action's legs that don't net to zero (backend migration 084) */
+export const CORPORATE_ACTION_IMBALANCE = 'caImbalance';
+
 export type BreakAction = 'approve' | 'reopen';
 
 export const BREAK_COLUMNS: { key: string, label: string, sort?: string, num?: boolean }[] = [
@@ -292,7 +295,9 @@ export class DqBreaksComponent implements OnChanges, OnDestroy {
       accountName: row.accountName,
       startDate: row.frequency === 'MONTHLY' ? row.periodStart : row.breakDate,
       endDate: row.breakDate,
-      securityId: row.securityId || undefined
+      securityId: row.securityId || undefined,
+      // a corporate action imbalance is about the account's events: show them, each one's legs a click away
+      ...(row.breakValueName === CORPORATE_ACTION_IMBALANCE ? {tab: 'corporateActions' as const} : {})
     });
   }
 

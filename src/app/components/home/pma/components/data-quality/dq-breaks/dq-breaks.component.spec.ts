@@ -138,4 +138,11 @@ describe('DqBreaksComponent', () => {
     expect(open.calls.mostRecent().args[0]).toEqual({accountId: 200055, accountName: 'International Equal Weight',
       startDate: '2026-10-01', endDate: '2026-10-31', securityId: undefined});
   });
+
+  it('opens a corporate action imbalance on the Corporate Actions tab', () => {
+    const open = spyOn(TestBed.inject(IborLinkService), 'open');
+    component.openInIbor(dqBreak({securityId: 0, breakValueName: 'caImbalance', breakDate: '2026-11-10'}), new Event('click'));
+    expect(open).toHaveBeenCalledWith({accountId: 200055, accountName: 'International Equal Weight', startDate: '2026-11-10',
+      endDate: '2026-11-10', securityId: undefined, tab: 'corporateActions'});
+  });
 });

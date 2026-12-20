@@ -16,6 +16,7 @@ import {IborService} from '../../services/ibor.service';
 import {IborGridComponent, IborRow} from '../ibor-grid/ibor-grid.component';
 import {Page} from '../../../../../models/page';
 import {IborWorkspaceComponent} from './ibor-workspace.component';
+import {IborEventPanelComponent} from '../ibor-event-panel/ibor-event-panel.component';
 import {IBOR_WORKSPACE_URL, IborLinkService} from '../../../../../services/ibor-link.service';
 import {TabService} from '../../../../../services/tabs/tab.service';
 import {provideRouter} from '@angular/router';
@@ -27,7 +28,7 @@ describe('IborWorkspaceComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [IborWorkspaceComponent, IborGridComponent],
+      declarations: [IborWorkspaceComponent, IborGridComponent, IborEventPanelComponent],
       imports: [MineraCommonModule, HomeModule, MatTabsModule],
       providers: [...apiTestingProviders, provideNoopAnimations(), provideRouter([])]
     }).compileComponents();
@@ -114,5 +115,23 @@ describe('IborWorkspaceComponent', () => {
       const later = TestBed.createComponent(IborWorkspaceComponent).componentInstance;
       expect(later.selection).toBeNull();
     });
+  });
+  it('opens a link on the tab it names', () => {
+    TestBed.inject(IborLinkService).open({accountId: 400126, accountName: 'TT1A', startDate: '2026-11-10', endDate: '2026-11-10',
+      tab: 'corporateActions'});
+    expect(component.activeTab).toBe(2);
+    expect(component.selection).toEqual(jasmine.objectContaining({accountId: 400126, startDate: '2026-11-10'}));
+  });
+
+  it('shows an account\'s legs of the open event in Transactions, on its ex-date', () => {
+    component.onOpenEvent(100001);
+    expect(component.openEventId).toBe(100001);
+    component.onOpenLegs({
+      event: {corporateActionId: 100001, eventId: 'CA1-SPIN-AAPL', exDate: '2026-11-10'} as never,
+      account: {accountId: 400126, accountCode: 'TT1A', accountName: 'Txn Types 1a Test'} as never
+    });
+    expect(component.activeTab).toBe(1);
+    expect(component.selection).toEqual({accountId: 400126, accountName: 'Txn Types 1a Test', startDate: '2026-11-10',
+      endDate: '2026-11-10', corporateActionId: 100001, eventLabel: 'CA1-SPIN-AAPL'});
   });
 });

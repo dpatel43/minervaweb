@@ -174,4 +174,48 @@ describe('IborGridComponent', () => {
     expect(find.calls.all().slice(-2).map(c => c.args[2].page)).toEqual([0, 1]);
     expect(find.calls.mostRecent().args[2].size).toBe(1000);
   });
+  it('shows a leg\'s corporate action as a link that opens it, and nothing on other transactions', () => {
+    const leg: IborTransactionRow = {...row, transactionId: 1002, transactionTypeCode: 'CA_IN', corporateActionId: 100004,
+      eventId: 'SP500-SPINOFF-FDX-2026-06-01', eventKind: 'Spin-off'};
+    find.and.returnValue(of(page([row, leg], 2)));
+    select(true);
+    fixture.detectChanges();
+    const links = fixture.nativeElement.querySelectorAll('.event-link') as NodeListOf<HTMLButtonElement>;
+    expect(links.length).toBe(1);
+    expect(links[0].textContent!.trim()).toBe('SP500-SPINOFF-FDX-2026-06-01 · Spin-off');
+    const opened: number[] = [];
+    component.openEvent.subscribe((id: number) => opened.push(id));
+    links[0].click();
+    expect(opened).toEqual([100004]);
+  });
+
+  it('shows only one event\'s legs when the selection names it, until that filter is cleared', () => {
+    select(true, {...selection, corporateActionId: 100004, eventLabel: 'SP500-SPINOFF-FDX-2026-06-01'});
+    fixture.detectChanges();
+    expect(find.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({corporateActionId: 100004}));
+    expect(fixture.nativeElement.querySelector('.event-filter').textContent).toContain('SP500-SPINOFF-FDX-2026-06-01');
+
+    (fixture.nativeElement.querySelector('.clear-event') as HTMLButtonElement).click();
+    expect(component.eventFilter).toBeNull();
+    expect(find.calls.mostRecent().args[1].corporateActionId).toBeUndefined();
+    expect(totals).toHaveBeenCalledTimes(2);
+  });
+
+  it('lists corporate actions without sorting or totals, the event filter left to Transactions', () => {
+    component.kind = 'corporateActions';
+    const event = {corporateActionId: 100004, eventId: 'SP500-SPINOFF-FDX-2026-06-01', kindCode: 'SPINOFF', kindName: 'Spin-off',
+      terms: 'RATIO', exDate: '2026-06-01', securityId: 103722, securityName: 'FedEx', ticker: 'FDX', newSecurityId: 103723,
+      newSecurityName: 'FedEx Freight', newTicker: 'FDXF', ratioFrom: 1, ratioTo: 0.54339485, cashPerShare: null, price: null,
+      description: null, termsText: '0.54339485 FDXF per FDX share'};
+    find.and.returnValue(of({content: [event], totalElements: 1} as unknown as Page<IborTransactionRow>));
+    select(true, {...selection, corporateActionId: 100004});
+    fixture.detectChanges();
+    expect(find.calls.mostRecent().args[0]).toBe('corporateActions');
+    expect(find.calls.mostRecent().args[1].corporateActionId).toBeUndefined();
+    expect(totals).not.toHaveBeenCalled();
+    expect(component.columns.every(c => !c.sortable)).toBeTrue();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('0.54339485 FDXF per FDX share');
+    expect(fixture.nativeElement.querySelector('.event-link').textContent.trim()).toBe('SP500-SPINOFF-FDX-2026-06-01');
+  });
 });

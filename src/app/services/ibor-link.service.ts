@@ -8,6 +8,7 @@
 import {Injectable} from '@angular/core';
 import {BehaviorSubject, Observable} from 'rxjs';
 import {TabService} from './tabs/tab.service';
+import {IborKind} from '../components/home/ibor/data/ibor';
 
 /** The IBOR Workspace tab (menu module ibor/workspace) */
 export const IBOR_WORKSPACE_URL = '/home/ibor/workspace';
@@ -23,6 +24,8 @@ export interface IborLink {
   endDate: string;
   /** Put in the grids' security filter (it matches a security id exactly) */
   securityId?: number;
+  /** The workspace tab to show; left out, the tab shown stays */
+  tab?: IborKind;
 }
 
 /**
