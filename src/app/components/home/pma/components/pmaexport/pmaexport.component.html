@@ -70,7 +70,8 @@
   <aside *ngIf="dataSource && selectedRow" aria-label="Charts for the selected row" class="card charts-card">
     <app-pma-return-charts (periodChange)="chartPeriod = $event" [parent]="selectedParent"
                            [period]="chartPeriod" [periods]="periods"
-                           [row]="selectedRow" [valueFormat]="percentDigits"></app-pma-return-charts>
+                           [row]="selectedRow" [valueFormat]="percentDigits" [field]="returnField"
+                           [returnLabel]="returnType === 'total' ? '' : returnLabel"></app-pma-return-charts>
   </aside>
 
   <div class="card results-card with-charts">

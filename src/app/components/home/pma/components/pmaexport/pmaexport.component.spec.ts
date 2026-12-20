@@ -1,6 +1,7 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 
 import {of, Subject} from 'rxjs';
+import {By} from '@angular/platform-browser';
 import {PmaExportService} from '../../services/pmaexport/pma-export.service';
 import {PMAExportComponent} from './pmaexport.component';
 import {PmaReturnChartsComponent} from '../return-charts/pma-return-charts.component';
@@ -180,5 +181,25 @@ describe('PMAExportComponent', () => {
     const table = component.buildExport({scope: 'all', format: 'csv'} as any);
     expect(table.details).toContain(['Return', 'Net of Fee']);
     expect(table.columns[1].group).toBe('Net of Fee Return');
+  });
+
+  it('has the charts follow the Return picker', () => {
+    const response = {
+      exportRows: [{id: 0, parentId: -1, name: 'Total',
+        accountValues: {YTD: {BaseTotalRor: 2.5, CompositeIncomeTotalRor: 0.75, NetOfFeeTotalRor: 2.25}}, benchmarkValues: {}}]
+    };
+    spyOn(TestBed.inject(PmaExportService), 'runPmaSummaryExport').and.returnValue(of(response as any));
+    component.exportForm.patchValue({account: {id: 100010, displayValue: 'Growth Equity'}, profile: {id: 3, displayValue: 'Gics'},
+      end: new Date(2026, 10, 20)});
+    component.onSubmit();
+    fixture.detectChanges();
+    const charts = () => fixture.debugElement.query(By.directive(PmaReturnChartsComponent)).componentInstance as PmaReturnChartsComponent;
+    expect(charts().field).toBe('BaseTotalRor');
+    expect(charts().returnLabel).toBe('');
+
+    component.onReturnTypeChange('netOfFee');
+    fixture.detectChanges();
+    expect(charts().field).toBe('NetOfFeeTotalRor');
+    expect(charts().returnLabel).toBe('Net of Fee');
   });
 });
