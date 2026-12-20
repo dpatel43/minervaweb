@@ -23,11 +23,10 @@ describe('tab URLs', () => {
     expect(copyNumber('/home/pma/pma-history')).toBeUndefined();
   });
 
-  it('offers copies of screens but not of Field, whose store is shared, or Main', () => {
+  it('offers copies of every screen but Main', () => {
     expect(canCopyTab('/home/pma/pma-history')).toBeTrue();
     expect(canCopyTab('/home/pma/attribution;copy=2')).toBeTrue();
-    expect(canCopyTab('/home/pma/field')).toBeFalse();
-    expect(canCopyTab('/home/pma/field;copy=2')).toBeFalse();
+    expect(canCopyTab('/home/pma/field')).toBeTrue();
     expect(canCopyTab('/home')).toBeFalse();
   });
 });

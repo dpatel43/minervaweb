@@ -1,0 +1,88 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<app-field-detail (back)="back()" (follow)="follow($event)" (goTo)="goTo($event)" *ngIf="openFieldId !== null"
+                  [fieldId]="openFieldId" [trail]="trailNames"></app-field-detail>
+
+<div *ngIf="openFieldId === null" class="report-page">
+  <form [formGroup]="form" class="card filter-bar">
+    <div class="card-body">
+      <div class="row g-2 align-items-start">
+        <div class="col-auto filter-field">
+          <label class="form-label" for="fieldText">Name or setup</label>
+          <input class="form-control" formControlName="text" id="fieldText" placeholder="Any field" type="search">
+        </div>
+        <div class="col-auto filter-field-sm">
+          <label class="form-label" for="fieldType">Type</label>
+          <select class="form-select" formControlName="typeName" id="fieldType">
+            <option value="">Any</option>
+            <option *ngFor="let t of typeNames" [value]="t">{{ t }}</option>
+          </select>
+        </div>
+        <div class="col-auto">
+          <label aria-hidden="true" class="form-label invisible d-block">Stored</label>
+          <div class="form-check form-switch inline-switch">
+            <input class="form-check-input" formControlName="storedOnly" id="fieldStored" role="switch" type="checkbox">
+            <label class="form-check-label" for="fieldStored">Stored only</label>
+          </div>
+        </div>
+        <div class="col-auto">
+          <label aria-hidden="true" class="form-label invisible d-block">Reset</label>
+          <button (click)="onReset()" class="btn btn-link" type="button">Reset</button>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <div class="card results-card">
+    <div class="card-header results-toolbar table-toolbar">
+      <span class="text-body-secondary row-count">{{ rowCountNote }}</span>
+      <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+      <span *ngIf="hasFilters" [title]="filterNotes.join(', ')" class="text-body-secondary filter-note">{{ filterNotes.join(' · ') }}</span>
+      <span *ngIf="error" class="text-danger" role="alert">{{ error }}</span>
+      <span *ngIf="exportError" class="text-danger" role="alert">{{ exportError }}</span>
+      <div class="table-toolbar-actions">
+        <app-table-export-menu (export)="onExport($event)" [busy]="exporting" [disabled]="!fields.length"
+                               [viewNote]="exportViewNote"></app-table-export-menu>
+      </div>
+    </div>
+    <div class="card-body">
+      <div *ngIf="loaded && !rows.length && !loading && !error" class="results-empty">{{ emptyNote }}</div>
+      <table (matSortChange)="onSort($event)" *ngIf="rows.length" [class.loading]="loading" [dataSource]="rows"
+             [matSortActive]="sort.active" [matSortDirection]="sort.direction" [style.minWidth.px]="totalWidth"
+             class="grid-lines resizable-table" mat-table matSort>
+        <colgroup>
+          <col *ngFor="let c of columns" [style.width.px]="c.fill ? null : c.width">
+        </colgroup>
+        <ng-container *ngFor="let c of columns" [matColumnDef]="c.key">
+          <th *matHeaderCellDef [attr.title]="c.kind === 'lock' ? 'Shipped with the product' : null" [class.lock-col]="c.kind === 'lock'"
+              [class.num]="c.kind === 'count'" [disabled]="c.kind === 'lock'" mat-header-cell mat-sort-header>
+            <span [class.visually-hidden]="c.kind === 'lock'">{{ c.label }}</span>
+          </th>
+          <td *matCellDef="let row" [class.code]="c.kind === 'name' || c.kind === 'column'" [class.lock-col]="c.kind === 'lock'"
+              [class.num]="c.kind === 'count'" mat-cell>
+            <ng-container [ngSwitch]="c.kind">
+              <ng-container *ngSwitchCase="'lock'">
+                <i *ngIf="row.system" aria-label="Shipped with the product" class="bi bi-lock-fill" role="img"
+                   title="Shipped with the product"></i>
+              </ng-container>
+              <ng-container *ngSwitchCase="'format'">{{ formatName(row) }}</ng-container>
+              <ng-container *ngSwitchCase="'count'">{{ row.profileCount | number }}</ng-container>
+              <ng-container *ngSwitchDefault>
+                <span *ngIf="value(row, c.key) != null; else none" [title]="$any(value(row, c.key))" class="cell-text">{{ value(row, c.key) }}</span>
+              </ng-container>
+            </ng-container>
+          </td>
+        </ng-container>
+        <tr *matHeaderRowDef="displayedColumns; sticky: true" mat-header-row></tr>
+        <tr (click)="open(row.fieldId)" (keydown.enter)="open(row.fieldId)" *matRowDef="let row; columns: displayedColumns"
+            [attr.aria-label]="'Open ' + row.name" class="field-row" mat-row tabindex="0"></tr>
+      </table>
+      <ng-template #none><span class="text-body-secondary">–</span></ng-template>
+    </div>
+  </div>
+</div>

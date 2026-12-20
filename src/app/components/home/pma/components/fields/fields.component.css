@@ -1,0 +1,66 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+.row-count {
+  white-space: nowrap;
+}
+
+.filter-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Lines the switch up with the inputs beside it */
+.inline-switch {
+  display: flex;
+  align-items: center;
+  gap: .5em;
+  min-height: calc(1.5em + .75rem + 2px);
+  margin-bottom: 0;
+  padding-left: 0;
+}
+
+.inline-switch .form-check-input {
+  float: none;
+  margin: 0;
+}
+
+.cell-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+table.loading {
+  opacity: .6;
+}
+
+.field-row {
+  cursor: pointer;
+}
+
+.field-row:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: -2px;
+}
+
+
+.code {
+  font-family: var(--bs-font-monospace);
+}
+
+
+.mat-mdc-table .lock-col {
+  padding: 0;
+  text-align: center;
+  color: var(--app-muted);
+  background-color: var(--app-header-bg);
+}

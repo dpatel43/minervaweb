@@ -1,0 +1,98 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+}
+
+.report-page {
+  gap: 8px;
+}
+
+.trail {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.trail-sep {
+  color: var(--app-muted);
+}
+
+.value {
+  min-height: 1.5em;
+}
+
+.code {
+  font-family: var(--bs-font-monospace);
+}
+
+.setup {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.setup dt {
+  font-weight: 500;
+  color: var(--app-muted);
+}
+
+.setup dd {
+  margin: 0;
+}
+
+.condition {
+  padding: 1px 6px;
+  border: 1px solid var(--app-border);
+  border-radius: 4px;
+  background: var(--app-header-bg);
+}
+
+.types-table .lock-cell {
+  width: 22px;
+  text-align: center;
+  color: var(--app-muted);
+}
+
+.types-table .sign {
+  font-weight: 600;
+}
+
+.types-table tr.inactive td {
+  color: var(--app-muted);
+}
+
+.script {
+  margin: 0;
+  padding: 8px 10px;
+  max-height: 420px;
+  overflow: auto;
+  font-family: var(--bs-font-monospace);
+  white-space: pre;
+  background: var(--app-header-bg);
+}
+
+.links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 8px;
+}
+
+.links table td:first-child {
+  width: 60%;
+}
+
+.all-settings > summary {
+  cursor: pointer;
+}
+
+.prop-name {
+  width: 220px;
+  color: var(--app-muted);
+}

@@ -16,7 +16,7 @@ import {segmentText} from './tab-urls';
  * A "tab root" is the route rendered directly into the tab host's outlet
  * (HomeComponent, marked with `data: {tabHost: true}`), e.g. PmaComponent for
  * /home/pma/field. Every component route from the tab root down (PmaComponent
- * and FieldComponent) is detached and stored when the tab is hidden, and
+ * and FieldsComponent) is detached and stored when the tab is hidden, and
  * re-attached when it is shown again, so filters, results and grid state
  * survive tab switches. All levels must be kept: Angular tears down a detached
  * route's children first, and any child not kept would be destroyed.
