@@ -8,72 +8,91 @@
 <app-transaction-type-editor (back)="close()" *ngIf="openCode !== null" [code]="openCode"></app-transaction-type-editor>
 
 <div *ngIf="openCode === null" class="report-page">
-  <div class="card">
-    <div class="card-body filter-bar d-flex flex-wrap align-items-end gap-3">
-      <div>
-        <label class="form-label" for="ttText">Search</label>
-        <input [(ngModel)]="text" class="form-control form-control-sm filter-field" id="ttText" placeholder="Code, name or description"
-               type="search">
-      </div>
-      <div>
-        <label class="form-label" for="ttCategory">Category</label>
-        <select [(ngModel)]="category" class="form-select form-select-sm" id="ttCategory">
-          <option value="">Any</option>
-          <option *ngFor="let c of options.categories" [value]="c.code">{{ c.name }}</option>
-        </select>
-      </div>
-      <div class="form-check form-switch mb-1">
-        <input [(ngModel)]="showInactive" class="form-check-input" id="ttInactive" role="switch" type="checkbox">
-        <label class="form-check-label" for="ttInactive">Show inactive ({{ inactiveCount }})</label>
+  <form [formGroup]="form" class="card filter-bar">
+    <div class="card-body">
+      <div class="row g-2 align-items-start">
+        <div class="col-auto filter-field">
+          <label class="form-label" for="ttText">Code, name or description</label>
+          <input class="form-control" formControlName="text" id="ttText" placeholder="Any type" type="search">
+        </div>
+        <div class="col-auto filter-field-sm">
+          <label class="form-label" for="ttCategory">Category</label>
+          <select class="form-select" formControlName="category" id="ttCategory">
+            <option value="">Any</option>
+            <option *ngFor="let c of options.categories" [value]="c.code">{{ c.name }}</option>
+          </select>
+        </div>
+        <div class="col-auto">
+          <label aria-hidden="true" class="form-label invisible d-block">Inactive</label>
+          <div class="form-check form-switch inactive-switch">
+            <input class="form-check-input" formControlName="showInactive" id="ttInactive" role="switch" type="checkbox">
+            <label class="form-check-label" for="ttInactive">Show inactive ({{ inactiveCount }})</label>
+          </div>
+        </div>
+        <div class="col-auto">
+          <label aria-hidden="true" class="form-label invisible d-block">Reset</label>
+          <button (click)="onReset()" class="btn btn-link" type="button">Reset</button>
+        </div>
       </div>
     </div>
-  </div>
+  </form>
 
   <div class="card results-card">
-    <div class="card-header results-toolbar">
-      <span class="fw-medium">Transaction types</span>
-      <span class="text-body-secondary">{{ shown.length | number }} · the role says how returns treat a type</span>
+    <div class="card-header results-toolbar table-toolbar">
+      <span class="text-body-secondary row-count">{{ rowCountNote }}</span>
+      <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+      <span *ngIf="hasFilters" [title]="filterNotes.join(', ')" class="text-body-secondary filter-note">{{ filterNotes.join(' · ') }}</span>
       <span *ngIf="error" class="text-danger" role="alert">{{ error }}</span>
-      <div class="ms-auto d-flex gap-1">
-        <button (click)="refresh()" [disabled]="loading" aria-label="Refresh transaction types" class="btn btn-sm toolbar-icon-btn"
-                title="Refresh" type="button">
-          <i [class.spin]="loading" aria-hidden="true" class="bi bi-arrow-clockwise"></i>
-        </button>
+      <span *ngIf="exportError" class="text-danger" role="alert">{{ exportError }}</span>
+      <div class="table-toolbar-actions">
         <button (click)="open('')" *ngIf="canEdit" class="btn btn-sm btn-primary" type="button">
           <i aria-hidden="true" class="bi bi-plus-lg me-1"></i>New type
         </button>
+        <app-table-export-menu (export)="onExport($event)" [busy]="exporting" [disabled]="!types.length"
+                               [viewNote]="exportViewNote"></app-table-export-menu>
       </div>
     </div>
     <div class="card-body">
-      <div *ngIf="loaded && !shown.length && !error" class="text-body-secondary empty">No transaction type matches.</div>
-      <table *ngIf="shown.length" class="table table-sm table-hover align-middle types-table mb-0">
-        <thead>
-        <tr>
-          <th>Code</th>
-          <th>Name</th>
-          <th>Category</th>
-          <th>Role</th>
-          <th class="text-center">Sign</th>
-          <th>Status</th>
-        </tr>
-        </thead>
-        <tbody>
-        <tr (click)="open(type.code)" (keydown.enter)="open(type.code)" *ngFor="let type of shown; trackBy: trackType"
-            [attr.aria-label]="'Open ' + type.code" [class.text-body-secondary]="!type.active" class="type-row" tabindex="0">
-          <td class="fw-medium text-nowrap code">{{ type.code }}</td>
-          <td [title]="type.description ?? ''">{{ type.name }}</td>
-          <td class="text-nowrap">{{ categoryName(type.category) }}</td>
-          <td class="text-nowrap">{{ roleName(type.calcRole) }}</td>
-          <td [title]="type.sign < 0 ? 'Counted as minus the amount' : 'Counted as stored'" class="text-center sign">{{ type.sign < 0 ? '−' : '+' }}</td>
-          <td class="text-nowrap">
-            <span [ngClass]="type.active ? 'text-bg-success' : 'text-bg-secondary'" class="badge">{{ type.active ? 'Active' : 'Inactive' }}</span>
-            <span *ngIf="type.system" class="badge bg-body-secondary text-body border ms-1" title="Shipped with the application; can't be changed">Built in</span>
-            <span *ngIf="type.inUse && !type.system" class="badge bg-body-secondary text-body border ms-1"
-                  title="Stored transactions have it, so its role and sign can't change">In use</span>
+      <div *ngIf="loaded && !rows.length && !loading && !error" class="results-empty">{{ emptyNote }}</div>
+      <table (matSortChange)="onSort($event)" *ngIf="rows.length" [class.loading]="loading" [dataSource]="rows"
+             [matSortActive]="sort.active" [matSortDirection]="sort.direction" [style.minWidth.px]="totalWidth"
+             class="grid-lines resizable-table" mat-table matSort>
+        <colgroup>
+          <col *ngFor="let c of columns" [style.width.px]="c.fill ? null : c.width">
+        </colgroup>
+        <ng-container *ngFor="let c of columns" [matColumnDef]="c.key">
+          <th *matHeaderCellDef [attr.title]="c.kind === 'lock' ? 'Shipped with the product' : null"
+              [class.lock-col]="c.kind === 'lock'" [class.text-center]="c.kind === 'sign'" [disabled]="c.kind === 'lock'"
+              mat-header-cell mat-sort-header>
+            <span [class.visually-hidden]="c.kind === 'lock'">{{ c.label }}</span>
+          </th>
+          <td *matCellDef="let row" [class.code]="c.kind === 'code'" [class.lock-col]="c.kind === 'lock'"
+              [class.sign]="c.kind === 'sign'" mat-cell>
+            <ng-container [ngSwitch]="c.kind">
+              <ng-container *ngSwitchCase="'lock'">
+                <i *ngIf="row.system" aria-label="Shipped with the product" class="bi bi-lock-fill" role="img"
+                   title="Shipped with the product: it can't be changed"></i>
+              </ng-container>
+              <ng-container *ngSwitchCase="'category'">{{ categoryName(row.category) }}</ng-container>
+              <ng-container *ngSwitchCase="'role'">{{ roleName(row.calcRole) }}</ng-container>
+              <span *ngSwitchCase="'sign'" [title]="row.sign < 0 ? 'Counted as minus the amount' : 'Counted as stored'">
+                {{ row.sign < 0 ? '−' : '+' }}</span>
+              <ng-container *ngSwitchCase="'status'">
+                {{ row.active ? 'Active' : 'Inactive' }}
+                <span *ngIf="row.inUse && !row.system" class="badge bg-body-secondary text-body border ms-1"
+                      title="Stored transactions have it, so its role and sign can't change">In use</span>
+              </ng-container>
+              <ng-container *ngSwitchDefault>
+                <span *ngIf="value(row, c.key) != null; else none" [title]="$any(value(row, c.key))" class="cell-text">{{ value(row, c.key) }}</span>
+              </ng-container>
+            </ng-container>
           </td>
-        </tr>
-        </tbody>
+        </ng-container>
+        <tr *matHeaderRowDef="displayedColumns; sticky: true" mat-header-row></tr>
+        <tr (click)="open(row.code)" (keydown.enter)="open(row.code)" *matRowDef="let row; columns: displayedColumns"
+            [attr.aria-label]="'Open ' + row.code" [class.inactive]="!row.active" class="type-row" mat-row tabindex="0"></tr>
       </table>
+      <ng-template #none><span class="text-body-secondary">–</span></ng-template>
     </div>
   </div>
 </div>
