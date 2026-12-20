@@ -81,6 +81,10 @@
             Income <span [class.negative]="t.income < 0">{{ format(t.income) }}</span>
             · Principal <span [class.negative]="t.principal < 0">{{ format(t.principal) }}</span>
           </div>
+          <div *ngIf="t.netOfFee !== null" class="tile-split tile-net"
+               title="The portfolio return less the fees paid; the return above is gross of fees">
+            Net of fee <span [class.negative]="t.netOfFee < 0">{{ format(t.netOfFee) }}</span>
+          </div>
           <dl class="tile-compare">
             <dt>Benchmark</dt>
             <dd [class.negative]="t.benchmark < 0">{{ format(t.benchmark) }}</dd>
@@ -89,7 +93,7 @@
           </dl>
         </div>
       </section>
-      <div class="tiles-note">Returns (%) of {{ shown.account }} against {{ shown.benchmark }}, as of {{ shown.end }}</div>
+      <div class="tiles-note">Returns (%), gross of fees, of {{ shown.account }} against {{ shown.benchmark }}, as of {{ shown.end }}</div>
 
       <section aria-labelledby="cumulative-title" class="card dash-card">
         <div class="card-body">

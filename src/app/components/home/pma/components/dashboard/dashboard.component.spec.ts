@@ -25,7 +25,8 @@ describe('DashboardComponent', () => {
     exportRows: [
       {id: 0, parentId: -1, name: 'Total',
         accountValues: {'1D': {BaseTotalRor: -4.1076, ExcessReturn: -0.4085},
-          ITD: {BaseTotalRor: 2.7554, ExcessReturn: -3.8393, CompositeIncomeTotalRor: 1.1, PrincipalTotalRor: 1.6554}},
+          ITD: {BaseTotalRor: 2.7554, ExcessReturn: -3.8393, CompositeIncomeTotalRor: 1.1, PrincipalTotalRor: 1.6554,
+            NetOfFeeTotalRor: 2.5012}},
         benchmarkValues: {'1D': {BaseTotalRor: -3.6991}, ITD: {BaseTotalRor: 6.5947}}},
       {id: 1, parentId: 0, name: 'Energy',
         accountValues: {'1D': {CompositeBeginWeight: 1.0295}}, benchmarkValues: {'1D': {CompositeBeginWeight: 3.5648}}},
@@ -133,10 +134,21 @@ describe('DashboardComponent', () => {
     component.buildTiles(summary as any);
     const itd = component.tiles.find(t => t.key === 'ITD');
     expect(itd).toEqual({key: 'ITD', label: 'Since Inception', portfolio: 2.7554, benchmark: 6.5947, excess: -3.8393,
-      income: 1.1, principal: 1.6554});
+      income: 1.1, principal: 1.6554, netOfFee: 2.5012});
     expect(component.tiles.find(t => t.key === 'MTD').portfolio).toBeNull();
     // results calculated before income existed have none: the tile leaves the line out
     expect(component.tiles.find(t => t.key === '1D').income).toBeNull();
+    expect(component.tiles.find(t => t.key === '1D').netOfFee).toBeNull();
+  });
+
+  it('shows the net of fee return under the split, only where the results have it', () => {
+    component.buildTiles(summary as any);
+    component.shown = {account: 'Growth Equity', benchmark: 'S&P 500', end: '2026-11-20'} as any;
+    fixture.detectChanges();
+    const nets = Array.from(fixture.nativeElement.querySelectorAll('.tile-net') as NodeListOf<HTMLElement>)
+      .map(e => e.textContent.replace(/\s+/g, ' ').trim());
+    expect(nets).toEqual(['Net of fee 2.50']);
+    expect((fixture.nativeElement.querySelector('.tiles-note') as HTMLElement).textContent).toContain('gross of fees');
   });
 
   it('ranks the segments by active weight, leaving out ones neither side holds', () => {

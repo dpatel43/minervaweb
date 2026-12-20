@@ -38,6 +38,8 @@ export interface ReturnTile {
   /** The portfolio return's income part (dividends, coupons, accrued interest) and the rest; income + principal = portfolio */
   income: number | null;
   principal: number | null;
+  /** The portfolio return net of the fees paid (the return itself is gross of them); none for results from before it */
+  netOfFee: number | null;
 }
 
 const EFFECTS = [
@@ -207,7 +209,8 @@ export class DashboardComponent {
       const bench = this.num(benchmark[p.key]?.BaseTotalRor);
       const excess = this.num(account[p.key]?.ExcessReturn) ?? (portfolio !== null && bench !== null ? portfolio - bench : null);
       return {key: p.key, label: p.label, portfolio, benchmark: bench, excess,
-        income: this.num(account[p.key]?.CompositeIncomeTotalRor), principal: this.num(account[p.key]?.PrincipalTotalRor)};
+        income: this.num(account[p.key]?.CompositeIncomeTotalRor), principal: this.num(account[p.key]?.PrincipalTotalRor),
+        netOfFee: this.num(account[p.key]?.NetOfFeeTotalRor)};
     });
   }
 
