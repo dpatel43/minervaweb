@@ -36,12 +36,9 @@ export function copyTabUrl(baseUrl: string, n: number): string {
 }
 
 /**
- * Screens that can't have a second tab: Field keeps its list and detail in the shared NgRx `field` store, so two
- * tabs would mirror each other.
+ * Whether a tab's screen may be opened again in another tab: any screen but Main. (Field could not while it kept its
+ * list in a shared NgRx store.)
  */
-const SINGLE_TAB_URLS = new Set(['/home/pma/field']);
-
-/** Whether a tab's screen may be opened again in another tab */
 export function canCopyTab(url: string): boolean {
-  return url.startsWith('/home/') && !SINGLE_TAB_URLS.has(baseTabUrl(url));
+  return url.startsWith('/home/');
 }

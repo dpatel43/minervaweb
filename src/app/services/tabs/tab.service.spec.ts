@@ -59,11 +59,10 @@ describe('TabService copies', () => {
       copyable: true}));
   });
 
-  it('only switches to Field, which can have one tab', () => {
-    service.open('/home/pma/field', 'Field');
+  it('opens a second Fields tab too', () => {
+    service.open('/home/pma/field', 'Fields');
     service.openCopy('/home/pma/field');
 
-    expect(service.tabs.map(t => t.url)).toEqual(['/home', '/home/pma/field']);
-    expect(service.tabs[1].copyable).toBeFalse();
+    expect(service.tabs.map(t => t.url)).toEqual(['/home', '/home/pma/field', '/home/pma/field;copy=2']);
   });
 });

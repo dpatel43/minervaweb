@@ -8,7 +8,7 @@
 import {NgModule} from "@angular/core";
 import {RouterModule, Routes} from "@angular/router";
 import {PmaComponent} from "./pma.component";
-import {FieldComponent} from "./components/field/field.component";
+import {FieldsComponent} from "./components/fields/fields.component";
 import {ProcessorComponent} from "./components/processor/processor.component";
 import {PMAExportComponent} from "./components/pmaexport/pmaexport.component";
 import {PmaHistoryComponent} from "./components/pma-history/pma-history.component";
@@ -23,7 +23,7 @@ let routes: Routes = [
   {
     path: '', component: PmaComponent,
     children: [
-      {path: 'field', component: FieldComponent},
+      {path: 'field', component: FieldsComponent},
       {path: 'processor', component: ProcessorComponent},
       {path: 'pmaexport', component: PMAExportComponent},
       {path: 'pma-history', component: PmaHistoryComponent},

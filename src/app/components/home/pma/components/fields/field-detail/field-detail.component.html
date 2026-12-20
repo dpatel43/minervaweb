@@ -1,0 +1,172 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="report-page">
+  <div class="detail-toolbar">
+    <button (click)="back.emit()" class="btn btn-sm btn-outline-secondary" type="button">
+      <i aria-hidden="true" class="bi bi-arrow-left me-1"></i>{{ trail.length > 1 ? trail[trail.length - 2] : 'Fields' }}
+    </button>
+    <nav aria-label="Fields opened" class="trail">
+      <button (click)="goTo.emit(-1)" class="btn btn-link p-0" type="button">Fields</button>
+      <ng-container *ngFor="let name of trail; let i = index; let last = last">
+        <i aria-hidden="true" class="bi bi-chevron-right trail-sep"></i>
+        <button (click)="goTo.emit(i)" *ngIf="!last" class="btn btn-link p-0" type="button">{{ name }}</button>
+        <span *ngIf="last" aria-current="page" class="detail-title">{{ detail?.field?.name ?? name }}</span>
+      </ng-container>
+    </nav>
+    <span *ngIf="detail?.field?.system" class="text-body-secondary" title="Shipped with the product">
+      <i aria-hidden="true" class="bi bi-lock-fill"></i> Built in
+    </span>
+    <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+  </div>
+
+  <div *ngIf="error" class="alert alert-danger py-2" role="alert">{{ error }}</div>
+
+  <ng-container *ngIf="detail as d">
+    <div class="card">
+      <div class="card-header">Field</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-6 col-md-2">
+            <div class="form-label">Type</div>
+            <div class="value">{{ d.field.typeName }}</div>
+          </div>
+          <div class="col-6 col-md-2">
+            <div class="form-label">Format</div>
+            <div class="value">{{ formatName }}</div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="form-label">Stored as</div>
+            <div class="value">
+              <span *ngIf="d.field.persistColumn; else notStored" class="code">{{ d.field.persistColumn }}</span>
+              <ng-template #notStored><span class="text-body-secondary">Not stored: worked out when needed</span></ng-template>
+            </div>
+          </div>
+          <div class="col-6 col-md-2">
+            <div class="form-label">Profiles</div>
+            <div class="value">{{ d.field.profileCount | number }}</div>
+          </div>
+          <div class="col-12">
+            <div class="form-label">How it's worked out</div>
+            <div class="value">{{ d.field.summary }}</div>
+            <div class="text-body-secondary mt-1">{{ typeNote }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="setup.length || d.transaction" class="card">
+      <div class="card-header">Setup</div>
+      <div class="card-body">
+        <dl class="setup">
+          <ng-container *ngFor="let row of setup">
+            <dt>{{ row.label }}</dt>
+            <dd>
+              <button (click)="open(row.link!)" *ngIf="row.link?.fieldId; else plain" class="btn btn-link p-0 code" type="button">{{ row.value }}</button>
+              <ng-template #plain><span class="code">{{ row.value }}</span></ng-template>
+            </dd>
+          </ng-container>
+          <ng-container *ngIf="d.transaction as t">
+            <dt>Transactions</dt>
+            <dd>
+              <ng-container *ngIf="t.filterSetId === null">Every transaction</ng-container>
+              <ng-container *ngIf="t.filterSetId !== null">
+                Filter set {{ t.filterSetId }}<ng-container *ngIf="t.filterSetName"> ({{ t.filterSetName }})</ng-container>:
+                <ng-container *ngFor="let c of t.conditions; let first = first">
+                  <span *ngIf="!first" class="text-body-secondary"> and </span>
+                  <span class="condition code">{{ c.parameter }} {{ c.operator }} {{ c.values.join(', ') }}</span>
+                </ng-container>
+                <span *ngIf="!t.conditions.length" class="text-body-secondary">no conditions, so every transaction</span>
+              </ng-container>
+            </dd>
+          </ng-container>
+        </dl>
+      </div>
+    </div>
+
+    <div *ngIf="d.transaction as t" class="card">
+      <div class="card-header d-flex align-items-center gap-2">
+        <span>Transaction types it counts ({{ t.matchedTypes.length }})</span>
+        <button (click)="openTransactionTypes()" class="btn btn-sm btn-link ms-auto p-0" type="button">
+          Open Transaction Types <i aria-hidden="true" class="bi bi-box-arrow-up-right"></i>
+        </button>
+      </div>
+      <div class="card-body p-0">
+        <div *ngIf="!t.matchedTypes.length" class="results-empty">No transaction type passes this filter, so the field is always 0.</div>
+        <table *ngIf="t.matchedTypes.length" class="table table-sm mb-0 types-table">
+          <thead>
+          <tr>
+            <th class="lock-cell"><span class="visually-hidden">Built in</span></th>
+            <th>Code</th>
+            <th>Name</th>
+            <th>Role</th>
+            <th class="text-center">Sign</th>
+            <th>Status</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr *ngFor="let type of t.matchedTypes" [class.inactive]="!type.active">
+            <td class="lock-cell"><i *ngIf="type.system" aria-label="Shipped with the product" class="bi bi-lock-fill" role="img"></i></td>
+            <td class="code">{{ type.code }}</td>
+            <td>{{ type.name }}</td>
+            <td>{{ roleName(type.calcRole) }}</td>
+            <td [title]="type.sign < 0 ? 'Counted as minus the amount' : 'Counted as stored'" class="text-center sign">{{ type.sign < 0 ? '−' : '+' }}</td>
+            <td>{{ type.active ? 'Active' : 'Inactive: its stored transactions still count' }}</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div *ngIf="d.script as s" class="card">
+      <div class="card-header">Script <span class="text-body-secondary code ms-1">{{ s.path }}</span></div>
+      <div class="card-body p-0">
+        <pre *ngIf="s.source; else noSource" class="script">{{ s.source }}</pre>
+        <ng-template #noSource><div class="results-empty">The script can't be read.</div></ng-template>
+      </div>
+    </div>
+
+    <div class="links">
+      <ng-container *ngTemplateOutlet="linkCard; context: {title: 'Uses', links: d.uses, empty: 'It reads no other field.'}"></ng-container>
+      <ng-container *ngTemplateOutlet="linkCard; context: {title: 'Used by', links: d.usedBy, empty: 'No other field reads it.'}"></ng-container>
+    </div>
+
+    <details class="card all-settings">
+      <summary class="card-header">All settings ({{ properties.length }})</summary>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+          <tbody>
+          <tr *ngFor="let p of properties">
+            <td class="code prop-name">{{ p[0] }}</td>
+            <td class="code">{{ p[1] }}</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </ng-container>
+</div>
+
+<ng-template #linkCard let-empty="empty" let-links="links" let-title="title">
+  <div class="card">
+    <div class="card-header">{{ title }} ({{ links.length }})</div>
+    <div class="card-body p-0">
+      <div *ngIf="!links.length" class="results-empty">{{ empty }}</div>
+      <table *ngIf="links.length" class="table table-sm mb-0">
+        <tbody>
+        <tr *ngFor="let link of links; trackBy: trackLink">
+          <td>
+            <button (click)="open(link)" *ngIf="link.fieldId; else unknown" class="btn btn-link p-0 code" type="button">{{ link.name }}</button>
+            <ng-template #unknown><span class="code" title="No field has this name">{{ link.name }}</span></ng-template>
+          </td>
+          <td class="text-body-secondary">{{ link.via }}</td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</ng-template>
