@@ -57,17 +57,40 @@ describe('TransactionTypesComponent', () => {
   });
 
   it('filters by text and category, and shows inactive ones on request', () => {
-    component.text = 'sub';
+    component.form.patchValue({text: 'sub'});
     fixture.detectChanges();
     expect(codes()).toEqual(['SUBSCRIPTION']);
-    component.text = '';
-    component.category = 'FLOW';
+    expect(component.rowCountNote).toBe('1 of 4 transaction types');
+    component.form.patchValue({text: '', category: 'FLOW'});
     fixture.detectChanges();
     expect(codes()).toEqual(['SUBSCRIPTION']);
-    component.category = '';
-    component.showInactive = true;
+    component.onReset();
+    component.form.patchValue({showInactive: true});
     fixture.detectChanges();
     expect(codes()).toContain('OLD_FEE');
+    expect(component.rowCountNote).toBe('4 transaction types');
+  });
+
+  it('shows a lock on the shipped types only', () => {
+    const rows = Array.from(fixture.nativeElement.querySelectorAll('tr.type-row') as NodeListOf<Element>);
+    expect(rows.map(r => !!r.querySelector('td.lock-col .bi-lock-fill'))).toEqual([true, false, true]);
+  });
+
+  it('sorts in the browser', () => {
+    component.onSort({active: 'code', direction: 'desc'});
+    fixture.detectChanges();
+    expect(codes()).toEqual(['WITHHOLDING_TAX', 'SUBSCRIPTION', 'BUY']);
+    component.onSort({active: 'sign', direction: 'asc'});
+    fixture.detectChanges();
+    expect(codes()[0]).toBe('WITHHOLDING_TAX');
+  });
+
+  it('exports the view, or every type', () => {
+    expect(component.buildExport(component.rows, false).rows.length).toBe(3);
+    const all = component.buildExport(component.types, true);
+    expect(all.rows.length).toBe(4);
+    expect(all.rows[0].values['system']).toBe('Yes');
+    expect(all.rows[0].values['calcRole']).toBe('Inflow');
   });
 
   it('offers New type only to a group that may edit types', () => {
