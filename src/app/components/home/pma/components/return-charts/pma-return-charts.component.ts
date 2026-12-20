@@ -22,7 +22,7 @@ export interface ChartPeriod {
 
 /**
  * A row of the report tree, as far as the charts need it: its return for each
- * period is accountValues[periodKey].BaseTotalRor.
+ * period is accountValues[periodKey][field], BaseTotalRor unless the screen picks another.
  */
 export interface ReturnNode {
   name: string;
@@ -99,6 +99,10 @@ export class PmaReturnChartsComponent implements OnInit, OnChanges, OnDestroy {
   @Input() period: string;
   /** Number format of the returns (DecimalPipe digits info) */
   @Input() valueFormat = '.3-3';
+  /** The return charted: a field of accountValues (Performance Summary's Return picker) */
+  @Input() field = 'BaseTotalRor';
+  /** Its name in the titles and messages ('Income', 'Net of Fee'); none for the total return */
+  @Input() returnLabel = '';
   @Output() periodChange = new EventEmitter<string>();
 
   /** Width of one chart */
@@ -132,6 +136,29 @@ export class PmaReturnChartsComponent implements OnInit, OnChanges, OnDestroy {
   private resizeObserver: ResizeObserver;
 
   constructor(private host: ElementRef<HTMLElement>, private zone: NgZone, @Inject(LOCALE_ID) private locale: string) {
+  }
+
+  /** 'returns', or e.g. 'income returns' */
+  get returnsName(): string {
+    return this.returnLabel ? this.returnLabel.toLowerCase() + ' returns' : 'returns';
+  }
+
+  get periodTitle(): string {
+    return this.returnLabel ? `${this.returnLabel} returns by period (%)` : 'Returns by period (%)';
+  }
+
+  get segmentTitle(): string {
+    return `Segment ${this.returnsName} (%)`;
+  }
+
+  /** The selected row has the return for at least one period */
+  get periodHasValues(): boolean {
+    return this.columns.some(c => c.value !== null);
+  }
+
+  /** At least one segment has the return for the period (Net of Fee: only the Total row has it) */
+  get segmentsHaveValues(): boolean {
+    return this.segments.some(s => s.value !== null);
   }
 
   get periodLabel(): string {
@@ -215,7 +242,7 @@ export class PmaReturnChartsComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   private value(node: ReturnNode, period: string): number | null {
-    const v = node?.pmaExportRow?.accountValues?.[period]?.BaseTotalRor;
+    const v = node?.pmaExportRow?.accountValues?.[period]?.[this.field];
     return typeof v === 'number' && !isNaN(v) ? v : null;
   }
 

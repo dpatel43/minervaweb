@@ -80,6 +80,56 @@ describe('PmaReturnChartsComponent', () => {
     expect(component.segments.find(s => s.emphasised)?.name).toBe('Cash');
   });
 
+  describe('another return than the total', () => {
+    // the Summary's Return picker: Net of Fee is only on the Total row, income on every row
+    const withNet = (name: string, net: Record<string, number> | null, income: Record<string, number>, children: ReturnNode[] = []) => {
+      const accountValues: any = {};
+      for (const p of periods) {
+        accountValues[p.key] = {BaseTotalRor: 0.01, NetOfFeeTotalRor: net ? net[p.key] : null, CompositeIncomeTotalRor: income[p.key]};
+      }
+      return {name, pmaExportRow: {accountValues}, children} as ReturnNode;
+    };
+    const stocks = withNet('Equity', null, {'1D': 0.001, MTD: 0.002, YTD: 0.003});
+    const bills = withNet('Cash', null, {'1D': 0.0, MTD: 0.0005, YTD: 0.001});
+    const account = withNet('Total', {'1D': 0.004, MTD: 0.019, YTD: 0.0191}, {'1D': 0.0008, MTD: 0.0015, YTD: 0.002},
+      [stocks, bills]);
+
+    it('charts the field it is given and names it in the titles', () => {
+      component.field = 'CompositeIncomeTotalRor';
+      component.returnLabel = 'Income';
+      render(account);
+      expect(component.columns.map(c => c.value)).toEqual([0.0008, 0.0015, 0.002]);
+      expect(component.segments.map(s => s.value)).toEqual([0.003, 0.001]);
+      const titles = Array.from(fixture.nativeElement.querySelectorAll('.chart-title') as NodeListOf<HTMLElement>)
+        .map(t => t.textContent.trim());
+      expect(titles).toEqual(['Income returns by period (%)', 'Segment income returns (%), Year to Date']);
+    });
+
+    it('says so when no segment has the return, instead of drawing empty bars', () => {
+      component.field = 'NetOfFeeTotalRor';
+      component.returnLabel = 'Net of Fee';
+      render(account);
+      expect(component.columns.map(c => c.value)).toEqual([0.004, 0.019, 0.0191]);
+      const text = fixture.nativeElement.textContent;
+      expect(text).toContain('No segment within Total has net of fee returns.');
+      expect(fixture.nativeElement.querySelectorAll('g.segment').length).toBe(0);
+    });
+
+    it('says so when the selected row has none, instead of an empty plot', () => {
+      component.field = 'NetOfFeeTotalRor';
+      component.returnLabel = 'Net of Fee';
+      render(stocks, account);
+      expect(fixture.nativeElement.textContent).toContain('Equity has no net of fee returns.');
+      expect(fixture.nativeElement.querySelectorAll('g.column').length).toBe(0);
+    });
+
+    it('charts the total return by default', () => {
+      render(account);
+      expect(component.columns.map(c => c.value)).toEqual([0.01, 0.01, 0.01]);
+      expect((fixture.nativeElement.querySelector('.chart-title') as HTMLElement).textContent.trim()).toBe('Returns by period (%)');
+    });
+  });
+
   it('shows an empty state for a leaf without a parent', () => {
     render(cash, null);
     expect(component.segments.length).toBe(0);
