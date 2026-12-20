@@ -44,12 +44,15 @@ import {DqRunsComponent} from './components/data-quality/dq-runs/dq-runs.compone
 import {DqBreakAccountsComponent} from './components/data-quality/dq-break-accounts/dq-break-accounts.component';
 import {DqBreaksComponent} from './components/data-quality/dq-breaks/dq-breaks.component';
 import {DqBreakPanelComponent} from './components/data-quality/dq-break-panel/dq-break-panel.component';
+import {TransactionTypesComponent} from './components/transaction-types/transaction-types.component';
+import {TransactionTypeEditorComponent} from './components/transaction-types/transaction-type-editor/transaction-type-editor.component';
 
 @NgModule({
   declarations: [PmaComponent, FieldComponent, FieldListComponent, FieldDetailComponent, TimeFieldComponent, TransactionFieldComponent, ProcessorComponent, PMAExportComponent, PmaReturnChartsComponent, PmaHistoryComponent, AttributionComponent, AttributionChartsComponent, DashboardComponent, DivergingBarsComponent,
     CumulativeReturnChartComponent, ProfileComponent, ProfileListComponent, ProfileDetailComponent,
     DqRulesComponent, DqRuleListComponent, DqRuleDetailComponent, DqConditionGroupComponent,
-    DataQualityComponent, DqRunsComponent, DqBreakAccountsComponent, DqBreaksComponent, DqBreakPanelComponent, DqWorkspaceComponent],
+    DataQualityComponent, DqRunsComponent, DqBreakAccountsComponent, DqBreaksComponent, DqBreakPanelComponent, DqWorkspaceComponent,
+    TransactionTypesComponent, TransactionTypeEditorComponent],
   imports: [
     MineraCommonModule,
     PmaRoutingModule,

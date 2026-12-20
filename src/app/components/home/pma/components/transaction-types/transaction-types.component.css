@@ -1,0 +1,35 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+.empty {
+  padding: 8px 10px;
+}
+
+.types-table th {
+  position: sticky;
+  top: 0;
+  background: var(--bs-body-bg);
+  font-weight: 500;
+  z-index: 1;
+}
+
+.type-row {
+  cursor: pointer;
+}
+
+.type-row.text-body-secondary td {
+  color: var(--app-muted);
+}
+
+.code {
+  font-family: var(--bs-font-monospace);
+}
+
+.sign {
+  font-weight: 600;
+}

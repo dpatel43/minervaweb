@@ -1,0 +1,120 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="report-page">
+  <div class="detail-toolbar">
+    <button (click)="goBack()" class="btn btn-sm btn-outline-secondary" type="button">
+      <i aria-hidden="true" class="bi bi-arrow-left me-1"></i>Transaction types
+    </button>
+    <span class="detail-title">{{ type ? title : '' }}</span>
+    <span *ngIf="type?.system" class="badge bg-body-secondary text-body border">Built in</span>
+    <span *ngIf="type && !isNew && type.inUse && !type.system" class="badge bg-body-secondary text-body border">In use</span>
+    <span *ngIf="type && !isNew && !type.active" class="badge text-bg-secondary">Inactive</span>
+    <span *ngIf="type && !type.system && !canEdit" class="text-body-secondary small">· view only: your ACL group may not change transaction types</span>
+    <span *ngIf="saved && !dirty" class="text-success small"><i aria-hidden="true" class="bi bi-check-lg"></i> Saved</span>
+    <div *ngIf="type && !readOnly" class="ms-auto d-flex gap-2">
+      <button (click)="discard()" *ngIf="!isNew" [disabled]="!dirty || saving" class="btn btn-sm btn-outline-secondary" type="button">Discard</button>
+      <button (click)="save()" [disabled]="saving || (!dirty && !isNew)" class="btn btn-sm btn-primary" type="button">
+        <span *ngIf="saving" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>{{ isNew ? 'Create type' : 'Save' }}
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="loadError" class="alert alert-danger py-2" role="alert">{{ loadError }}</div>
+  <div *ngIf="saveError" class="alert alert-danger py-2 d-flex align-items-center gap-2" role="alert">
+    <span>{{ saveError }}</span>
+    <button (click)="load()" *ngIf="staleVersion" class="btn btn-sm btn-outline-danger ms-auto" type="button">Load their version</button>
+  </div>
+  <div *ngIf="type?.system" class="alert alert-light border py-2 small mb-0">
+    Shipped with the application, so it can't be changed. To treat these transactions another way, create a type of your own.
+  </div>
+
+  <ng-container *ngIf="type">
+    <div class="card">
+      <div class="card-header">Type</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-12 col-md-3">
+            <label class="form-label" for="ttEditCode">Code <span *ngIf="isNew" class="text-danger">*</span></label>
+            <input (ngModelChange)="changed()" [(ngModel)]="type.code" [class.is-invalid]="codeError" [class.readonly-value]="!isNew"
+                   [maxlength]="codeMax" [readonly]="!isNew || readOnly" autocomplete="off" class="form-control form-control-sm code-input"
+                   id="ttEditCode" placeholder="e.g. SUBSCRIPTION">
+            <div class="invalid-feedback">{{ codeError }}</div>
+            <div *ngIf="isNew" class="form-text">As the feeds send it. Set once: it can't change later.</div>
+          </div>
+          <div class="col-12 col-md-5">
+            <label class="form-label" for="ttEditName">Name <span *ngIf="!readOnly" class="text-danger">*</span></label>
+            <input (ngModelChange)="changed()" [(ngModel)]="type.name" [class.is-invalid]="nameError" [class.readonly-value]="readOnly"
+                   [maxlength]="nameMax" [readonly]="readOnly" class="form-control form-control-sm" id="ttEditName">
+            <div class="invalid-feedback">{{ nameError }}</div>
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="ttEditCategory">Category</label>
+            <select (ngModelChange)="changed()" [(ngModel)]="type.category" [disabled]="readOnly" class="form-select form-select-sm"
+                    id="ttEditCategory">
+              <option *ngFor="let c of options.categories" [value]="c.code">{{ c.name }}</option>
+            </select>
+            <div class="form-text">{{ category?.description }} A label only: it doesn't change any calculation.</div>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="ttEditDescription">Description</label>
+            <textarea (ngModelChange)="changed()" [(ngModel)]="type.description" [class.readonly-value]="readOnly" [maxlength]="descriptionMax"
+                      [readonly]="readOnly" class="form-control form-control-sm" id="ttEditDescription" rows="2"></textarea>
+          </div>
+          <div class="col-12">
+            <span class="form-label d-block">Status</span>
+            <div class="form-check form-switch">
+              <input (ngModelChange)="changed()" [(ngModel)]="type.active" [disabled]="readOnly" class="form-check-input" id="ttEditActive"
+                     role="switch" type="checkbox">
+              <label class="form-check-label" for="ttEditActive">{{ type.active
+                ? 'Active: the feeds accept it'
+                : 'Inactive: the feeds refuse it; transactions already stored still count' }}</label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">How returns treat it</div>
+      <div class="card-body">
+        <div *ngIf="type.inUse && !isNew && !type.system" class="alert alert-light border py-2 small">
+          Stored transactions have this type, so its role and sign can't change: that would change past returns.
+          To treat new transactions another way, create a new type.
+        </div>
+        <div class="row g-3">
+          <div class="col-12 col-md-7">
+            <span class="form-label d-block" id="ttRoleLabel">Role</span>
+            <div aria-labelledby="ttRoleLabel" class="role-list" role="radiogroup">
+              <label *ngFor="let r of options.roles" [class.disabled]="calculationLocked" [class.selected]="type.calcRole === r.code"
+                     class="role-option">
+                <input (ngModelChange)="changed()" [(ngModel)]="type.calcRole" [disabled]="calculationLocked" [value]="r.code"
+                       class="form-check-input" name="ttRole" type="radio">
+                <span>
+                  <span class="fw-medium">{{ r.name }}</span>
+                  <span class="d-block form-text mt-0">{{ r.description }}</span>
+                </span>
+              </label>
+            </div>
+          </div>
+          <div class="col-12 col-md-5">
+            <span class="form-label d-block" id="ttSignLabel">Sign</span>
+            <div aria-labelledby="ttSignLabel" class="btn-group btn-group-sm" role="radiogroup">
+              <input (ngModelChange)="changed()" [(ngModel)]="type.sign" [disabled]="calculationLocked" [value]="1" class="btn-check"
+                     id="ttSignPlus" name="ttSign" type="radio">
+              <label class="btn btn-outline-secondary" for="ttSignPlus">+1 as stored</label>
+              <input (ngModelChange)="changed()" [(ngModel)]="type.sign" [disabled]="calculationLocked" [value]="-1" class="btn-check"
+                     id="ttSignMinus" name="ttSign" type="radio">
+              <label class="btn btn-outline-secondary" for="ttSignMinus">−1 negative</label>
+            </div>
+            <div class="form-text">{{ signNote }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+</div>

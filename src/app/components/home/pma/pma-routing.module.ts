@@ -16,6 +16,7 @@ import {AttributionComponent} from './components/attribution/attribution.compone
 import {ProfileComponent} from "./components/profile/profile.component";
 import {DashboardComponent} from "./components/dashboard/dashboard.component";
 import {DqWorkspaceComponent} from "./components/data-quality/dq-workspace/dq-workspace.component";
+import {TransactionTypesComponent} from "./components/transaction-types/transaction-types.component";
 
 
 let routes: Routes = [
@@ -29,7 +30,8 @@ let routes: Routes = [
       {path: 'attribution', component: AttributionComponent},
       {path: 'profile', component: ProfileComponent},
       {path: 'dashboard', component: DashboardComponent},
-      {path: 'data-quality', component: DqWorkspaceComponent}
+      {path: 'data-quality', component: DqWorkspaceComponent},
+      {path: 'transaction-types', component: TransactionTypesComponent}
     ]
   }
 ];
