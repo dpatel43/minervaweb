@@ -16,6 +16,12 @@
     <button (click)="clearSecurityText()" *ngIf="appliedSecurityText" class="btn btn-sm btn-link clear-filters" type="button">
       Clear filter
     </button>
+    <span *ngIf="eventFilter" class="badge text-bg-light border event-filter">
+      Corporate action {{ eventFilter.label }}
+      <button (click)="clearEventFilter()" [attr.aria-label]="'Show all transactions, not only ' + eventFilter.label"
+              class="btn btn-sm btn-link p-0 ms-1 align-baseline clear-event" title="Show all transactions" type="button">
+        <i aria-hidden="true" class="bi bi-x"></i></button>
+    </span>
     <span class="text-body-secondary row-count">{{ pageRangeNote }}</span>
     <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
     <span *ngFor="let t of totals" class="ibor-total" [title]="t.count + ' ' + t.label + ' transactions'">
@@ -50,6 +56,10 @@
           <ng-container [ngSwitch]="c.kind">
             <ng-container *ngSwitchCase="'date'">{{ dateValue(row, c.key) | date: 'MM/dd/yyyy' }}</ng-container>
             <ng-container *ngSwitchCase="'number'">{{ value(row, c.key) | numberValue: c.digits }}</ng-container>
+            <ng-container *ngSwitchCase="'event'">
+              <button (click)="openEvent.emit(eventIdOf(row)!)" *ngIf="eventIdOf(row) !== null" [title]="'Open ' + value(row, c.key)"
+                      class="btn btn-link btn-sm p-0 align-baseline event-link" type="button">{{ eventText(row) }}</button>
+            </ng-container>
             <ng-container *ngSwitchDefault>{{ value(row, c.key) }}</ng-container>
           </ng-container>
         </td>

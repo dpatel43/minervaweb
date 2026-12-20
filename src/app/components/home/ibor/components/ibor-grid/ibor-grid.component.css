@@ -34,3 +34,21 @@ table.loading {
 mat-paginator {
   border-top: 1px solid var(--app-border);
 }
+
+.event-link {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  color: var(--app-accent);
+}
+
+.event-filter {
+  font-weight: normal;
+  white-space: nowrap;
+}
+
+.clear-event {
+  line-height: 1;
+}

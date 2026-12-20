@@ -5,7 +5,7 @@
  *
  */
 
-import {Component, Inject, Input, LOCALE_ID, OnChanges, OnDestroy, SimpleChanges} from '@angular/core';
+import {Component, EventEmitter, Inject, Input, LOCALE_ID, OnChanges, OnDestroy, Output, SimpleChanges} from '@angular/core';
 import {formatDate} from '@angular/common';
 import {PageEvent} from '@angular/material/paginator';
 import {Sort} from '@angular/material/sort';
@@ -17,18 +17,21 @@ import {
 } from '../../../../common/table-export/table-export';
 import {Page} from '../../../../../models/page';
 import {
-  IborKind, IborPageRequest, IborPositionRow, IborSearch, IborSelection, IborTotal, IborTransactionRow,
+  IborCorporateAction, IborKind, IborPageRequest, IborPositionRow, IborSearch, IborSelection, IborTotal, IborTransactionRow,
   selectionAccountLabel, selectionDatesLabel
 } from '../../data/ibor';
 import {IborService} from '../../services/ibor.service';
 
-export type IborRow = IborPositionRow | IborTransactionRow;
+export type IborRow = IborPositionRow | IborTransactionRow | IborCorporateAction;
 
 export interface IborColumn {
   key: string;
   label: string;
-  /** date: yyyy-MM-dd shown as MM/dd/yyyy; a DecimalPipe digits string makes it a number column */
-  kind: 'text' | 'date' | 'number';
+  /**
+   * date: yyyy-MM-dd shown as MM/dd/yyyy; a DecimalPipe digits string makes it a number column; event: a corporate
+   * action's id that opens its panel (blank on a row without one)
+   */
+  kind: 'text' | 'date' | 'number' | 'event';
   digits?: string;
   /** Sorted by the API: the key is one of the native query's column aliases */
   sortable: boolean;
@@ -62,9 +65,24 @@ export const IBOR_COLUMNS: Record<IborKind, IborColumn[]> = {
     {key: 'longShortCode', label: 'L/S', kind: 'text', sortable: true, width: 50},
     {key: 'quantity', label: 'Quantity', kind: 'number', digits: QUANTITY_DIGITS, sortable: true, width: 120},
     {key: 'amount', label: 'Amount', kind: 'number', digits: AMOUNT_DIGITS, sortable: true, width: 150},
-    {key: 'externalId', label: 'External ID', kind: 'text', sortable: true, width: 260}
+    {key: 'externalId', label: 'External ID', kind: 'text', sortable: true, width: 260},
+    {key: 'eventId', label: 'Corporate action', kind: 'event', sortable: true, width: 280}
+  ],
+  // the API lists events newest ex-date first and doesn't sort them otherwise
+  corporateActions: [
+    {key: 'exDate', label: 'Ex-date', kind: 'date', sortable: false, width: 100},
+    {key: 'eventId', label: 'Event', kind: 'event', sortable: false, width: 250},
+    {key: 'kindName', label: 'Kind', kind: 'text', sortable: false, width: 150},
+    {key: 'ticker', label: 'Ticker', kind: 'text', sortable: false, width: 70},
+    {key: 'securityName', label: 'Security', kind: 'text', sortable: false, width: 200},
+    {key: 'newTicker', label: 'New ticker', kind: 'text', sortable: false, width: 80},
+    {key: 'newSecurityName', label: 'New security', kind: 'text', sortable: false, width: 200},
+    {key: 'termsText', label: 'Terms', kind: 'text', sortable: false, width: 220},
+    {key: 'description', label: 'Description', kind: 'text', sortable: false, width: 320}
   ]
 };
+
+const TITLES: Record<IborKind, string> = {positions: 'Positions', transactions: 'Transactions', corporateActions: 'Corporate actions'};
 
 /** Export of every matching row stops here; the API pages at most this many per call */
 export const EXPORT_ROW_LIMIT = 20000;
@@ -85,6 +103,8 @@ export class IborGridComponent implements OnChanges, OnDestroy {
   @Input({required: true}) kind!: IborKind;
   @Input() selection: IborSelection | null = null;
   @Input() active = false;
+  /** A corporate action's id, from a click on an event cell */
+  @Output() openEvent = new EventEmitter<number>();
 
   readonly pageSizeOptions = [50, 100, 250, 500, 1000];
 
@@ -97,6 +117,8 @@ export class IborGridComponent implements OnChanges, OnDestroy {
   /** Text in the box; applied on Enter or after the user stops typing */
   securityText = '';
   appliedSecurityText = '';
+  /** Transactions only: just this corporate action's legs, set by the selection (the event panel) until cleared */
+  eventFilter: { id: number, label: string } | null = null;
   loading = false;
   loaded = false;
   exporting = false;
@@ -156,7 +178,7 @@ export class IborGridComponent implements OnChanges, OnDestroy {
   }
 
   get title(): string {
-    return this.kind === 'positions' ? 'Positions' : 'Transactions';
+    return TITLES[this.kind];
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -167,6 +189,9 @@ export class IborGridComponent implements OnChanges, OnDestroy {
         clearTimeout(this.typingTimer);
         this.securityText = this.appliedSecurityText = this.selection.securityText;
       }
+      this.eventFilter = this.kind === 'transactions' && this.selection?.corporateActionId
+        ? {id: this.selection.corporateActionId, label: this.selection.eventLabel ?? String(this.selection.corporateActionId)}
+        : null;
       this.stale = !!this.selection;
       this.totalsStale = this.stale;
       if (!this.selection) {
@@ -214,6 +239,25 @@ export class IborGridComponent implements OnChanges, OnDestroy {
     this.load();
   }
 
+  clearEventFilter(): void {
+    this.eventFilter = null;
+    this.totalsStale = true;
+    this.pageIndex = 0;
+    this.load();
+  }
+
+  /** The corporate action a cell opens: a transaction's event, or the event row itself */
+  eventIdOf(row: IborRow): number | null {
+    const id = (row as IborTransactionRow).corporateActionId;
+    return typeof id === 'number' ? id : null;
+  }
+
+  /** e.g. SP500-SPINOFF-FDX-2026-06-01 · Spin-off on a leg; the event id alone in the Corporate actions grid */
+  eventText(row: IborRow): string {
+    const leg = row as IborTransactionRow;
+    return this.kind === 'transactions' && leg.eventKind ? `${leg.eventId} · ${leg.eventKind}` : (leg.eventId ?? '');
+  }
+
   clearSecurityText(): void {
     this.securityText = '';
     this.applySecurityText();
@@ -226,7 +270,8 @@ export class IborGridComponent implements OnChanges, OnDestroy {
       accountId: selection.accountId,
       startDate: selection.startDate,
       endDate: selection.endDate,
-      securityText: this.appliedSecurityText || undefined
+      securityText: this.appliedSecurityText || undefined,
+      ...(this.eventFilter ? {corporateActionId: this.eventFilter.id} : {})
     };
   }
 
@@ -343,6 +388,9 @@ export class IborGridComponent implements OnChanges, OnDestroy {
     ];
     if (this.appliedSecurityText) {
       details.push(['Security', `contains "${this.appliedSecurityText}"`]);
+    }
+    if (this.eventFilter) {
+      details.push(['Corporate action', this.eventFilter.label]);
     }
     const capped = all && this.totalRows > EXPORT_ROW_LIMIT;
     details.push(['Rows', all

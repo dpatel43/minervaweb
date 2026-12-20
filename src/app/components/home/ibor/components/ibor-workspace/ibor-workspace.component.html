@@ -44,12 +44,17 @@
     </div>
   </form>
 
-  <mat-tab-group (selectedIndexChange)="activeTab = $event" [preserveContent]="true" [selectedIndex]="activeTab"
-                 animationDuration="0ms" class="ibor-tabs" mat-stretch-tabs="false">
-    <mat-tab *ngFor="let tab of tabs; let i = index" [label]="tab.label">
-      <ng-template matTabContent>
-        <app-ibor-grid [active]="activeTab === i" [kind]="tab.kind" [selection]="selection"></app-ibor-grid>
-      </ng-template>
-    </mat-tab>
-  </mat-tab-group>
+  <div [class.with-panel]="openEventId !== null" class="ibor-split">
+    <mat-tab-group (selectedIndexChange)="activeTab = $event" [preserveContent]="true" [selectedIndex]="activeTab"
+                   animationDuration="0ms" class="ibor-tabs" mat-stretch-tabs="false">
+      <mat-tab *ngFor="let tab of tabs; let i = index" [label]="tab.label">
+        <ng-template matTabContent>
+          <app-ibor-grid (openEvent)="onOpenEvent($event)" [active]="activeTab === i" [kind]="tab.kind"
+                         [selection]="selection"></app-ibor-grid>
+        </ng-template>
+      </mat-tab>
+    </mat-tab-group>
+    <app-ibor-event-panel (closed)="openEventId = null" (openLegs)="onOpenLegs($event)" *ngIf="openEventId !== null"
+                          [corporateActionId]="openEventId" class="ibor-event-panel"></app-ibor-event-panel>
+  </div>
 </div>
