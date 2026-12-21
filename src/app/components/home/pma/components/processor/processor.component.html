@@ -4,18 +4,17 @@
     <div class="card-body">
       <div class="row g-2 align-items-start">
         <div class="col-auto filter-field">
-          <label class="form-label required" for="account">Account</label>
-          <app-minerva-auto-complete [cacheName]="'accountCache'" [invalid]="check.invalid('account')" formControlName="account"
-                                     inputId="account" placeholder="Search account">
+          <label class="form-label required" for="account">Accounts</label>
+          <app-minerva-auto-complete [cacheName]="'accountCache'" [invalid]="check.invalid('accounts')"
+                                     formControlName="accountPick" inputId="account" placeholder="Search and pick accounts">
           </app-minerva-auto-complete>
-          <div *ngIf="check.error('account') as message" class="small field-error" role="alert">{{ message }}</div>
+          <div *ngIf="check.error('accounts') as message" class="small field-error" role="alert">{{ message }}</div>
         </div>
         <div class="col-auto filter-field-sm">
-          <label class="form-label required" for="period">Period</label>
-          <select [class.is-invalid]="check.invalid('period')" class="form-select" formControlName="period" id="period">
-            <option *ngFor="let period of periods" [value]="period.value">{{ period.label }}</option>
+          <label class="form-label required" for="run">Period</label>
+          <select [class.is-invalid]="check.invalid('run')" class="form-select" formControlName="run" id="run">
+            <option *ngFor="let choice of runChoices" [value]="choice.value">{{ choice.label }}</option>
           </select>
-          <div *ngIf="check.error('period') as message" class="small field-error" role="alert">{{ message }}</div>
         </div>
         <ng-container formGroupName="range">
           <div class="col-auto filter-field-sm">
@@ -50,8 +49,30 @@
           </div>
         </div>
       </div>
+      <div *ngIf="accounts.length" class="picked-accounts" aria-label="Accounts to run">
+        <span class="text-body-secondary picked-count">{{ accounts.length }} of {{ maxAccounts }}</span>
+        <span *ngFor="let account of accounts; trackBy: trackAccount" class="account-chip">
+          {{ account.displayValue }}
+          <span *ngIf="account.tag" class="badge text-bg-secondary ms-1">{{ account.tag }}</span>
+          <button (click)="removeAccount(account)" [attr.aria-label]="'Remove ' + account.displayValue"
+                  class="chip-remove" type="button"><i aria-hidden="true" class="bi bi-x"></i></button>
+        </span>
+        <button (click)="clearAccounts()" class="btn btn-link btn-sm p-0 clear-accounts" type="button">Clear all</button>
+      </div>
+      <div *ngIf="pickRefused" class="small field-error" role="alert">{{ pickRefused }}</div>
     </div>
   </form>
+
+  <div *ngIf="skipped.length" class="alert alert-warning d-flex align-items-start gap-2 processor-result" role="status">
+    <i class="bi bi-exclamation-circle-fill"></i>
+    <div>
+      {{ skipped.length }} account{{ skipped.length === 1 ? ' was' : 's were' }} left out:
+      <ul class="mb-0 ps-3 skipped-list">
+        <li *ngFor="let s of skipped">{{ s.accountName }} {{ s.reason }}</li>
+      </ul>
+    </div>
+    <button (click)="skipped = []" aria-label="Dismiss" class="btn-close ms-auto" type="button"></button>
+  </div>
 
   <div *ngIf="actionError" class="alert alert-danger d-flex align-items-start gap-2 processor-result" role="alert">
     <i class="bi bi-exclamation-triangle-fill"></i>
@@ -75,8 +96,8 @@
       </div>
     </div>
     <div class="card-body">
-      <div *ngIf="loaded && !jobs.length" class="results-empty">No runs yet. Runs carry on when you leave this page.</div>
-      <table *ngIf="jobs.length" class="table table-sm table-hover jobs-table mb-0">
+      <div *ngIf="loaded && !rows.length" class="results-empty">No runs yet. Runs carry on when you leave this page.</div>
+      <table *ngIf="rows.length" class="table table-sm table-hover jobs-table mb-0">
         <thead>
         <tr>
           <th class="num">Job</th>
@@ -90,53 +111,109 @@
         </tr>
         </thead>
         <tbody>
-        <tr *ngFor="let job of jobs; trackBy: trackJob" [class.latest-job]="job.jobId === latestJobId">
-          <td class="num">{{ job.jobId }}</td>
-          <td>{{ job.accountName }}</td>
-          <td>{{ periodLabel(job) }}</td>
-          <td class="text-nowrap">{{ job.startDate | date:'MM/dd/yyyy' }} – {{ job.endDate | date:'MM/dd/yyyy' }}</td>
-          <td class="status-col" [ngSwitch]="job.status">
-            <ng-container *ngSwitchCase="'QUEUED'">
-              <span class="badge text-bg-secondary">Queued</span>
-              <span *ngIf="job.chunksDone" class="text-body-secondary ms-1">{{ job.chunksDone }}/{{ job.chunksTotal }} months done</span>
+        <ng-container *ngFor="let row of rows; trackBy: trackRow">
+          <ng-container *ngIf="row.kind === 'group'; else singleJob">
+            <tr [class.latest-job]="row.group.groupId === latestGroupId" class="group-row">
+              <td class="num text-nowrap">
+                <button (click)="toggle(row.group)" [attr.aria-expanded]="isExpanded(row.group)"
+                        [attr.aria-label]="(isExpanded(row.group) ? 'Hide' : 'Show') + ' the jobs of run ' + row.group.groupId"
+                        class="btn btn-sm tree-toggle group-toggle" type="button">
+                  <i [class.bi-chevron-down]="isExpanded(row.group)" [class.bi-chevron-right]="!isExpanded(row.group)"
+                     aria-hidden="true" class="bi"></i>
+                </button>
+                Run {{ row.group.groupId }}
+              </td>
+              <td>{{ groupAccountsLabel(row.group) }}</td>
+              <td class="text-nowrap">{{ groupPeriodLabel(row.group) }}</td>
+              <td class="text-nowrap">{{ row.group.startDate | date:'MM/dd/yyyy' }} – {{ row.group.endDate | date:'MM/dd/yyyy' }}</td>
+              <td class="status-col">
+                <div class="job-progress">
+                  <div [attr.aria-valuenow]="groupPercent(row.group)" aria-label="Jobs finished" aria-valuemax="100"
+                       aria-valuemin="0" class="progress" role="progressbar">
+                    <div [class.bg-danger]="groupHasProblems(row.group)" [style.width.%]="groupPercent(row.group)"
+                         class="progress-bar"></div>
+                  </div>
+                  <span class="text-nowrap">{{ groupCountsLabel(row.group) }}</span>
+                </div>
+              </td>
+              <td class="text-nowrap">{{ row.group.createdAt | date:'MM/dd HH:mm:ss' }}</td>
+              <td class="num"></td>
+              <td class="text-end text-nowrap">
+                <button (click)="cancelGroup(row.group)" *ngIf="isGroupActive(row.group)"
+                        [disabled]="busyGroups.has(row.group.groupId)" class="btn btn-sm btn-outline-secondary cancel-all"
+                        type="button">
+                  <i aria-hidden="true" class="bi bi-x-lg me-1"></i>Cancel all
+                </button>
+              </td>
+            </tr>
+            <ng-container *ngIf="isExpanded(row.group)">
+              <tr *ngIf="!groupJobs.get(row.group.groupId).length" class="group-job">
+                <td colspan="8" class="text-body-secondary">Loading the jobs…</td>
+              </tr>
+              <ng-container *ngFor="let job of groupJobs.get(row.group.groupId); trackBy: trackJob">
+                <ng-container *ngTemplateOutlet="jobRow; context: {$implicit: job, inGroup: true}"></ng-container>
+              </ng-container>
             </ng-container>
-            <div *ngSwitchCase="'RUNNING'" class="job-progress">
-              <div [attr.aria-valuenow]="percent(job)" aria-label="Months done" aria-valuemax="100" aria-valuemin="0"
-                   class="progress" role="progressbar">
-                <div [style.width.%]="percent(job)" class="progress-bar"></div>
-              </div>
-              <span class="text-nowrap">
-                {{ job.cancelRequested ? 'Cancelling after' : 'Running' }}
-                {{ job.currentChunkStart ? monthLabel(job.currentChunkStart) : '' }}
-                · {{ job.chunksDone }}/{{ job.chunksTotal }} months
-              </span>
-            </div>
-            <span *ngSwitchCase="'DONE'" class="badge text-bg-success">Done</span>
-            <ng-container *ngSwitchCase="'FAILED'">
-              <span class="badge text-bg-danger">Failed</span>
-              <div class="job-error">{{ job.errorMessage }}</div>
-            </ng-container>
-            <ng-container *ngSwitchCase="'CANCELLED'">
-              <span class="badge text-bg-secondary">Cancelled</span>
-              <span class="text-body-secondary ms-1">{{ job.chunksDone }}/{{ job.chunksTotal }} months done</span>
-            </ng-container>
-          </td>
-          <td class="text-nowrap">{{ job.createdAt | date:'MM/dd HH:mm:ss' }}</td>
-          <td class="num">{{ duration(job) }}</td>
-          <td class="text-end text-nowrap">
-            <button (click)="cancel(job)" *ngIf="isActive(job) && !job.cancelRequested" [disabled]="busyJobs.has(job.jobId)"
-                    class="btn btn-sm btn-outline-secondary" type="button">
-              <i aria-hidden="true" class="bi bi-x-lg me-1"></i>Cancel
-            </button>
-            <button (click)="retry(job)" *ngIf="job.status === 'FAILED' || job.status === 'CANCELLED'"
-                    [disabled]="busyJobs.has(job.jobId)" [title]="job.lastDoneDate ? 'Carries on after ' + (job.lastDoneDate | date:'MM/dd/yyyy') : 'Runs the whole range again'"
-                    class="btn btn-sm btn-outline-primary" type="button">
-              <i aria-hidden="true" class="bi bi-arrow-clockwise me-1"></i>{{ job.lastDoneDate ? 'Resume' : 'Retry' }}
-            </button>
-          </td>
-        </tr>
+          </ng-container>
+          <ng-template #singleJob>
+            <ng-container *ngTemplateOutlet="jobRow; context: {$implicit: row.job, inGroup: false}"></ng-container>
+          </ng-template>
+        </ng-container>
         </tbody>
       </table>
     </div>
   </div>
 </div>
+
+<ng-template #jobRow let-job let-inGroup="inGroup">
+  <tr [class.group-job]="inGroup" [class.latest-job]="job.jobId === latestJobId">
+    <td class="num">{{ job.jobId }}</td>
+    <td>{{ job.accountName }}</td>
+    <td>{{ periodLabel(job) }}</td>
+    <td class="text-nowrap">{{ job.startDate | date:'MM/dd/yyyy' }} – {{ job.endDate | date:'MM/dd/yyyy' }}</td>
+    <td class="status-col" [ngSwitch]="job.status">
+      <ng-container *ngSwitchCase="'WAITING'">
+        <span [title]="waitsLabel(job)" class="badge waiting-badge">Waiting</span>
+        <span class="text-body-secondary ms-1">{{ waitsLabel(job) }}</span>
+      </ng-container>
+      <ng-container *ngSwitchCase="'QUEUED'">
+        <span class="badge text-bg-secondary">Queued</span>
+        <span *ngIf="job.chunksDone" class="text-body-secondary ms-1">{{ job.chunksDone }}/{{ job.chunksTotal }} months done</span>
+      </ng-container>
+      <div *ngSwitchCase="'RUNNING'" class="job-progress">
+        <div [attr.aria-valuenow]="percent(job)" aria-label="Months done" aria-valuemax="100" aria-valuemin="0"
+             class="progress" role="progressbar">
+          <div [style.width.%]="percent(job)" class="progress-bar"></div>
+        </div>
+        <span class="text-nowrap">
+          {{ job.cancelRequested ? 'Cancelling after' : 'Running' }}
+          {{ job.currentChunkStart ? monthLabel(job.currentChunkStart) : '' }}
+          · {{ job.chunksDone }}/{{ job.chunksTotal }} months
+        </span>
+      </div>
+      <span *ngSwitchCase="'DONE'" class="badge text-bg-success">Done</span>
+      <ng-container *ngSwitchCase="'FAILED'">
+        <span class="badge text-bg-danger">Failed</span>
+        <div class="job-error">{{ job.errorMessage }}</div>
+      </ng-container>
+      <ng-container *ngSwitchCase="'CANCELLED'">
+        <span class="badge text-bg-secondary">Cancelled</span>
+        <span class="text-body-secondary ms-1">{{ job.chunksDone }}/{{ job.chunksTotal }} months done</span>
+        <div *ngIf="job.errorMessage" class="job-note">{{ job.errorMessage }}</div>
+      </ng-container>
+    </td>
+    <td class="text-nowrap">{{ job.createdAt | date:'MM/dd HH:mm:ss' }}</td>
+    <td class="num">{{ duration(job) }}</td>
+    <td class="text-end text-nowrap">
+      <button (click)="cancel(job)" *ngIf="isActive(job) && !job.cancelRequested" [disabled]="busyJobs.has(job.jobId)"
+              class="btn btn-sm btn-outline-secondary" type="button">
+        <i aria-hidden="true" class="bi bi-x-lg me-1"></i>Cancel
+      </button>
+      <button (click)="retry(job)" *ngIf="job.status === 'FAILED' || job.status === 'CANCELLED'"
+              [disabled]="busyJobs.has(job.jobId)" [title]="job.lastDoneDate ? 'Carries on after ' + (job.lastDoneDate | date:'MM/dd/yyyy') : 'Runs the whole range again'"
+              class="btn btn-sm btn-outline-primary" type="button">
+        <i aria-hidden="true" class="bi bi-arrow-clockwise me-1"></i>{{ job.lastDoneDate ? 'Resume' : 'Retry' }}
+      </button>
+    </td>
+  </tr>
+</ng-template>

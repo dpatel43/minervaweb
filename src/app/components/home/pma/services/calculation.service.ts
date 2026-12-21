@@ -6,7 +6,8 @@
  */
 
 import {Injectable} from '@angular/core';
-import {CalculationRequest} from "../data/calculation-request";
+import {CalculationGroupRequest, CalculationRequest} from "../data/calculation-request";
+import {CalculationGroup} from "../data/calculation-group";
 import {CalculationJob} from "../data/calculation-job";
 import {HttpService} from "../../../../services/http.service";
 import {ownErrorHandling} from "../../../../services/api-error";
@@ -31,8 +32,28 @@ export class CalculationService {
     return this.httpService.post(JOBS, request, ownErrorHandling());
   }
 
-  public recentJobs(limit = 20): Observable<CalculationJob[]> {
-    return this.httpService.get(JOBS, new HttpParams().set('limit', limit), ownErrorHandling());
+  /** ungrouped: only the jobs of single-account runs; the groups' jobs come with their group */
+  public recentJobs(limit = 20, ungrouped = false): Observable<CalculationJob[]> {
+    return this.httpService.get(JOBS, new HttpParams().set('limit', limit).set('ungrouped', ungrouped), ownErrorHandling());
+  }
+
+  /** Runs the accounts at once; the answer names the accounts skipped because they already had a run */
+  public submitGroup(request: CalculationGroupRequest): Observable<CalculationGroup> {
+    return this.httpService.post(`${JOBS}/groups`, request, ownErrorHandling());
+  }
+
+  /** The latest groups with their counts by status, without their jobs */
+  public recentGroups(limit = 20): Observable<CalculationGroup[]> {
+    return this.httpService.get(`${JOBS}/groups`, new HttpParams().set('limit', limit), ownErrorHandling());
+  }
+
+  /** A group with its jobs */
+  public group(groupId: number): Observable<CalculationGroup> {
+    return this.httpService.get(`${JOBS}/groups/${groupId}`, undefined, ownErrorHandling());
+  }
+
+  public cancelGroup(groupId: number): Observable<CalculationGroup> {
+    return this.httpService.post(`${JOBS}/groups/${groupId}/cancel`, null, ownErrorHandling());
   }
 
   public cancel(jobId: number): Observable<CalculationJob> {

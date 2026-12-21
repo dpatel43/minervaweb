@@ -7,7 +7,8 @@
 
 import {CalculationPeriod} from "./calculation-request";
 
-export type CalculationJobStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED' | 'CANCELLED';
+/** WAITING: not on the queue yet, it waits for other jobs (waitsForJobIds) to be done */
+export type CalculationJobStatus = 'WAITING' | 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED' | 'CANCELLED';
 
 /** A processor run as a job (backend CalculationJobVO): calculated a calendar month at a time. Times are UTC ISO. */
 export interface CalculationJob {
@@ -28,6 +29,10 @@ export interface CalculationJob {
   attempts: number;
   errorMessage?: string;
   traceId?: string;
+  /** The multi-account run it belongs to, none for a single-account one */
+  groupId?: number;
+  /** The jobs it waits, or waited, for before it could run */
+  waitsForJobIds?: number[];
   createdAt: string;
   startedAt?: string;
   finishedAt?: string;
@@ -35,5 +40,5 @@ export interface CalculationJob {
 }
 
 export function isActive(job: CalculationJob): boolean {
-  return job.status === 'QUEUED' || job.status === 'RUNNING';
+  return job.status === 'WAITING' || job.status === 'QUEUED' || job.status === 'RUNNING';
 }
