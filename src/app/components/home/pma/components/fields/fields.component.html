@@ -60,11 +60,11 @@
         </colgroup>
         <ng-container *ngFor="let c of columns" [matColumnDef]="c.key">
           <th *matHeaderCellDef [attr.title]="c.kind === 'lock' ? 'Shipped with the product' : null" [class.lock-col]="c.kind === 'lock'"
-              [class.num]="c.kind === 'count'" [disabled]="c.kind === 'lock'" mat-header-cell mat-sort-header>
+              [class.num]="c.kind === 'id' || c.kind === 'count'" [disabled]="c.kind === 'lock'" mat-header-cell mat-sort-header>
             <span [class.visually-hidden]="c.kind === 'lock'">{{ c.label }}</span>
           </th>
           <td *matCellDef="let row" [class.code]="c.kind === 'name' || c.kind === 'column'" [class.lock-col]="c.kind === 'lock'"
-              [class.num]="c.kind === 'count'" mat-cell>
+              [class.num]="c.kind === 'id' || c.kind === 'count'" mat-cell>
             <ng-container [ngSwitch]="c.kind">
               <ng-container *ngSwitchCase="'lock'">
                 <i *ngIf="row.system" aria-label="Shipped with the product" class="bi bi-lock-fill" role="img"

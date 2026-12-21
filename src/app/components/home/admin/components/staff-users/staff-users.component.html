@@ -56,6 +56,7 @@
       <table *ngIf="users.length" class="table table-sm table-hover align-middle users-table mb-0">
         <thead>
         <tr>
+          <th class="num id-col">ID</th>
           <th>Name</th>
           <th>User name</th>
           <th>ACL group</th>
@@ -65,6 +66,7 @@
         <tbody>
         <tr (click)="open(user.staffUserId)" (keydown.enter)="open(user.staffUserId)" *ngFor="let user of users; trackBy: trackUser"
             [class.text-body-secondary]="!user.active" class="user-row" tabindex="0">
+          <td class="num id-col">{{ user.staffUserId }}</td>
           <td class="fw-medium">{{ fullName(user) }}</td>
           <td><code>{{ user.userName }}</code></td>
           <td>{{ user.aclGroupName }}</td>

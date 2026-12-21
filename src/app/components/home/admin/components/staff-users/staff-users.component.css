@@ -25,3 +25,11 @@
 .user-row.text-body-secondary td {
   color: var(--app-muted);
 }
+
+/* the record id, for jobs that name a user or group by it */
+.users-table .id-col {
+  width: 1%;
+  white-space: nowrap;
+  padding-left: 12px;
+  padding-right: 16px;
+}

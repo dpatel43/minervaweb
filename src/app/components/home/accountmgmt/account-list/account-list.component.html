@@ -86,8 +86,8 @@
           <col *ngFor="let c of columns" [style.width.px]="c.width">
         </colgroup>
         <ng-container *ngFor="let c of columns" [matColumnDef]="c.key">
-          <th *matHeaderCellDef mat-header-cell mat-sort-header>{{ c.label }}</th>
-          <td *matCellDef="let row" mat-cell>
+          <th *matHeaderCellDef [class.num]="c.kind === 'id'" mat-header-cell mat-sort-header>{{ c.label }}</th>
+          <td *matCellDef="let row" [class.num]="c.kind === 'id'" mat-cell>
             <ng-container [ngSwitch]="c.kind">
               <ng-container *ngSwitchCase="'type'">
                 {{ row.accountTypeName }}
