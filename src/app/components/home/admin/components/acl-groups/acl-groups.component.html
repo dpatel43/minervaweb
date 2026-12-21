@@ -38,6 +38,7 @@
       <table *ngIf="groups.length" class="table table-sm table-hover align-middle users-table mb-0">
         <thead>
         <tr>
+          <th class="num id-col">ID</th>
           <th>Name</th>
           <th>Description</th>
           <th class="num">Staff users</th>
@@ -47,6 +48,7 @@
         <tbody>
         <tr (click)="open(group.aclGroupId)" (keydown.enter)="open(group.aclGroupId)" *ngFor="let group of groups; trackBy: trackGroup"
             [class.text-body-secondary]="!group.active" class="user-row" tabindex="0">
+          <td class="num id-col">{{ group.aclGroupId }}</td>
           <td class="fw-medium text-nowrap">{{ group.name }}
             <span *ngIf="group.systemRecord" class="badge text-bg-light border ms-1" title="Every action, also ones added later; can't be changed">Built in</span>
           </td>

@@ -21,7 +21,7 @@ import {FieldCatalogService} from '../../services/field-catalog.service';
 export interface FieldColumn {
   key: keyof FieldItem;
   label: string;
-  kind: 'lock' | 'name' | 'text' | 'format' | 'column' | 'count';
+  kind: 'lock' | 'id' | 'name' | 'text' | 'format' | 'column' | 'count';
   width: number;
   /** Takes the room left when the table is wider than the columns, so the others keep their set widths */
   fill?: boolean;
@@ -29,6 +29,7 @@ export interface FieldColumn {
 
 export const FIELD_COLUMNS: FieldColumn[] = [
   {key: 'system', label: 'Built in', kind: 'lock', width: 22},
+  {key: 'fieldId', label: 'ID', kind: 'id', width: 60},
   {key: 'name', label: 'Name', kind: 'name', width: 240},
   {key: 'typeName', label: 'Type', kind: 'text', width: 110},
   {key: 'summary', label: 'How it\'s worked out', kind: 'text', width: 420, fill: true},

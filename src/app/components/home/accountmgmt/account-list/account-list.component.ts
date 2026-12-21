@@ -26,12 +26,13 @@ import {AccountService} from '../services/account.service';
 export interface AccountColumn {
   key: keyof AccountRow;
   label: string;
-  kind: 'text' | 'type' | 'status' | 'date' | 'datetime';
+  kind: 'id' | 'text' | 'type' | 'status' | 'date' | 'datetime';
   width: number;
 }
 
 /** Every column is sortable by the API: its key is one of the native query's column aliases */
 export const ACCOUNT_COLUMNS: AccountColumn[] = [
+  {key: 'accountId', label: 'ID', kind: 'id', width: 80},
   {key: 'accountCode', label: 'Code', kind: 'text', width: 130},
   {key: 'accountName', label: 'Name', kind: 'text', width: 240},
   {key: 'accountTypeName', label: 'Type', kind: 'type', width: 130},
