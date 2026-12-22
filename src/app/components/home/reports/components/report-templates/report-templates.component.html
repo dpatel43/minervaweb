@@ -1,0 +1,113 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+
+<div class="report-page">
+  <div class="card filter-bar">
+    <div class="card-body">
+      <div class="row g-2 align-items-start">
+        <div class="col-auto filter-field">
+          <label class="form-label" for="rtText">Name</label>
+          <input (ngModelChange)="text = $event; onSearch()" [ngModel]="text" class="form-control" id="rtText" placeholder="Any template" type="search">
+        </div>
+        <div class="col-auto filter-field-sm">
+          <label class="form-label" for="rtScope">Shown</label>
+          <select (ngModelChange)="onScopeChange($event)" [ngModel]="scope" class="form-select" id="rtScope">
+            <option value="any">All I can open</option>
+            <option value="mine">Mine</option>
+            <option value="shared">Shared with me</option>
+            <option *ngIf="canSeeAllShared" value="allShared">Every shared one</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <app-template-make-pdf (closed)="onMade($event)" *ngIf="make" [template]="make" idPrefix="rtMake"></app-template-make-pdf>
+
+  <div class="card results-card">
+    <div class="card-header results-toolbar table-toolbar">
+      <span class="text-body-secondary row-count">{{ countNote }}</span>
+      <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+      <span *ngIf="note" class="text-body-secondary" role="status">{{ note }}</span>
+      <span *ngIf="error" class="text-danger" role="alert">{{ error }}</span>
+      <div class="table-toolbar-actions">
+        <ng-container *ngIf="pageCount > 1">
+          <button (click)="goTo(page - 1)" [disabled]="page === 0" aria-label="Previous page" class="btn btn-sm btn-outline-secondary" type="button">
+            <i aria-hidden="true" class="bi bi-chevron-left"></i>
+          </button>
+          <span class="text-body-secondary">Page {{ page + 1 }} of {{ pageCount }}</span>
+          <button (click)="goTo(page + 1)" [disabled]="page + 1 >= pageCount" aria-label="Next page" class="btn btn-sm btn-outline-secondary" type="button">
+            <i aria-hidden="true" class="bi bi-chevron-right"></i>
+          </button>
+        </ng-container>
+        <button (click)="reload()" class="btn btn-sm btn-outline-secondary" title="Read the list again" type="button">
+          <i aria-hidden="true" class="bi bi-arrow-clockwise"></i>
+        </button>
+        <button (click)="create.emit()" class="btn btn-sm btn-primary" type="button">
+          <i aria-hidden="true" class="bi bi-plus-lg me-1"></i>New template
+        </button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div *ngIf="loaded && !templates.length && !loading && !error" class="results-empty">{{ emptyNote }}</div>
+      <table *ngIf="templates.length" class="table table-sm table-hover align-middle report-table">
+        <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col">Sections</th>
+          <th scope="col">Account</th>
+          <th scope="col">Dates</th>
+          <th scope="col">Owner</th>
+          <th scope="col">Shared with</th>
+          <th scope="col">Changed</th>
+          <th class="actions" scope="col"><span class="visually-hidden">Actions</span></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr *ngFor="let t of templates; trackBy: trackTemplate">
+          <td class="name-cell">
+            <div class="fw-semibold">{{ t.name }}</div>
+            <div *ngIf="t.description" [title]="t.description" class="text-body-secondary text-truncate description">{{ t.description }}</div>
+          </td>
+          <td class="kinds">{{ kindsText(t.sections) }}</td>
+          <td [class.text-body-secondary]="t.criteria?.accountId == null">{{ accountText(t) }}</td>
+          <td>{{ datesText(t) }}</td>
+          <td>{{ t.mine ? 'Me' : t.ownerName }}</td>
+          <td>{{ sharingText(t) }}</td>
+          <td class="text-nowrap"><span [title]="t.updatedBy ? 'by ' + t.updatedBy : ''">{{ t.updatedAt | date: 'yyyy-MM-dd HH:mm' }}</span></td>
+          <td class="actions text-nowrap">
+            <ng-container *ngIf="deleting?.templateId !== t.templateId; else confirmDeleteTpl">
+              <button (click)="onMake(t)" [attr.aria-label]="'Make a PDF of ' + t.name" class="btn btn-sm btn-outline-primary text-nowrap"
+                      title="Choose the account and dates, then make the PDF and download it" type="button">
+                <i aria-hidden="true" class="bi bi-file-earmark-pdf me-1"></i>Make PDF…
+              </button>
+              <div class="dropdown d-inline-block">
+                <button [attr.aria-label]="'More for ' + t.name" aria-expanded="false" class="btn btn-sm btn-link row-menu" data-bs-popper-config='{"strategy":"fixed"}'
+                        data-bs-toggle="dropdown" type="button">
+                  <i aria-hidden="true" class="bi bi-three-dots"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                  <li><button (click)="edit.emit(t.templateId!)" class="dropdown-item" type="button">
+                    <i [class]="'bi me-2 ' + (canEdit(t) ? 'bi-pencil' : 'bi-eye')" aria-hidden="true"></i>{{ canEdit(t) ? 'Edit' : 'Open' }}</button></li>
+                  <li><button (click)="onCopy(t)" class="dropdown-item" type="button"><i aria-hidden="true" class="bi bi-files me-2"></i>{{ t.mine ? 'Copy' : 'Copy to mine' }}</button></li>
+                  <li *ngIf="canEdit(t)"><button (click)="deleting = t" class="dropdown-item text-danger" type="button"><i aria-hidden="true" class="bi bi-trash me-2"></i>Delete</button></li>
+                </ul>
+              </div>
+            </ng-container>
+            <ng-template #confirmDeleteTpl>
+              <span class="me-2">Delete{{ t.mine ? '' : ' ' + t.ownerName + '’s template' }}?</span>
+              <button (click)="confirmDelete()" class="btn btn-sm btn-danger" type="button">Delete</button>
+              <button (click)="deleting = null" class="btn btn-sm btn-link" type="button">Keep</button>
+            </ng-template>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

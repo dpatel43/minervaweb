@@ -17,11 +17,14 @@ import {ReportBuilderComponent} from './components/report-builder/report-builder
 import {ReportPreviewComponent} from './components/report-preview/report-preview.component';
 import {ReportDocumentsComponent} from './components/report-documents/report-documents.component';
 import {ReportBrandingComponent} from './components/report-branding/report-branding.component';
+import {ReportTemplatesComponent} from './components/report-templates/report-templates.component';
+import {ReportTemplateEditorComponent} from './components/report-template-editor/report-template-editor.component';
+import {TemplateMakePdfComponent} from './components/template-make-pdf/template-make-pdf.component';
 
-/** Reports: the saved reports of every type, the report builder, and Run (custom reports phase 2) */
+/** Reports: the saved reports of every type, the report builder, Run, documents and document templates (custom reports) */
 @NgModule({
   declarations: [ReportsComponent, ReportsWorkspaceComponent, ReportListComponent, ReportBuilderComponent, ReportPreviewComponent,
-    ReportDocumentsComponent, ReportBrandingComponent],
+    ReportDocumentsComponent, ReportBrandingComponent, ReportTemplatesComponent, ReportTemplateEditorComponent, TemplateMakePdfComponent],
   imports: [
     MineraCommonModule,
     HomeModule,

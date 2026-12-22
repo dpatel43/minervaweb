@@ -24,8 +24,10 @@ export interface ReportDocumentRequest {
 export interface ReportDocument {
   documentId: number;
   reportId?: number;
+  /** Set on a pack made from a template; its reportType is then TEMPLATE */
+  templateId?: number;
   reportName: string;
-  reportType: ReportType;
+  reportType: ReportType | 'TEMPLATE';
   format: DocumentFormat;
   accountId: number;
   accountCode?: string;
