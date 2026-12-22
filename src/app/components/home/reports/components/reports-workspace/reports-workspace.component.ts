@@ -13,19 +13,24 @@ import {ReportListComponent} from '../report-list/report-list.component';
 
 export const EDIT_SHARED_REPORTS = 'EDIT_SHARED_REPORTS';
 
-const SECTIONS: SectionLink<ReportScope>[] = [
+/** The lists of reports, and the documents made from them */
+export type WorkspaceSection = ReportScope | 'documents';
+
+const SECTIONS: SectionLink<WorkspaceSection>[] = [
   {section: 'mine', name: 'My reports', icon: 'bi-person', title: 'The reports you saved'},
   {section: 'shared', name: 'Shared with me', icon: 'bi-people', title: "Others' reports shared with everyone or your ACL group"},
   {section: 'allShared', name: 'All shared', icon: 'bi-shield-check',
-    title: 'Every report shared with everyone or any group: yours to change or delete'}
+    title: 'Every report shared with everyone or any group: yours to change or delete'},
+  {section: 'documents', name: 'Documents', icon: 'bi-file-earmark-text', title: 'The PDF and Excel files made from reports'}
 ];
 
 export const RAIL_COLLAPSED_KEY = 'reportsWorkspace.railCollapsed';
 
 /**
  * Reports > Reports: the saved reports of every type in a rail of sections (My reports, Shared with me, and for users
- * who may edit shared reports All shared), each a list created on its first visit and kept while another shows. New and
- * Edit open the builder in place of the lists; Back returns to them, reloaded.
+ * who may edit shared reports All shared), each a list created on its first visit and kept while another shows, then
+ * Documents, the PDF and Excel files made from them. New and Edit open the builder in place of the lists; Back returns
+ * to them, reloaded.
  */
 @Component({
   selector: 'app-reports-workspace',
@@ -37,9 +42,9 @@ export class ReportsWorkspaceComponent implements OnInit {
   @ViewChildren(ReportListComponent) private lists!: QueryList<ReportListComponent>;
 
   readonly railCollapsedKey = RAIL_COLLAPSED_KEY;
-  sections: SectionLink<ReportScope>[] = SECTIONS.filter(s => s.section !== 'allShared');
-  section: ReportScope = 'mine';
-  readonly opened = new Set<ReportScope>(['mine']);
+  sections: SectionLink<WorkspaceSection>[] = SECTIONS.filter(s => s.section !== 'allShared');
+  section: WorkspaceSection = 'mine';
+  readonly opened = new Set<WorkspaceSection>(['mine']);
   /** The builder: undefined = the lists show, null = a new report, a number = that report */
   building: number | null | undefined = undefined;
 
@@ -50,7 +55,7 @@ export class ReportsWorkspaceComponent implements OnInit {
     this.access.can$(EDIT_SHARED_REPORTS).subscribe(can => this.sections = can ? SECTIONS : SECTIONS.filter(s => s.section !== 'allShared'));
   }
 
-  show(section: ReportScope): void {
+  show(section: WorkspaceSection): void {
     this.opened.add(section);
     this.section = section;
   }

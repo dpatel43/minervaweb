@@ -15,12 +15,14 @@ import {ReportViewService} from '../../../pma/services/report-view.service';
 import {ReportLinkService} from '../../../../../services/report-link.service';
 import {ReportDefinition} from '../../../pma/data/report-views/report-view';
 import {ReportListComponent} from './report-list.component';
+import {ReportDocumentService} from '../../services/report-document.service';
 
 describe('ReportListComponent', () => {
   let fixture: ComponentFixture<ReportListComponent>;
   let component: ReportListComponent;
   let views: jasmine.SpyObj<ReportViewService>;
   let links: jasmine.SpyObj<ReportLinkService>;
+  let documents: jasmine.SpyObj<ReportDocumentService>;
 
   const report = (extra: Partial<ReportDefinition> = {}): ReportDefinition => ({
     reportId: 7, version: 0, name: 'Monthly returns', reportType: 'HISTORY', visibility: 'PRIVATE', mine: true,
@@ -32,12 +34,14 @@ describe('ReportListComponent', () => {
   beforeEach(async () => {
     views = jasmine.createSpyObj<ReportViewService>('ReportViewService', ['findReports', 'copy', 'delete']);
     links = jasmine.createSpyObj<ReportLinkService>('ReportLinkService', ['open']);
+    documents = jasmine.createSpyObj<ReportDocumentService>('ReportDocumentService', ['createAndDownload']);
+    documents.createAndDownload.and.returnValue(of({documentId: 100001, fileName: 'Monthly returns - GROWTH - 2026-11-30.pdf'} as any));
     views.findReports.and.returnValue(of({content: [report()], totalElements: 1} as any));
     await TestBed.configureTestingModule({
       declarations: [ReportListComponent],
       imports: [MineraCommonModule, HomeModule],
       providers: [...apiTestingProviders, provideRouter([]), {provide: ReportViewService, useValue: views},
-        {provide: ReportLinkService, useValue: links}]
+        {provide: ReportLinkService, useValue: links}, {provide: ReportDocumentService, useValue: documents}]
     }).compileComponents();
     fixture = TestBed.createComponent(ReportListComponent);
     component = fixture.componentInstance;
@@ -58,6 +62,31 @@ describe('ReportListComponent', () => {
     component.onRun(report());
     expect(links.open).toHaveBeenCalledWith(jasmine.objectContaining({reportId: 7}));
     expect(component.run).toBeNull();
+  });
+
+  it('makes a complete report into a PDF straight away and says so', () => {
+    component.onDocument(report(), 'PDF');
+    expect(documents.createAndDownload).toHaveBeenCalledWith(7, {format: 'PDF'});
+    expect(component.note).toBe('Made Monthly returns - GROWTH - 2026-11-30.pdf. Documents lists it too.');
+    expect(component.making).toBeNull();
+    expect(links.open).not.toHaveBeenCalled();
+  });
+
+  it('asks for the run-time account before an Excel file, and the dialog can switch to Run', () => {
+    const atRunTime = report({criteria: {profileId: 3, resolvedStartDate: '2026-01-01', resolvedEndDate: '2026-11-30'}});
+    component.onDocument(atRunTime, 'XLSX');
+    expect(documents.createAndDownload).not.toHaveBeenCalled();
+    expect(component.run?.action).toBe('XLSX');
+    component.run!.account = {id: 100010, displayValue: 'Growth'};
+    component.confirmRun();
+    expect(documents.createAndDownload).toHaveBeenCalledWith(7, {format: 'XLSX', accountId: 100010, benchmarkId: undefined,
+      startDate: '2026-01-01', endDate: '2026-11-30'});
+
+    component.onDocument(atRunTime, 'PDF');
+    component.run!.account = {id: 100010, displayValue: 'Growth'};
+    component.confirmRun('open');
+    expect(links.open).toHaveBeenCalledWith(jasmine.objectContaining({criteria: jasmine.objectContaining({accountId: 100010})}));
+    expect(documents.createAndDownload).toHaveBeenCalledTimes(1);
   });
 
   it('asks for what a report leaves to run time, then opens it with that filled in', () => {

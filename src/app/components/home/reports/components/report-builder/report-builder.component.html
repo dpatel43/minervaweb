@@ -21,6 +21,16 @@
               class="btn btn-sm btn-outline-primary" type="button">
         <i aria-hidden="true" class="bi bi-play-fill me-1"></i>Run
       </button>
+      <button (click)="makeDocument('PDF')" [disabled]="isNew || dirty || !!making" [title]="isNew || dirty ? 'Save the report first' : 'Make a PDF and download it'"
+              class="btn btn-sm btn-outline-primary" type="button">
+        <span *ngIf="making === 'PDF'; else pdfIcon" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>
+        <ng-template #pdfIcon><i aria-hidden="true" class="bi bi-file-earmark-pdf me-1"></i></ng-template>PDF
+      </button>
+      <button (click)="makeDocument('XLSX')" [disabled]="isNew || dirty || !!making" [title]="isNew || dirty ? 'Save the report first' : 'Make an Excel file and download it'"
+              class="btn btn-sm btn-outline-primary" type="button">
+        <span *ngIf="making === 'XLSX'; else xlsxIcon" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>
+        <ng-template #xlsxIcon><i aria-hidden="true" class="bi bi-file-earmark-spreadsheet me-1"></i></ng-template>Excel
+      </button>
       <button (click)="save()" [disabled]="saving || loading" class="btn btn-sm btn-primary" type="button">
         <span *ngIf="saving" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>Save
       </button>

@@ -15,10 +15,13 @@ import {ReportsWorkspaceComponent} from './components/reports-workspace/reports-
 import {ReportListComponent} from './components/report-list/report-list.component';
 import {ReportBuilderComponent} from './components/report-builder/report-builder.component';
 import {ReportPreviewComponent} from './components/report-preview/report-preview.component';
+import {ReportDocumentsComponent} from './components/report-documents/report-documents.component';
+import {ReportBrandingComponent} from './components/report-branding/report-branding.component';
 
 /** Reports: the saved reports of every type, the report builder, and Run (custom reports phase 2) */
 @NgModule({
-  declarations: [ReportsComponent, ReportsWorkspaceComponent, ReportListComponent, ReportBuilderComponent, ReportPreviewComponent],
+  declarations: [ReportsComponent, ReportsWorkspaceComponent, ReportListComponent, ReportBuilderComponent, ReportPreviewComponent,
+    ReportDocumentsComponent, ReportBrandingComponent],
   imports: [
     MineraCommonModule,
     HomeModule,

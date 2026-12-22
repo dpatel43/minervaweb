@@ -1,0 +1,103 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+
+<div class="report-page">
+  <div class="card filter-bar">
+    <div class="card-body">
+      <div class="row g-2 align-items-end">
+        <div class="col-auto filter-field">
+          <label class="form-label" for="rdText">Name</label>
+          <input (ngModelChange)="text = $event; onSearch()" [ngModel]="text" class="form-control" id="rdText"
+                 placeholder="Report or file name" type="search">
+        </div>
+        <div class="col-auto filter-field-sm">
+          <label class="form-label" for="rdFormat">Format</label>
+          <select (ngModelChange)="format = $event; onFilterChange()" [ngModel]="format" class="form-select" id="rdFormat">
+            <option value="">Any</option>
+            <option *ngFor="let f of formats" [value]="f">{{ formatLabels[f] }}</option>
+          </select>
+        </div>
+        <div class="col-auto">
+          <div class="form-check form-switch mb-1">
+            <input (ngModelChange)="mine = $event; onFilterChange()" [ngModel]="mine" class="form-check-input" id="rdMine" role="switch" type="checkbox">
+            <label class="form-check-label" for="rdMine">Made by me</label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card results-card">
+    <div class="card-header results-toolbar table-toolbar">
+      <span class="text-body-secondary row-count">{{ countNote }}</span>
+      <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+      <span *ngIf="error" class="text-danger" role="alert">{{ error }}</span>
+      <div class="table-toolbar-actions">
+        <ng-container *ngIf="pageCount > 1">
+          <button (click)="goTo(page - 1)" [disabled]="page === 0" aria-label="Previous page" class="btn btn-sm btn-outline-secondary" type="button">
+            <i aria-hidden="true" class="bi bi-chevron-left"></i>
+          </button>
+          <span class="text-body-secondary">Page {{ page + 1 }} of {{ pageCount }}</span>
+          <button (click)="goTo(page + 1)" [disabled]="page + 1 >= pageCount" aria-label="Next page" class="btn btn-sm btn-outline-secondary" type="button">
+            <i aria-hidden="true" class="bi bi-chevron-right"></i>
+          </button>
+        </ng-container>
+        <button (click)="reload()" class="btn btn-sm btn-outline-secondary" title="Read the list again" type="button">
+          <i aria-hidden="true" class="bi bi-arrow-clockwise"></i>
+        </button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div *ngIf="loaded && !documents.length && !loading && !error" class="results-empty">{{ emptyNote }}</div>
+      <table *ngIf="documents.length" class="table table-sm table-hover align-middle document-table">
+        <thead>
+        <tr>
+          <th scope="col">Report</th>
+          <th scope="col">Format</th>
+          <th scope="col">Account</th>
+          <th scope="col">Benchmark</th>
+          <th scope="col">Profile</th>
+          <th scope="col">Dates</th>
+          <th scope="col">Period</th>
+          <th class="num" scope="col">Rows</th>
+          <th class="num" scope="col">Size</th>
+          <th scope="col">Made by</th>
+          <th scope="col">Made</th>
+          <th class="actions" scope="col"><span class="visually-hidden">Download</span></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr *ngFor="let d of documents; trackBy: trackDocument">
+          <td class="name-cell">
+            <div class="fw-semibold">{{ d.reportName }}</div>
+            <div class="text-body-secondary text-truncate file-name" [title]="d.fileName">{{ d.fileName }}</div>
+          </td>
+          <td><span [class]="'format-badge format-' + d.format">{{ formatLabels[d.format] }}</span>
+            <span class="text-body-secondary ms-1">{{ typeLabels[d.reportType] }}</span></td>
+          <td>{{ accountText(d) }}</td>
+          <td>{{ benchmarkText(d) }}</td>
+          <td>{{ d.profileName }}</td>
+          <td class="text-nowrap">{{ datesText(d) }}</td>
+          <td>{{ periodText(d) }}</td>
+          <td class="num">{{ d.rowCount | number }}</td>
+          <td class="num text-nowrap">{{ sizeText(d) }}</td>
+          <td>{{ d.mine ? 'Me' : d.createdByName }}</td>
+          <td class="text-nowrap">{{ d.createdAt | date: 'yyyy-MM-dd HH:mm' }}</td>
+          <td class="actions">
+            <button (click)="download(d)" [attr.aria-label]="'Download ' + d.fileName" [disabled]="downloading === d.documentId"
+                    class="btn btn-sm btn-outline-primary text-nowrap" title="Download it as it was made" type="button">
+              <span *ngIf="downloading === d.documentId; else icon" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>
+              <ng-template #icon><i aria-hidden="true" class="bi bi-download me-1"></i></ng-template>Download
+            </button>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

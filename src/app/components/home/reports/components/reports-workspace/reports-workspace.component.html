@@ -17,5 +17,6 @@
                      scope="shared"></app-report-list>
     <app-report-list (create)="openBuilder(null)" (edit)="openBuilder($event)" *ngIf="opened.has('allShared')"
                      [hidden]="section !== 'allShared'" scope="allShared"></app-report-list>
+    <app-report-documents *ngIf="opened.has('documents')" [hidden]="section !== 'documents'"></app-report-documents>
   </div>
 </div>

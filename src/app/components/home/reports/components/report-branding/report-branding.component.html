@@ -1,0 +1,114 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+
+<div class="branding-page">
+  <div class="detail-toolbar">
+    <span class="detail-title">Branding of report documents</span>
+    <span *ngIf="dirty" class="badge text-bg-secondary">Not saved</span>
+    <span *ngIf="saved && !dirty" class="text-success small" role="status"><i aria-hidden="true" class="bi bi-check-lg"></i> Saved. New documents use it.</span>
+    <span *ngIf="error" class="text-danger small" role="alert">{{ error }}</span>
+    <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+    <div class="ms-auto d-flex gap-2">
+      <button (click)="load()" [disabled]="loading || saving" class="btn btn-sm btn-outline-secondary" title="Read it again, dropping changes" type="button">
+        <i aria-hidden="true" class="bi bi-arrow-clockwise"></i>
+      </button>
+      <button (click)="save()" [disabled]="!branding || saving || !dirty" class="btn btn-sm btn-primary" type="button">
+        <span *ngIf="saving" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>Save
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="loadError" class="alert alert-danger py-2" role="alert">{{ loadError }}</div>
+
+  <div *ngIf="branding as b" class="branding-body">
+    <section class="card">
+      <div class="card-header">Firm</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-12 col-lg-6">
+            <label class="form-label required" for="rbFirm">Firm name</label>
+            <input (ngModelChange)="b.firmName = $event; changed()" [ngModel]="b.firmName" class="form-control" id="rbFirm" maxlength="200">
+            <div class="form-text">Beside the logo, or in its place when there is none, and in each page's header.</div>
+          </div>
+          <div class="col-12 col-lg-6">
+            <span class="form-label d-block">Logo</span>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <div class="logo-box">
+                <img *ngIf="logoUrl; else noLogo" [src]="logoUrl" alt="The logo">
+                <ng-template #noLogo><span class="text-body-secondary">No logo</span></ng-template>
+              </div>
+              <label class="btn btn-sm btn-outline-primary mb-0" for="rbLogo"><i aria-hidden="true" class="bi bi-upload me-1"></i>Choose…</label>
+              <input #logoInput (change)="onLogoPicked(logoInput)" accept="image/png,image/jpeg" class="visually-hidden" id="rbLogo" type="file">
+              <button (click)="removeLogo()" *ngIf="logoUrl" class="btn btn-sm btn-link text-danger" type="button">Remove</button>
+            </div>
+            <div class="form-text">PNG or JPEG, at most 512 KB. It shows 30 points high, about 1 cm.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">Look</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-12 col-lg-6">
+            <label class="form-label required" for="rbColor">Colour</label>
+            <div class="d-flex gap-2 align-items-center">
+              <input (ngModelChange)="b.primaryColor = $event; changed()" [ngModel]="pickerColor" aria-label="Pick the colour" class="form-control form-control-color"
+                     type="color">
+              <input (ngModelChange)="b.primaryColor = $event; changed()" [class.is-invalid]="!!colorProblem" [ngModel]="b.primaryColor"
+                     class="form-control color-text" id="rbColor" maxlength="7">
+            </div>
+            <div *ngIf="colorProblem; else colorHelp" class="small field-error">{{ colorProblem }}</div>
+            <ng-template #colorHelp><div class="form-text">The title, the rules and the tables’ group headers.</div></ng-template>
+          </div>
+          <div class="col-12 col-lg-6">
+            <label class="form-label required" for="rbPage">Page size</label>
+            <select (ngModelChange)="b.pageSize = $event; changed()" [ngModel]="b.pageSize" class="form-select page-select" id="rbPage">
+              <option value="LETTER">US Letter</option>
+              <option value="A4">A4</option>
+            </select>
+            <div class="form-text">Summary prints portrait; History, Attribution and wide reports landscape.</div>
+          </div>
+        </div>
+
+        <div aria-label="How a PDF's first page starts" class="sketch mt-3" role="img">
+          <div [style.border-bottom-color]="pickerColor" class="sketch-masthead">
+            <img *ngIf="logoUrl; else sketchFirm" [src]="logoUrl" alt="" class="sketch-logo">
+            <ng-template #sketchFirm><strong [style.color]="pickerColor">{{ b.firmName }}</strong></ng-template>
+            <span *ngIf="logoUrl" class="text-body-secondary ms-auto">{{ b.firmName }}</span>
+          </div>
+          <div [style.color]="pickerColor" class="sketch-title">Growth monthly by country</div>
+          <div class="sketch-band" [style.background]="pickerColor"><span>Portfolio</span><span>Benchmark</span></div>
+          <div class="sketch-footer text-body-secondary">{{ b.footerText }}<span class="ms-auto">Page 1 of 3</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">Footer and disclaimer</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label" for="rbFooter">Footer</label>
+            <input (ngModelChange)="b.footerText = $event; changed()" [ngModel]="b.footerText" class="form-control" id="rbFooter" maxlength="500">
+            <div class="form-text">At the foot of every page, with when the document was made and the page number.</div>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="rbDisclaimer">Disclaimer</label>
+            <textarea (ngModelChange)="b.disclaimer = $event; changed()" [ngModel]="b.disclaimer" class="form-control" id="rbDisclaimer" maxlength="4000"
+                      rows="5"></textarea>
+            <div class="form-text">After the table, in small print; in Excel, below the table. {{ (b.disclaimer?.length ?? 0) | number }} of 4,000 characters.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div *ngIf="b.updatedAt" class="text-body-secondary small">Last saved {{ b.updatedAt | date: 'yyyy-MM-dd HH:mm' }}{{ b.updatedByName ? ' by ' + b.updatedByName : '' }}.</div>
+  </div>
+</div>
