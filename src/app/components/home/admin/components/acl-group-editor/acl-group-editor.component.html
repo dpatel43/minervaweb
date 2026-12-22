@@ -9,7 +9,6 @@
   <div class="detail-toolbar">
     <button (click)="goBack()" class="btn btn-sm btn-outline-secondary" type="button"><i aria-hidden="true" class="bi bi-arrow-left me-1"></i>ACL groups</button>
     <span class="detail-title">{{ title }}</span>
-    <span *ngIf="group && !isNew" class="text-body-secondary small record-id">ID {{ group.aclGroupId }}</span>
     <span *ngIf="locked" class="badge text-bg-light border">Built in</span>
     <span *ngIf="group && !isNew && !group.active" class="badge text-bg-secondary">Inactive</span>
     <span *ngIf="group && !locked && !canEdit" class="text-body-secondary small">· view only: your ACL group may not change ACL groups</span>
@@ -34,13 +33,18 @@
       <div class="card-header">Group</div>
       <div class="card-body">
         <div class="row g-3">
+          <div class="col-6 col-md-1">
+            <label class="form-label" for="agRecordId">ID</label>
+            <input [value]="isNew ? '' : group.aclGroupId" class="form-control form-control-sm readonly-value" id="agRecordId" readonly
+                   title="Set when the record is first saved; jobs can name the record by it">
+          </div>
           <div class="col-12 col-md-4">
             <label class="form-label" for="agEditName">Name <span *ngIf="!readOnly" class="text-danger">*</span></label>
             <input (ngModelChange)="changed()" [(ngModel)]="group.name" [class.is-invalid]="nameError" [maxlength]="nameMax" [readonly]="readOnly"
                    [class.readonly-value]="readOnly" class="form-control form-control-sm" id="agEditName">
             <div class="invalid-feedback">{{ nameError }}</div>
           </div>
-          <div class="col-12 col-md-5">
+          <div class="col-12 col-md-4">
             <label class="form-label" for="agEditDescription">Description</label>
             <input (ngModelChange)="changed()" [(ngModel)]="group.description" [maxlength]="descriptionMax" [readonly]="readOnly"
                    [class.readonly-value]="readOnly" class="form-control form-control-sm" id="agEditDescription">

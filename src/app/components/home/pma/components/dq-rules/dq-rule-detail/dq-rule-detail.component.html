@@ -36,7 +36,12 @@
       <div class="card-header">Rule</div>
       <div class="card-body">
         <div class="row g-3">
-          <div class="col-12 col-md-5">
+          <div class="col-6 col-md-1">
+            <label class="form-label" for="dqRuleRecordId">ID</label>
+            <input [value]="isNew ? '' : rule?.ruleId" class="form-control readonly-value" id="dqRuleRecordId" readonly
+                   title="Set when the record is first saved; jobs can name the record by it">
+          </div>
+          <div class="col-12 col-md-4">
             <label class="form-label required" for="dqRuleName">Name</label>
             <input [class.is-invalid]="check.invalid('name')" [maxlength]="nameMaxLength" autocomplete="off" class="form-control"
                    formControlName="name" id="dqRuleName">
@@ -127,11 +132,10 @@
       </div>
     </div>
 
-    <div *ngIf="rule" class="text-body-secondary small record-note">
-      ID {{ rule.ruleId }}
-      <ng-container *ngIf="rule.createdAt"> · Created {{ rule.createdAt | date: 'MM/dd/yyyy HH:mm' }}<ng-container
+    <div *ngIf="rule?.createdAt || rule?.updatedAt" class="text-body-secondary small record-note">
+      <ng-container *ngIf="rule.createdAt">Created {{ rule.createdAt | date: 'MM/dd/yyyy HH:mm' }}<ng-container
         *ngIf="rule.createdBy"> by {{ rule.createdBy }}</ng-container></ng-container>
-      <ng-container *ngIf="rule.updatedAt"> · Last changed {{ rule.updatedAt | date: 'MM/dd/yyyy HH:mm' }}<ng-container
+      <ng-container *ngIf="rule.updatedAt"><ng-container *ngIf="rule.createdAt"> · </ng-container>Last changed {{ rule.updatedAt | date: 'MM/dd/yyyy HH:mm' }}<ng-container
         *ngIf="rule.updatedBy"> by {{ rule.updatedBy }}</ng-container></ng-container>
     </div>
   </form>

@@ -85,7 +85,9 @@ describe('SecurityDetailComponent', () => {
     expect(component.form.get('ticker')!.disabled).toBeTrue();
     expect(component.form.value.country).toEqual({id: 1, displayValue: 'United States Of America'});
     expect(component.form.value.sectorCode).toBe('45');
-    expect(fixture.nativeElement.textContent).toContain('ID 103537');
+    const id: HTMLInputElement = fixture.nativeElement.querySelector('#securityRecordId');
+    expect(id.value).toBe('103537');
+    expect(id.readOnly).toBeTrue();
   });
 
   it('does not save until the fields are valid, and says why', () => {

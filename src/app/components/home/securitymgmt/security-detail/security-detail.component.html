@@ -32,6 +32,11 @@
       <div class="card-header">Security</div>
       <div class="card-body">
         <div class="row g-3">
+          <div class="col-6 col-md-1">
+            <label class="form-label" for="securityRecordId">ID</label>
+            <input [value]="isNew ? '' : security?.securityId" class="form-control readonly-value" id="securityRecordId" readonly
+                   title="Set when the record is first saved; jobs can name the record by it">
+          </div>
           <div class="col-12 col-md-3">
             <label class="form-label required" for="ticker">Ticker</label>
             <input (input)="onTickerInput($event)" [class.is-invalid]="check.invalid('ticker')" autocomplete="off"
@@ -40,7 +45,7 @@
             <div *ngIf="check.error('ticker') as message" class="small field-error" role="alert">{{ message }}</div>
             <div *ngIf="!isNew" class="form-text">Set when the security is created; feeds find the security by it.</div>
           </div>
-          <div class="col-12 col-md-5">
+          <div class="col-12 col-md-4">
             <label class="form-label required" for="securityName">Name</label>
             <input [class.is-invalid]="check.invalid('securityName')" [maxlength]="nameMaxLength" autocomplete="off"
                    class="form-control" formControlName="securityName" id="securityName">
@@ -188,10 +193,9 @@
       </div>
     </div>
 
-    <div *ngIf="security" class="text-body-secondary small record-note">
-      ID {{ security.securityId }}
-      <ng-container *ngIf="security.createDate"> · Created {{ security.createDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
-      <ng-container *ngIf="security.lastModifiedDate"> · Last modified {{ security.lastModifiedDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
+    <div *ngIf="security?.createDate || security?.lastModifiedDate" class="text-body-secondary small record-note">
+      <ng-container *ngIf="security.createDate">Created {{ security.createDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
+      <ng-container *ngIf="security.lastModifiedDate"><ng-container *ngIf="security.createDate"> · </ng-container>Last modified {{ security.lastModifiedDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
     </div>
   </form>
 </div>

@@ -42,6 +42,11 @@
             <div class="card-header">Account</div>
             <div class="card-body">
               <div class="row g-3">
+                <div class="col-6 col-md-1">
+                  <label class="form-label" for="accountRecordId">ID</label>
+                  <input [value]="isNew ? '' : account?.accountId" class="form-control readonly-value" id="accountRecordId" readonly
+                         title="Set when the record is first saved; jobs can name the record by it">
+                </div>
                 <div class="col-12 col-md-3">
                   <label class="form-label required" for="accountCode">Code</label>
                   <input (input)="onCodeInput($event)" [class.is-invalid]="check.invalid('accountCode')" autocomplete="off"
@@ -177,10 +182,9 @@
               </div>
             </div>
 
-            <div *ngIf="account" class="text-body-secondary small record-note">
-              ID {{ account.accountId }}
-              <ng-container *ngIf="account.createDate"> · Created {{ account.createDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
-              <ng-container *ngIf="account.lastModifiedDate"> · Last modified {{ account.lastModifiedDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
+            <div *ngIf="account?.createDate || account?.lastModifiedDate" class="text-body-secondary small record-note">
+              <ng-container *ngIf="account.createDate">Created {{ account.createDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
+              <ng-container *ngIf="account.lastModifiedDate"><ng-container *ngIf="account.createDate"> · </ng-container>Last modified {{ account.lastModifiedDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
             </div>
           </div>
 
