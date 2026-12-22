@@ -69,13 +69,15 @@
 
   <aside *ngIf="dataSource && selectedRow" aria-label="Charts for the selected row" class="card charts-card">
     <app-pma-return-charts (periodChange)="chartPeriod = $event" [parent]="selectedParent"
-                           [period]="chartPeriod" [periods]="periods"
+                           [period]="chartPeriod" [periods]="shownPeriods"
                            [row]="selectedRow" [valueFormat]="percentDigits" [field]="returnField"
                            [returnLabel]="returnType === 'total' ? '' : returnLabel"></app-pma-return-charts>
   </aside>
 
   <div class="card results-card with-charts">
-    <div *ngIf="dataSource" class="card-header results-toolbar table-toolbar">
+    <div class="card-header results-toolbar table-toolbar">
+      <!-- Views and columns before the first Retrieve too: opening a saved view fills in the form -->
+      <ng-container *ngIf="dataSource">
       <span class="text-body-secondary">
         <ng-container *ngIf="hasFilters || hidingRows; else allRows">{{ visibleRows }} of {{ totalRows }} rows</ng-container>
         <ng-template #allRows>{{ totalRows }} rows</ng-template>
@@ -84,42 +86,52 @@
         Clear filters
       </button>
       <span *ngIf="exportError" class="text-danger" role="alert">{{ exportError }}</span>
+      </ng-container>
       <div class="table-toolbar-actions">
-        <button (click)="toggleRowKind('categories')" [attr.aria-pressed]="!hiddenRows.categories"
-                [class.active]="!hiddenRows.categories" [disabled]="!rowsPresent.categories"
-                [title]="!rowsPresent.categories ? 'No category rows retrieved (clear Filter categories and Retrieve)' : hiddenRows.categories ? 'Show category rows' : 'Hide category rows'"
-                aria-label="Category rows" class="btn btn-sm toolbar-icon-btn row-kind-toggle" type="button">
-          <i aria-hidden="true" class="bi bi-diagram-3"></i>
-        </button>
-        <button (click)="toggleRowKind('securities')" [attr.aria-pressed]="!hiddenRows.securities"
-                [class.active]="!hiddenRows.securities" [disabled]="!rowsPresent.securities"
-                [title]="!rowsPresent.securities ? 'No security rows retrieved (clear Filter securities and Retrieve)' : hiddenRows.securities ? 'Show security rows' : 'Hide security rows'"
-                aria-label="Security rows" class="btn btn-sm toolbar-icon-btn row-kind-toggle" type="button">
-          <i aria-hidden="true" class="bi bi-card-list"></i>
-        </button>
+        <app-report-views-menu (open)="onOpenView($event)" [capture]="captureView" reportType="SUMMARY"
+                               storageKey="minerva.pmaExport"></app-report-views-menu>
         <span aria-hidden="true" class="toolbar-divider"></span>
-        <button (click)="toggleFilters()" *ngIf="columnFiltersEnabled" [attr.aria-pressed]="filtersVisible"
-                [attr.aria-label]="'Column filters' + (hasFilters ? ', ' + activeFilterCount + ' active' : '')"
-                [class.active]="filtersVisible"
-                [title]="filtersVisible ? 'Hide column filters (clears them)' : 'Show column filters. Numbers: >0, <=-0.01, <>0, 0.01..0.05, or text to match.'"
-                class="btn btn-sm toolbar-icon-btn filter-toggle" type="button">
-          <i [class.bi-funnel-fill]="hasFilters" [class.bi-funnel]="!hasFilters" aria-hidden="true" class="bi"></i>
-          <span *ngIf="hasFilters" aria-hidden="true" class="filter-count">{{ activeFilterCount }}</span>
-        </button>
-        <span aria-hidden="true" class="toolbar-divider"></span>
-        <label class="return-type" title="Total return, or its income part (dividends, coupons, accrued interest) or principal part; income + principal = total">
-          <span class="return-type-label">Return</span>
-          <select (change)="onReturnTypeChange($any($event.target).value)" [value]="returnType"
-                  aria-label="Return shown" class="form-select form-select-sm">
-            <option *ngFor="let t of returnTypes" [value]="t.key">{{ t.label }}</option>
-          </select>
-        </label>
-        <span aria-hidden="true" class="toolbar-divider"></span>
-        <app-decimals-control (decimalsChange)="onPercentDecimalsChange($event)" [decimals]="percentDecimals"
-                              label="Return columns"></app-decimals-control>
-        <span aria-hidden="true" class="toolbar-divider"></span>
-        <app-table-export-menu (export)="onExport($event)" [busy]="exporting"
-                               [viewNote]="exportViewNote"></app-table-export-menu>
+        <app-report-column-chooser (columnsChange)="onColumnsChange($event)" (periodsChange)="onPeriodsChange($event)"
+                                   [columns]="layoutColumns" [defaultColumns]="defaultColumns" [periodOptions]="periods"
+                                   [periods]="layoutPeriods" [profileId]="pickedProfileId"
+                                   reportType="SUMMARY"></app-report-column-chooser>
+        <ng-container *ngIf="dataSource">
+          <span aria-hidden="true" class="toolbar-divider"></span>
+          <button (click)="toggleRowKind('categories')" [attr.aria-pressed]="!hiddenRows.categories"
+                  [class.active]="!hiddenRows.categories" [disabled]="!rowsPresent.categories"
+                  [title]="!rowsPresent.categories ? 'No category rows retrieved (clear Filter categories and Retrieve)' : hiddenRows.categories ? 'Show category rows' : 'Hide category rows'"
+                  aria-label="Category rows" class="btn btn-sm toolbar-icon-btn row-kind-toggle" type="button">
+            <i aria-hidden="true" class="bi bi-diagram-3"></i>
+          </button>
+          <button (click)="toggleRowKind('securities')" [attr.aria-pressed]="!hiddenRows.securities"
+                  [class.active]="!hiddenRows.securities" [disabled]="!rowsPresent.securities"
+                  [title]="!rowsPresent.securities ? 'No security rows retrieved (clear Filter securities and Retrieve)' : hiddenRows.securities ? 'Show security rows' : 'Hide security rows'"
+                  aria-label="Security rows" class="btn btn-sm toolbar-icon-btn row-kind-toggle" type="button">
+            <i aria-hidden="true" class="bi bi-card-list"></i>
+          </button>
+          <span aria-hidden="true" class="toolbar-divider"></span>
+          <button (click)="toggleFilters()" *ngIf="columnFiltersEnabled" [attr.aria-pressed]="filtersVisible"
+                  [attr.aria-label]="'Column filters' + (hasFilters ? ', ' + activeFilterCount + ' active' : '')"
+                  [class.active]="filtersVisible"
+                  [title]="filtersVisible ? 'Hide column filters (clears them)' : 'Show column filters. Numbers: >0, <=-0.01, <>0, 0.01..0.05, or text to match.'"
+                  class="btn btn-sm toolbar-icon-btn filter-toggle" type="button">
+            <i [class.bi-funnel-fill]="hasFilters" [class.bi-funnel]="!hasFilters" aria-hidden="true" class="bi"></i>
+            <span *ngIf="hasFilters" aria-hidden="true" class="filter-count">{{ activeFilterCount }}</span>
+          </button>
+          <label *ngIf="returnType" class="return-type" title="Total return, or its income part (dividends, coupons, accrued interest) or principal part; income + principal = total">
+            <span class="return-type-label">Return</span>
+            <select (change)="onReturnTypeChange($any($event.target).value)" [value]="returnType"
+                    aria-label="Return shown" class="form-select form-select-sm">
+              <option *ngFor="let t of returnTypes" [value]="t.key">{{ t.label }}</option>
+            </select>
+          </label>
+          <span aria-hidden="true" class="toolbar-divider"></span>
+          <app-decimals-control (decimalsChange)="onPercentDecimalsChange($event)" [decimals]="percentDecimals"
+                                label="Return columns"></app-decimals-control>
+          <span aria-hidden="true" class="toolbar-divider"></span>
+          <app-table-export-menu (export)="onExport($event)" [busy]="exporting"
+                                 [viewNote]="exportViewNote"></app-table-export-menu>
+        </ng-container>
       </div>
     </div>
     <div class="card-body">
@@ -157,54 +169,32 @@
                        placeholder="Filter">
               </th>
             </ng-container>
-            <ng-container *ngFor="let period of periods" [matColumnDef]="'filter-' + period.key">
-              <th *matHeaderCellDef class="filter-cell" mat-header-cell>
-                <input #f (input)="onFilterChange(period.key, f.value)"
-                       (keydown.escape)="f.value = ''; onFilterChange(period.key, '')" [attr.aria-label]="'Filter ' + period.label"
-                       [value]="columnFilters[period.key] ?? ''" class="form-control column-filter num" placeholder="e.g. >0"
+            <ng-container *ngFor="let c of periodColumns; trackBy: trackPeriodColumn" [matColumnDef]="'filter-' + c.id">
+              <th *matHeaderCellDef [class.group-start]="c.groupStart" class="filter-cell" mat-header-cell>
+                <input #f (input)="onFilterChange(c.id, f.value)"
+                       (keydown.escape)="f.value = ''; onFilterChange(c.id, '')" [attr.aria-label]="'Filter ' + c.period.label + ' ' + c.header"
+                       [value]="columnFilters[c.id] ?? ''" class="form-control column-filter num" placeholder="e.g. >0"
                        title="&gt;0, &lt;=-0.01, &lt;&gt;0, 0.01..0.05, or text to match">
               </th>
             </ng-container>
 
-            <ng-container *ngFor="let period of periods" [matColumnDef]="period.key">
-              <th *matHeaderCellDef [appColumnResize]="columnWidths" [columnKey]="period.key" (resized)="saveColumnWidths()"
-                  [class.group-start]="showBenchmark" arrowPosition="before" class="num" mat-header-cell
-                  mat-sort-header>{{ showBenchmark ? 'Portfolio' : period.label + ' (%)' }}</th>
-              <td *matCellDef="let data" mat-cell [class.group-start]="showBenchmark"
-                  [class.negative]="data.pmaExportRow.accountValues[period.key]?.[returnField] < 0"
-                  class="num">
-                {{ data.pmaExportRow.accountValues[period.key]?.[returnField] | numberValue:percentDigits }}
+            <ng-container *ngFor="let c of periodColumns; trackBy: trackPeriodColumn" [matColumnDef]="c.id">
+              <th *matHeaderCellDef [appColumnResize]="columnWidths" [columnKey]="c.id" (resized)="saveColumnWidths()"
+                  [class.group-start]="c.groupStart" arrowPosition="before" class="num" mat-header-cell
+                  mat-sort-header>{{ c.header }}</th>
+              <td *matCellDef="let data" mat-cell [class.group-start]="c.groupStart"
+                  [class.negative]="valueOf(data.pmaExportRow, c) < 0" class="num">
+                {{ valueOf(data.pmaExportRow, c) | numberValue:(c.percent ? percentDigits : '.2-2') }}
               </td>
-            </ng-container>
-
-            <!-- With a benchmark: its return beside the portfolio's, under a period header -->
-            <ng-container *ngFor="let period of periods" [matColumnDef]="benchmarkColumn(period.key)">
-              <th *matHeaderCellDef [appColumnResize]="columnWidths" [columnKey]="benchmarkColumn(period.key)"
-                  (resized)="saveColumnWidths()" arrowPosition="before" class="num" mat-header-cell
-                  mat-sort-header>Benchmark</th>
-              <td *matCellDef="let data" mat-cell
-                  [class.negative]="data.pmaExportRow.benchmarkValues?.[period.key]?.[returnField] < 0"
-                  class="num">
-                {{ data.pmaExportRow.benchmarkValues?.[period.key]?.[returnField] | numberValue:percentDigits }}
-              </td>
-            </ng-container>
-            <ng-container *ngFor="let period of periods" [matColumnDef]="'filter-' + benchmarkColumn(period.key)">
-              <th *matHeaderCellDef class="filter-cell" mat-header-cell>
-                <input #f (input)="onFilterChange(benchmarkColumn(period.key), f.value)"
-                       (keydown.escape)="f.value = ''; onFilterChange(benchmarkColumn(period.key), '')"
-                       [attr.aria-label]="'Filter ' + period.label + ' Benchmark'"
-                       [value]="columnFilters[benchmarkColumn(period.key)] ?? ''" class="form-control column-filter num"
-                       placeholder="e.g. >0" title="&gt;0, &lt;=-0.01, &lt;&gt;0, 0.01..0.05, or text to match">
-              </th>
             </ng-container>
             <ng-container matColumnDef="group-name">
               <th *matHeaderCellDef mat-header-cell></th>
             </ng-container>
-            <ng-container *ngFor="let period of periods" [matColumnDef]="'group-' + period.key">
-              <th *matHeaderCellDef [attr.colspan]="2" class="group-header" mat-header-cell>{{ period.label }} (%)</th>
+            <ng-container *ngFor="let period of shownPeriods" [matColumnDef]="'group-' + period.key">
+              <th *matHeaderCellDef [attr.colspan]="columnsPerPeriod" class="group-header" mat-header-cell>{{ groupLabel(period) }}</th>
             </ng-container>
 
-            <ng-container *ngIf="showBenchmark">
+            <ng-container *ngIf="columnsPerPeriod > 1">
               <tr *matHeaderRowDef="groupColumns; sticky: true" class="group-header-row" mat-header-row></tr>
             </ng-container>
             <tr *matHeaderRowDef="displayedColumns; sticky: true" mat-header-row></tr>

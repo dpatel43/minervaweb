@@ -9,7 +9,7 @@ import {Component, ElementRef, HostListener, Inject, LOCALE_ID, ViewChild} from 
 import {isSpacerRow, VirtualRows} from '../../../../common/virtual-rows';
 import {formatDate} from '@angular/common';
 import {formatValue} from '../../../../common/pipes/number-format';
-import {AMOUNT_DIGITS, fixedDigits, loadDecimals, saveDecimals} from '../../../../common/decimals-control/decimals-control.component';
+import {AMOUNT_DIGITS, DEFAULT_PERCENT_DECIMALS, fixedDigits, loadDecimals, saveDecimals} from '../../../../common/decimals-control/decimals-control.component';
 import {FormBuilder, FormGroup, UntypedFormControl, Validators} from '@angular/forms';
 import {FormCheck, FormValidators, today} from '../../../common/form-validation/form-validation';
 import {AssistantContextService} from '../../../../../services/ai/assistant-context.service';
@@ -34,11 +34,20 @@ import {
   buildExportFile, downloadBlob, ExportColumn, exportFileName, ExportRequest, exportValues, flattenForExport, isoDate,
   TableExport
 } from '../../../../common/table-export/table-export';
+import {ReportViewService} from '../../services/report-view.service';
+import {OpenView} from '../report-views/report-views-menu.component';
+import {
+  ColumnSide, columnId, columnLabel, isoDay, localDate as isoLocalDate, pickerValue, ReportColumn, ReportViewState
+} from '../../data/report-views/report-view';
 
 const COLUMN_WIDTHS_KEY = 'minerva.pmaHistory.columnWidths';
 const SHOW_FILTERS_KEY = 'minerva.pmaHistory.showColumnFilters';
 const PERCENT_DECIMALS_KEY = 'minerva.pmaHistory.percentDecimals';
+/** Before saved views: the metric columns hidden with the old chooser, read once into the working layout */
 const HIDDEN_COLUMNS_KEY = 'minerva.pmaHistory.hiddenColumns';
+/** The working layout (columns and row options), kept per browser like the widths */
+const LAYOUT_KEY = 'minerva.pmaHistory.layout';
+export const HISTORY_STORAGE_KEY = 'minerva.pmaHistory';
 
 
 interface PmaHistoryRowView extends FilterContext {
@@ -107,6 +116,7 @@ interface ExampleFlatNode {
 export type MetricGroup = 'account' | 'benchmark';
 
 interface Metric {
+  /** The field: a column's id is its group and the field, e.g. account-BaseTotalRor */
   key: string;
   label: string;
   field: string;
@@ -116,6 +126,45 @@ interface Metric {
    */
   percent?: boolean;
 }
+
+/** The built-in Default view's metrics, shown for the portfolio and the benchmark; the old column keys for migration */
+export const DEFAULT_METRICS: { oldKey: string; field: string; percent?: boolean }[] = [
+  {oldKey: 'bmv', field: 'CompositeBeginMV'},
+  {oldKey: 'emv', field: 'CompositeEndMV'},
+  {oldKey: 'bodInflow', field: 'CompositeBODInflow'},
+  {oldKey: 'bodOutflow', field: 'CompositeBODOutflow'},
+  // Flows after the day's price move: in the end value, but not in the value the day's return is measured on
+  {oldKey: 'eodInflow', field: 'CompositeEODInflow'},
+  {oldKey: 'eodOutflow', field: 'CompositeEODOutflow'},
+  // Dividends and coupons paid (profit, not a flow), the income credited to cash from other holdings, and fees paid
+  {oldKey: 'incomeReceived', field: 'CompositeIncomeReceived'},
+  {oldKey: 'incomeCashIn', field: 'CompositeIncomeCashIn'},
+  {oldKey: 'feesPaid', field: 'CompositeFeesPaid'},
+  {oldKey: 'weight', field: 'CompositeBeginWeight', percent: true},
+  {oldKey: 'return', field: 'BaseTotalRor', percent: true},
+  // Return is gross of fees; this one takes the fees paid off. Only the Total row has it (backend migration 082)
+  {oldKey: 'netOfFeeReturn', field: 'NetOfFeeTotalRor', percent: true},
+  {oldKey: 'contribution', field: 'CompositeBaseContribution', percent: true},
+  // In each security's local currency (FX moves taken out); categories weight their securities by base weight
+  {oldKey: 'localReturn', field: 'CompositeLocalTotalRor', percent: true},
+  {oldKey: 'localContribution', field: 'CompositeLocalContribution', percent: true},
+  {oldKey: 'currencyReturn', field: 'CurrencyTotalRor', percent: true},
+  {oldKey: 'currencyContribution', field: 'CurrencyContribution', percent: true},
+  // Return = income + principal: income is dividends, coupons and the change in accrued interest
+  {oldKey: 'incomeReturn', field: 'CompositeIncomeTotalRor', percent: true},
+  {oldKey: 'incomeContribution', field: 'CompositeIncomeContribution', percent: true},
+  {oldKey: 'principalReturn', field: 'PrincipalTotalRor', percent: true},
+  {oldKey: 'principalContribution', field: 'PrincipalContribution', percent: true}
+];
+
+/** The Default view: every default metric for the portfolio, then for the benchmark */
+export const DEFAULT_HISTORY_COLUMNS: ReportColumn[] = [
+  ...DEFAULT_METRICS.map(m => ({field: m.field, side: 'ACCOUNT' as ColumnSide})),
+  ...DEFAULT_METRICS.map(m => ({field: m.field, side: 'BENCHMARK' as ColumnSide}))
+];
+
+/** Fields known to be percentages before the field list is read */
+const KNOWN_PERCENT_FIELDS = new Set(DEFAULT_METRICS.filter(m => m.percent).map(m => m.field));
 
 @Component({
   selector: 'app-pma-history',
@@ -194,35 +243,14 @@ export class PmaHistoryComponent {
   visibleRows = 0;
 
 
-  /** Metrics shown once for the portfolio and once for the benchmark; `percent` ones arrive in percent and say "(%)" in the header */
-  readonly metrics: Metric[] = [
-    {key: 'bmv', label: 'BMV', field: 'CompositeBeginMV'},
-    {key: 'emv', label: 'EMV', field: 'CompositeEndMV'},
-    {key: 'bodInflow', label: 'BOD Inflow', field: 'CompositeBODInflow'},
-    {key: 'bodOutflow', label: 'BOD Outflow', field: 'CompositeBODOutflow'},
-    // Flows after the day's price move: in the end value, but not in the value the day's return is measured on
-    {key: 'eodInflow', label: 'EOD Inflow', field: 'CompositeEODInflow'},
-    {key: 'eodOutflow', label: 'EOD Outflow', field: 'CompositeEODOutflow'},
-    // Dividends and coupons paid (profit, not a flow), the income credited to cash from other holdings, and fees paid
-    {key: 'incomeReceived', label: 'Income Received', field: 'CompositeIncomeReceived'},
-    {key: 'incomeCashIn', label: 'Income to Cash', field: 'CompositeIncomeCashIn'},
-    {key: 'feesPaid', label: 'Fees Paid', field: 'CompositeFeesPaid'},
-    {key: 'weight', label: 'Weight', field: 'CompositeBeginWeight', percent: true},
-    {key: 'return', label: 'Return', field: 'BaseTotalRor', percent: true},
-    // Return is gross of fees; this one takes the fees paid off. Only the Total row has it (backend migration 082)
-    {key: 'netOfFeeReturn', label: 'Net of Fee Return', field: 'NetOfFeeTotalRor', percent: true},
-    {key: 'contribution', label: 'Contribution', field: 'CompositeBaseContribution', percent: true},
-    // In each security's local currency (FX moves taken out); categories weight their securities by base weight
-    {key: 'localReturn', label: 'Local Return', field: 'CompositeLocalTotalRor', percent: true},
-    {key: 'localContribution', label: 'Local Contribution', field: 'CompositeLocalContribution', percent: true},
-    {key: 'currencyReturn', label: 'Currency Return', field: 'CurrencyTotalRor', percent: true},
-    {key: 'currencyContribution', label: 'Currency Contribution', field: 'CurrencyContribution', percent: true},
-    // Return = income + principal: income is dividends, coupons and the change in accrued interest
-    {key: 'incomeReturn', label: 'Income Return', field: 'CompositeIncomeTotalRor', percent: true},
-    {key: 'incomeContribution', label: 'Income Contribution', field: 'CompositeIncomeContribution', percent: true},
-    {key: 'principalReturn', label: 'Principal Return', field: 'PrincipalTotalRor', percent: true},
-    {key: 'principalContribution', label: 'Principal Contribution', field: 'PrincipalContribution', percent: true}
-  ];
+  /**
+   * The columns shown, in order: the working layout, from the open view and the column chooser, kept per browser.
+   * The table shows the portfolio's columns, then the benchmark's.
+   */
+  layoutColumns: ReportColumn[] = this.loadLayoutColumns();
+  readonly defaultColumns = DEFAULT_HISTORY_COLUMNS;
+  /** Which fields are percentages: the known ones, then the API's field list */
+  private percentFields = new Set(KNOWN_PERCENT_FIELDS);
 
   /** Decimals in percent columns and the charts; the toolbar changes it, remembered per browser */
   percentDecimals = loadDecimals(PERCENT_DECIMALS_KEY);
@@ -266,17 +294,11 @@ export class PmaHistoryComponent {
     return this.metricGroups.filter(g => g.key !== 'benchmark' || this.showBenchmark);
   }
 
-  /**
-   * Metric columns ('account-bmv', ...) the user hid with the column chooser, remembered per browser.
-   * Hidden rather than shown columns are saved, so a metric added later shows up by default.
-   */
-  hiddenColumns = this.loadHiddenColumns();
-
-  /** Rebuilt by updateColumns() whenever hiddenColumns or showBenchmark changes */
+  /** Rebuilt by updateColumns() whenever the layout's columns or showBenchmark change */
   displayedColumns: string[] = [];
   filterColumns: string[] = [];
   groupColumns: string[] = [];
-  /** Shown metrics per group, in metric order */
+  /** Shown metrics per group, in layout order */
   visibleMetrics: Record<MetricGroup, Metric[]> = {account: [], benchmark: []};
 
   /**
@@ -314,23 +336,39 @@ export class PmaHistoryComponent {
 
   private loadColumnWidths(): ColumnWidths {
     const widths: ColumnWidths = {name: 200, startDate: 100, endDate: 100};
-    for (const m of this.metrics) {
-      const width = m.key === 'weight' || m.key === 'return' ? 84 : ['contribution', 'localReturn', 'currencyReturn', 'incomeReturn'].includes(m.key) ? 96
-        : m.key === 'principalReturn' || m.key === 'netOfFeeReturn' ? 104 : 125;
-      widths['account-' + m.key] = width;
-      widths['benchmark-' + m.key] = width;
-    }
     try {
       const saved = JSON.parse(localStorage.getItem(COLUMN_WIDTHS_KEY) ?? '{}');
-      for (const key of Object.keys(widths)) {
-        if (typeof saved[key] === 'number' && saved[key] > 0) {
-          widths[key] = saved[key];
+      for (const [key, width] of Object.entries(saved)) {
+        if (typeof width !== 'number' || width <= 0) {
+          continue;
         }
+        // Widths saved before views were keyed by the old metric keys (account-bmv)
+        const [group, rest] = [key.slice(0, key.indexOf('-')), key.slice(key.indexOf('-') + 1)];
+        const old = DEFAULT_METRICS.find(m => m.oldKey === rest);
+        widths[old && (group === 'account' || group === 'benchmark') ? `${group}-${old.field}` : key] = width;
       }
     } catch {
       // ignore unreadable saved widths
     }
     return widths;
+  }
+
+  /** A metric column's usual width: narrow for returns and weights, wide for amounts */
+  private defaultWidth(field: string): number {
+    return field === 'CompositeBeginWeight' || field === 'BaseTotalRor' ? 84
+      : ['CompositeBaseContribution', 'CompositeLocalTotalRor', 'CurrencyTotalRor', 'CompositeIncomeTotalRor'].includes(field) ? 96
+        : field === 'PrincipalTotalRor' || field === 'NetOfFeeTotalRor' ? 104
+          : this.percentFields.has(field) ? 104 : 125;
+  }
+
+  /** Gives every shown column a width */
+  private ensureWidths() {
+    for (const c of this.layoutColumns) {
+      const id = columnId(c);
+      if (!(this.columnWidths[id] > 0)) {
+        this.columnWidths[id] = this.defaultWidth(c.field);
+      }
+    }
   }
 
   exportForm: FormGroup;
@@ -340,8 +378,11 @@ export class PmaHistoryComponent {
   readonly maxDate = today();
 
   private updateColumns() {
+    this.ensureWidths();
     for (const g of this.metricGroups) {
-      this.visibleMetrics[g.key] = !this.shownGroups.includes(g) ? [] : this.metrics.filter(m => !this.hiddenColumns.has(g.key + '-' + m.key));
+      const side: ColumnSide = g.key === 'benchmark' ? 'BENCHMARK' : 'ACCOUNT';
+      this.visibleMetrics[g.key] = !this.shownGroups.includes(g) ? []
+        : this.layoutColumns.filter(c => c.side === side).map(c => this.metricOf(c));
     }
     this.displayedColumns = [
       ...this.textFilterColumns.map(c => c.key),
@@ -350,7 +391,17 @@ export class PmaHistoryComponent {
     this.filterColumns = this.displayedColumns.map(c => 'filter-' + c);
     // A group with no columns left loses its header cell, which would otherwise span nothing
     this.groupColumns = ['group-info', ...this.metricGroups.filter(g => this.visibleMetrics[g.key].length).map(g => 'group-' + g.key)];
+    this.metricColumns = this.shownMetricColumns();
   }
+
+  private metricOf(column: ReportColumn): Metric {
+    return {key: column.field, field: column.field, label: columnLabel(column), percent: this.percentFields.has(column.field)};
+  }
+
+  readonly trackMetricColumn = (_: number, c: { column: string }) => c.column;
+
+  /** The shown metric columns in table order, for the template's column definitions */
+  metricColumns: { column: string; group: { key: MetricGroup; label: string }; metric: Metric }[] = [];
 
   /** Shown metric columns in table order: the group's metrics, Portfolio then Benchmark */
   private shownMetricColumns(): { column: string; group: { key: MetricGroup; label: string }; metric: Metric }[] {
@@ -365,39 +416,36 @@ export class PmaHistoryComponent {
 
   /** The group's first shown metric draws the group's left border */
   isGroupStart(group: MetricGroup, metric: Metric): boolean {
-    return this.visibleMetrics[group][0] === metric;
+    return this.visibleMetrics[group][0]?.key === metric.key;
   }
 
-  isColumnVisible(group: MetricGroup, metric: Metric): boolean {
-    return !this.hiddenColumns.has(group + '-' + metric.key);
+  /** The chooser's columns: the shown ones change, and a filter or sort on a column that went goes with it */
+  onColumnsChange(columns: ReportColumn[]) {
+    this.setLayoutColumns(columns);
+    this.saveLayout();
   }
 
-  get hiddenColumnCount(): number {
-    return this.hiddenShownColumns().length;
-  }
-
-  /** 'all', 'none' or 'some' of the group's metrics shown: drives the group checkbox (checked, empty, indeterminate) */
-  groupVisibility(group: MetricGroup): 'all' | 'none' | 'some' {
-    const shown = this.visibleMetrics[group].length;
-    return shown === this.metrics.length ? 'all' : shown === 0 ? 'none' : 'some';
-  }
-
-  toggleColumn(group: MetricGroup, metric: Metric) {
-    this.setColumnsVisible([group + '-' + metric.key], !this.isColumnVisible(group, metric));
-  }
-
-  /** The group checkbox shows every metric of the group, or hides them all when they're all shown */
-  toggleGroup(group: MetricGroup) {
-    this.setColumnsVisible(this.metrics.map(m => group + '-' + m.key), this.groupVisibility(group) !== 'all');
-  }
-
-  showAllColumns() {
-    this.setColumnsVisible(this.hiddenShownColumns(), true);
-  }
-
-  /** The hidden columns of the groups the report has; the choice for the benchmark's is kept for a report with one */
-  private hiddenShownColumns(): string[] {
-    return [...this.hiddenColumns].filter(c => this.shownGroups.some(g => c.startsWith(g.key + '-')));
+  private setLayoutColumns(columns: ReportColumn[]) {
+    this.layoutColumns = columns;
+    this.updateColumns();
+    const shown = new Set(this.layoutColumns.map(c => columnId(c)));
+    const isMetric = (c: string) => c.startsWith('account-') || c.startsWith('benchmark-');
+    let viewChanged = false;
+    const filters = {...this.columnFilters};
+    for (const c of Object.keys(filters)) {
+      if (isMetric(c) && !shown.has(c)) {
+        viewChanged = viewChanged || !!filters[c]?.trim();
+        delete filters[c];
+      }
+    }
+    this.columnFilters = filters;
+    if (isMetric(this.sort.active) && !shown.has(this.sort.active)) {
+      this.sort = {active: '', direction: ''};
+      viewChanged = true;
+    }
+    if (viewChanged) {
+      this.applyView();
+    }
   }
 
   /** A filter or sort on a benchmark column goes with the column, or it would act on rows unseen */
@@ -409,7 +457,7 @@ export class PmaHistoryComponent {
     this.updateColumns();
     if (!show) {
       const filters = {...this.columnFilters};
-      this.metrics.forEach(m => delete filters['benchmark-' + m.key]);
+      Object.keys(filters).filter(c => c.startsWith('benchmark-')).forEach(c => delete filters[c]);
       this.columnFilters = filters;
       if (this.sort.active.startsWith('benchmark-')) {
         this.sort = {active: '', direction: ''};
@@ -417,50 +465,127 @@ export class PmaHistoryComponent {
     }
   }
 
-  private setColumnsVisible(columns: string[], visible: boolean) {
-    const hidden = new Set(this.hiddenColumns);
-    columns.forEach(c => visible ? hidden.delete(c) : hidden.add(c));
-    this.hiddenColumns = hidden;
-    this.updateColumns();
-    this.saveHiddenColumns();
-
-    // A hidden column shouldn't keep filtering or ordering rows the user can't see it act on
-    let viewChanged = false;
-    const filters = {...this.columnFilters};
-    for (const c of hidden) {
-      if (filters[c]?.trim()) {
-        viewChanged = true;
+  /** The working layout, else the columns the old chooser left shown, else the Default view's */
+  private loadLayoutColumns(): ReportColumn[] {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null');
+      if (Array.isArray(saved?.columns)) {
+        return saved.columns.filter((c: ReportColumn) => typeof c?.field === 'string' && (c.side === 'ACCOUNT' || c.side === 'BENCHMARK'));
       }
-      delete filters[c];
-    }
-    this.columnFilters = filters;
-    if (hidden.has(this.sort.active)) {
-      this.sort = {active: '', direction: ''};
-      viewChanged = true;
-    }
-    if (viewChanged) {
-      this.applyView();
-    }
-  }
-
-  private loadHiddenColumns(): Set<string> {
-    const known = new Set<string>();
-    this.metricGroups.forEach(g => this.metrics.forEach(m => known.add(g.key + '-' + m.key)));
-    try {
-      const saved = JSON.parse(localStorage.getItem(HIDDEN_COLUMNS_KEY) ?? '[]');
-      // Drop anything that's no longer a metric column (renamed or removed metrics)
-      return new Set(Array.isArray(saved) ? saved.filter(c => known.has(c)) : []);
+      const hidden = JSON.parse(localStorage.getItem(HIDDEN_COLUMNS_KEY) ?? '[]');
+      if (Array.isArray(hidden) && hidden.length) {
+        const hiddenIds = new Set(hidden.map((key: string) => {
+          const [group, old] = [key.slice(0, key.indexOf('-')), key.slice(key.indexOf('-') + 1)];
+          const metric = DEFAULT_METRICS.find(m => m.oldKey === old);
+          return metric ? `${group}-${metric.field}` : key;
+        }));
+        return DEFAULT_HISTORY_COLUMNS.filter(c => !hiddenIds.has(columnId(c)));
+      }
     } catch {
-      return new Set();
+      // unreadable: the Default view
     }
+    return DEFAULT_HISTORY_COLUMNS.map(c => ({...c}));
   }
 
-  private saveHiddenColumns() {
+  private saveLayout() {
     try {
-      localStorage.setItem(HIDDEN_COLUMNS_KEY, JSON.stringify([...this.hiddenColumns]));
+      localStorage.setItem(LAYOUT_KEY, JSON.stringify({columns: this.layoutColumns}));
+      localStorage.removeItem(HIDDEN_COLUMNS_KEY);
     } catch {
       // storage unavailable: the choice just won't be remembered
     }
+  }
+
+  /** What the screen has now, for the Views menu's Save */
+  readonly captureView = (): ReportViewState => {
+    const form = this.exportForm.value;
+    const shown = new Set(this.displayedColumns);
+    const widths: Record<string, number> = {};
+    for (const c of shown) {
+      if (this.columnWidths[c] > 0) {
+        widths[c] = Math.round(this.columnWidths[c]);
+      }
+    }
+    return {
+      criteria: {
+        accountId: form.account?.id ?? undefined,
+        benchmarkId: form.benchmark?.id ?? undefined,
+        profileId: form.profile?.id ?? undefined,
+        period: form.period || undefined,
+        filterSecurities: !!form.filterSecurities,
+        filterCategories: !!form.filterCategories,
+        startDate: form.start ? {rule: 'FIXED', date: isoDay(form.start)} : undefined,
+        endDate: form.end ? {rule: 'FIXED', date: isoDay(form.end)} : undefined
+      },
+      layout: {
+        columns: this.layoutColumns,
+        hideCategories: this.hiddenRows.categories || undefined,
+        hideSecurities: this.hiddenRows.securities || undefined,
+        percentDecimals: this.percentDecimals,
+        sortColumn: this.sort.active && this.sort.direction ? this.sort.active : undefined,
+        sortDirection: this.sort.active && this.sort.direction ? this.sort.direction : undefined,
+        columnWidths: widths
+      }
+    };
+  };
+
+  /** A view opened in the Views menu: its layout, and unless layoutOnly its criteria. Default restores the defaults. */
+  onOpenView({view, layoutOnly}: OpenView) {
+    const layout = view?.layout;
+    this.setLayoutColumns(layout?.columns?.length ? layout.columns.map(c => ({...c})) : DEFAULT_HISTORY_COLUMNS.map(c => ({...c})));
+    this.saveLayout();
+    if (layout?.columnWidths) {
+      this.columnWidths = {...this.columnWidths, ...layout.columnWidths};
+      this.saveColumnWidths();
+    }
+    this.percentDecimals = layout?.percentDecimals ?? DEFAULT_PERCENT_DECIMALS;
+    saveDecimals(PERCENT_DECIMALS_KEY, this.percentDecimals);
+    this.hiddenRows = {categories: !!layout?.hideCategories, securities: !!layout?.hideSecurities};
+    this.sort = layout?.sortColumn && layout.sortDirection ? {active: layout.sortColumn, direction: layout.sortDirection} : {active: '', direction: ''};
+    if (view && !layoutOnly) {
+      this.applyCriteria(view);
+    }
+    this.applyView();
+    // A saved report opens with its results: it runs when its criteria fill in the whole form
+    if (view && !layoutOnly && view.criteria?.accountId != null && this.exportForm.valid) {
+      this.onSubmit();
+    }
+  }
+
+  /** Fills the filter bar from a view's criteria; parts it doesn't have stay as they are */
+  private applyCriteria(view: NonNullable<OpenView['view']>) {
+    const c = view.criteria ?? {};
+    const patch: Record<string, unknown> = {};
+    if (c.accountId != null) {
+      patch['account'] = pickerValue(c.accountId, c.accountName);
+    }
+    if (c.accountId != null || c.benchmarkId != null) {
+      patch['benchmark'] = pickerValue(c.benchmarkId, c.benchmarkName);
+    }
+    if (c.profileId != null) {
+      patch['profile'] = pickerValue(c.profileId, c.profileName);
+    }
+    if (c.period) {
+      patch['period'] = c.period;
+    }
+    if (c.filterSecurities != null) {
+      patch['filterSecurities'] = c.filterSecurities;
+    }
+    if (c.filterCategories != null) {
+      patch['filterCategories'] = c.filterCategories;
+    }
+    if (c.resolvedStartDate) {
+      patch['start'] = isoLocalDate(c.resolvedStartDate);
+    }
+    if (c.resolvedEndDate) {
+      patch['end'] = isoLocalDate(c.resolvedEndDate);
+    }
+    this.exportForm.patchValue(patch);
+  }
+
+  /** The profile picked now, for the column chooser's fields */
+  get pickedProfileId(): number | null {
+    return this.exportForm.value.profile?.id ?? null;
   }
 
   get hasFilters(): boolean {
@@ -476,7 +601,7 @@ export class PmaHistoryComponent {
 
   constructor(private pmaExportService: PmaExportService, private formBuilder: FormBuilder,
               @Inject(LOCALE_ID) private locale: string, private assistant: AssistantContextService, route: ActivatedRoute,
-              private host: ElementRef<HTMLElement>, private iborLinks: IborLinkService) {
+              private host: ElementRef<HTMLElement>, private iborLinks: IborLinkService, reportViews: ReportViewService) {
     this.tabUrl = AssistantContextService.tabUrlOf(route);
     this.exportForm = this.formBuilder.group({
       account: new UntypedFormControl(null, [Validators.required, FormValidators.picked]),
@@ -491,6 +616,14 @@ export class PmaHistoryComponent {
     }, {validators: [FormValidators.dateOrder(), FormValidators.differentAccounts()]});
     this.check = new FormCheck(this.exportForm);
     this.updateColumns();
+    // Which fields are percentages, for columns added from views or the chooser
+    reportViews.fields('HISTORY').subscribe({
+      next: fields => {
+        fields.forEach(f => f.percent ? this.percentFields.add(f.name) : this.percentFields.delete(f.name));
+        this.updateColumns();
+      },
+      error: () => undefined
+    });
   }
 
   ngOnInit(): void {
@@ -952,9 +1085,8 @@ export class PmaHistoryComponent {
     if (text) {
       return text.label;
     }
-    const [group, key] = column.split('-');
-    const metric = this.metrics.find(m => m.key === key);
-    return `${group === 'account' ? 'Portfolio' : 'Benchmark'} ${metric?.label ?? key}`;
+    const metric = this.metricColumns.find(c => c.column === column)?.metric;
+    return `${column.startsWith('account-') ? 'Portfolio' : 'Benchmark'} ${metric?.label ?? column.slice(column.indexOf('-') + 1)}`;
   }
 
   private sortValue(node: PmaHistoryRowView, column: string): string | number {
@@ -977,10 +1109,9 @@ export class PmaHistoryComponent {
         return {value, display: value ?? ''};
       }
     }
-    // Metric columns are 'account-<key>' / 'benchmark-<key>'
-    const [group, key] = column.split('-');
-    const metric = this.metrics.find(m => m.key === key);
-    const values = group === 'account' ? row?.accountValues : row?.benchmarkValues;
+    // Metric columns are 'account-<field>' / 'benchmark-<field>'
+    const metric = this.metricColumns.find(c => c.column === column)?.metric;
+    const values = column.startsWith('account-') ? row?.accountValues : row?.benchmarkValues;
     const value = metric ? values?.[metric.field] : null;
     if (typeof value !== 'number') {
       return {value, display: ''};

@@ -1,0 +1,74 @@
+.toolbar-view-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 220px;
+  border: 1px solid var(--app-border);
+}
+
+.toolbar-view-btn .view-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.views-menu {
+  min-width: 260px;
+  max-width: 360px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.view-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.view-owner {
+  color: var(--bs-secondary-color);
+  flex-shrink: 0;
+}
+
+.dropdown-item.active .view-owner,
+.dropdown-item.active .bi {
+  color: inherit !important;
+}
+
+.layout-only {
+  display: flex;
+  gap: 0.5rem;
+  padding-left: 2.25rem;
+}
+
+.view-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1080;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.view-dialog {
+  width: 440px;
+  max-width: calc(100vw - 2rem);
+  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.25);
+}
+
+.view-dialog legend {
+  float: none;
+  font-size: inherit;
+}
+
+.count-input {
+  width: 5.5rem;
+}
+
+/* The dialog sits inside the results card, whose body has no padding */
+.view-dialog > .card-body {
+  padding: 12px 14px;
+}
