@@ -98,7 +98,9 @@ describe('AccountDetailComponent', () => {
     expect(component.title).toBe('SP500 · S&P 500');
     expect(component.form.get('accountCode')!.disabled).toBeTrue();
     expect(component.form.value.currencyId).toBe(1);
-    expect(fixture.nativeElement.textContent).toContain('ID 100009');
+    const id: HTMLInputElement = fixture.nativeElement.querySelector('#accountRecordId');
+    expect(id.value).toBe('100009');
+    expect(id.readOnly).toBeTrue();
   });
 
   const railNames = () => (Array.from(fixture.nativeElement.querySelectorAll('app-section-rail .rail-links .rail-name')) as HTMLElement[])
@@ -296,6 +298,8 @@ describe('AccountDetailComponent', () => {
 
   it('creates the account, then shows it as saved with the code locked', () => {
     create(0);
+    const id: HTMLInputElement = fixture.nativeElement.querySelector('#accountRecordId');
+    expect(id.value).toBe('');
     component.form.patchValue({accountCode: 'GROWTH_EQ', accountName: ' Growth Equity ', currencyId: 1});
     component.form.markAsDirty();
 
@@ -307,6 +311,8 @@ describe('AccountDetailComponent', () => {
     expect(component.form.get('accountCode')!.disabled).toBeTrue();
     expect(component.form.dirty).toBeFalse();
     expect(component.savedNote).toBe('Account created');
+    fixture.detectChanges();
+    expect(id.value).toBe('300001');
   });
 
   it('sends the loaded last-modified time with an update, and keeps the edits when the save is refused', () => {

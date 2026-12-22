@@ -9,7 +9,6 @@
   <div class="detail-toolbar">
     <button (click)="goBack()" class="btn btn-sm btn-outline-secondary" type="button"><i aria-hidden="true" class="bi bi-arrow-left me-1"></i>Staff users</button>
     <span class="detail-title">{{ title }}</span>
-    <span *ngIf="user && !isNew" class="text-body-secondary small record-id">ID {{ user.staffUserId }}</span>
     <span *ngIf="user && !isNew && !user.active" class="badge text-bg-secondary">Inactive</span>
     <span *ngIf="user && !canSave" class="text-body-secondary small">· view only: your ACL group may not change staff users</span>
     <span *ngIf="saved && !dirty" class="text-success small"><i aria-hidden="true" class="bi bi-check-lg"></i> Saved</span>
@@ -60,13 +59,18 @@
       <div class="card-header">Name</div>
       <div class="card-body">
         <div class="row g-3">
+          <div class="col-6 col-md-1">
+            <label class="form-label" for="suRecordId">ID</label>
+            <input [value]="isNew ? '' : user.staffUserId" class="form-control form-control-sm readonly-value" id="suRecordId" readonly
+                   title="Set when the record is first saved; jobs can name the record by it">
+          </div>
           <div class="col-12 col-md-4">
             <label class="form-label" for="suFirstName">First name <span class="text-danger">*</span></label>
             <input (ngModelChange)="changed()" [(ngModel)]="user.firstName" [class.is-invalid]="errors.firstName" class="form-control form-control-sm"
                    id="suFirstName" maxlength="60">
             <div class="invalid-feedback">{{ errors.firstName }}</div>
           </div>
-          <div class="col-12 col-md-4">
+          <div class="col-12 col-md-3">
             <label class="form-label" for="suMiddleName">Middle name</label>
             <input (ngModelChange)="changed()" [(ngModel)]="user.middleName" class="form-control form-control-sm" id="suMiddleName" maxlength="60">
           </div>

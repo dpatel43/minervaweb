@@ -40,13 +40,18 @@
           <div class="card-header">Profile</div>
           <div class="card-body">
             <div class="row g-3">
+              <div class="col-6 col-md-1">
+                <label class="form-label" for="profileRecordId">ID</label>
+                <input [value]="isNew ? '' : profile?.profileId" class="form-control readonly-value" id="profileRecordId" readonly
+                       title="Set when the record is first saved; jobs can name the record by it">
+              </div>
               <div class="col-12 col-md-4">
                 <label class="form-label required" for="profileName">Name</label>
                 <input [class.is-invalid]="check.invalid('name')" [maxlength]="nameMaxLength" autocomplete="off"
                        class="form-control" formControlName="name" id="profileName">
                 <div *ngIf="check.error('name') as message" class="small field-error" role="alert">{{ message }}</div>
               </div>
-              <div class="col-12 col-md-5">
+              <div class="col-12 col-md-4">
                 <label class="form-label required" for="profileDescription">Description</label>
                 <input [class.is-invalid]="check.invalid('description')" [maxlength]="descriptionMaxLength" autocomplete="off"
                        class="form-control" formControlName="description" id="profileDescription">
@@ -165,10 +170,9 @@
           </div>
         </div>
 
-        <div *ngIf="profile" class="text-body-secondary small record-note">
-          ID {{ profile.profileId }}
-          <ng-container *ngIf="profile.createDate"> · Created {{ profile.createDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
-          <ng-container *ngIf="profile.lastModifiedDate"> · Last modified {{ profile.lastModifiedDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
+        <div *ngIf="profile?.createDate || profile?.lastModifiedDate" class="text-body-secondary small record-note">
+          <ng-container *ngIf="profile.createDate">Created {{ profile.createDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
+          <ng-container *ngIf="profile.lastModifiedDate"><ng-container *ngIf="profile.createDate"> · </ng-container>Last modified {{ profile.lastModifiedDate | date: 'MM/dd/yyyy HH:mm' }}</ng-container>
         </div>
       </div>
 
