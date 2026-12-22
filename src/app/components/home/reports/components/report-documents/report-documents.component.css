@@ -1,0 +1,50 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.report-page {
+  flex: 1 1 auto;
+}
+
+.results-card > .card-body {
+  overflow: auto;
+}
+
+.document-table {
+  margin: 0;
+}
+
+.document-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--app-header-bg);
+  white-space: nowrap;
+}
+
+.name-cell {
+  min-width: 180px;
+  max-width: 320px;
+}
+
+.file-name {
+  max-width: 320px;
+}
+
+.actions {
+  width: 1%;
+  text-align: right;
+}
+
+/* An outlined tag per format, in the link colour, so the two read apart without colour alone */
+.format-badge {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid var(--app-accent);
+  border-radius: 3px;
+  color: var(--app-accent);
+  font-weight: 600;
+}

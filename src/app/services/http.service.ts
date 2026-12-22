@@ -75,6 +75,11 @@ export class HttpService implements OnInit {
     return this.http.get(this.getURL(url), { responseType: 'text', context });
   }
 
+  /** A file download (PDF, Excel, an image) as a Blob, with the signed-in user's token like any call */
+  public getBlob(url: string, context?: HttpContext): Observable<Blob> {
+    return this.http.get(this.getURL(url), { responseType: 'blob', context });
+  }
+
   ngOnInit(): void {
   }
 

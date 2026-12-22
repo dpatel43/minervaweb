@@ -8,6 +8,8 @@
 import {Component, EventEmitter, Input, OnInit, Output} from '@angular/core';
 import {finalize} from 'rxjs/operators';
 import {apiErrorMessage} from '../../../../../services/api-error';
+import {ReportDocumentService} from '../../services/report-document.service';
+import {DocumentFormat, FORMAT_LABELS} from '../../data/report-document';
 import {ReportLinkService} from '../../../../../services/report-link.service';
 import {ReportViewService} from '../../../pma/services/report-view.service';
 import {defaultColumns} from '../../../pma/data/report-views/default-columns';
@@ -113,7 +115,11 @@ export class ReportBuilderComponent implements OnInit {
   previewError = '';
   preview: ReportRun | null = null;
 
-  constructor(private views: ReportViewService, private links: ReportLinkService) {
+  /** The document being made from the saved report */
+  making: DocumentFormat | null = null;
+  readonly formatLabels = FORMAT_LABELS;
+
+  constructor(private views: ReportViewService, private links: ReportLinkService, private documents: ReportDocumentService) {
   }
 
   ngOnInit(): void {
@@ -348,6 +354,35 @@ export class ReportBuilderComponent implements OnInit {
     }
     this.error = '';
     this.links.open({...view, criteria: c});
+  }
+
+  /**
+   * Makes the saved report into a PDF or Excel document and downloads it; the preview's account and benchmark stand in
+   * for what it leaves to run time, as for Run
+   */
+  makeDocument(format: DocumentFormat): void {
+    const view = this.saved;
+    if (!view?.reportId || this.dirty || this.making) {
+      return;
+    }
+    const c = view.criteria ?? {};
+    const account = picked(this.previewAccount);
+    const benchmark = picked(this.previewBenchmark);
+    if (c.accountId == null && !account) {
+      this.error = `Choose the account under Preview to make the ${FORMAT_LABELS[format]} file for.`;
+      return;
+    }
+    this.error = '';
+    this.savedNote = '';
+    this.making = format;
+    this.documents.createAndDownload(view.reportId, {
+      format,
+      accountId: c.accountId == null ? account?.id : undefined,
+      benchmarkId: c.benchmarkId == null ? benchmark?.id : undefined
+    }).pipe(finalize(() => this.making = null)).subscribe({
+      next: document => this.savedNote = `Made ${document.fileName}.`,
+      error: e => this.error = apiErrorMessage(e)
+    });
   }
 
   get previewNeedsAccount(): boolean {

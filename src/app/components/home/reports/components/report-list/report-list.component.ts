@@ -12,6 +12,8 @@ import {debounceTime, finalize} from 'rxjs/operators';
 import {apiErrorMessage} from '../../../../../services/api-error';
 import {ReportLinkService} from '../../../../../services/report-link.service';
 import {ReportViewService} from '../../../pma/services/report-view.service';
+import {ReportDocumentService} from '../../services/report-document.service';
+import {DocumentFormat, FORMAT_LABELS} from '../../data/report-document';
 import {
   describeDates,
   isoDay,
@@ -25,9 +27,16 @@ import {
 
 export const PAGE_SIZE = 50;
 
-/** What Run asks for before opening a report in its screen: the parts the report leaves to run time, or all for Run for… */
+/** Open the report in its screen, or make it into a PDF or Excel document */
+export type RunAction = 'open' | DocumentFormat;
+
+/**
+ * What Run, PDF and Excel ask for first: the parts the report leaves to run time, or all for Run for…; action is the
+ * one the user started with, and the dialog offers the others too
+ */
 export interface RunDialog {
   report: ReportDefinition;
+  action: RunAction;
   account: { id: number; displayValue: string } | null;
   benchmark: { id: number; displayValue: string } | null;
   startDate: string;
@@ -69,10 +78,14 @@ export class ReportListComponent implements OnInit {
   reportType: ReportType | '' = '';
   deleting: ReportDefinition | null = null;
   run: RunDialog | null = null;
+  /** The document being made, by report id and format */
+  making: { reportId: number; format: DocumentFormat } | null = null;
+  readonly formatLabels = FORMAT_LABELS;
 
   private readonly search$ = new Subject<void>();
 
-  constructor(private views: ReportViewService, private links: ReportLinkService, private destroyRef: DestroyRef) {
+  constructor(private views: ReportViewService, private links: ReportLinkService, private documents: ReportDocumentService,
+              private destroyRef: DestroyRef) {
   }
 
   ngOnInit(): void {
@@ -181,9 +194,22 @@ export class ReportListComponent implements OnInit {
 
   /** Opens the report in its screen, asking first for what it leaves to run time */
   onRun(report: ReportDefinition): void {
-    const dialog = this.newRunDialog(report, false);
+    this.start(report, 'open');
+  }
+
+  /** Makes the report into a PDF or Excel document and downloads it, asking first for what it leaves to run time */
+  onDocument(report: ReportDefinition, format: DocumentFormat): void {
+    this.start(report, format);
+  }
+
+  private start(report: ReportDefinition, action: RunAction): void {
+    const dialog = this.newRunDialog(report, false, action);
     if (dialog.account && (dialog.benchmark || report.reportType !== 'ATTRIBUTION') && !dialog.askStart && !dialog.askEnd) {
-      this.links.open(report);
+      if (action === 'open') {
+        this.links.open(report);
+      } else {
+        this.makeDocument(report, action, {});
+      }
       return;
     }
     this.run = dialog;
@@ -191,14 +217,15 @@ export class ReportListComponent implements OnInit {
 
   /** Runs the report for an account (and benchmark, dates) chosen now */
   onRunFor(report: ReportDefinition): void {
-    this.run = this.newRunDialog(report, true);
+    this.run = this.newRunDialog(report, true, 'open');
   }
 
-  private newRunDialog(report: ReportDefinition, askAll: boolean): RunDialog {
+  private newRunDialog(report: ReportDefinition, askAll: boolean, action: RunAction): RunDialog {
     const c = report.criteria ?? {};
     const pick = (id?: number, name?: string) => id == null ? null : {id, displayValue: name ?? String(id)};
     return {
       report,
+      action,
       account: askAll ? null : pick(c.accountId, c.accountName),
       benchmark: pick(c.benchmarkId, c.benchmarkName),
       startDate: c.resolvedStartDate ?? '',
@@ -213,11 +240,13 @@ export class ReportListComponent implements OnInit {
     return this.run?.report.reportType === 'ATTRIBUTION';
   }
 
-  confirmRun(): void {
+  /** The dialog's Run, PDF or Excel */
+  confirmRun(action: RunAction = this.run?.action ?? 'open'): void {
     const d = this.run;
     if (!d) {
       return;
     }
+    d.action = action;
     const account = d.account && typeof d.account === 'object' ? d.account : null;
     const benchmark = d.benchmark && typeof d.benchmark === 'object' ? d.benchmark : null;
     if (!account) {
@@ -240,6 +269,16 @@ export class ReportListComponent implements OnInit {
       d.error = 'The start date comes after the end date.';
       return;
     }
+    this.run = null;
+    if (action !== 'open') {
+      this.makeDocument(d.report, action, {
+        accountId: account.id,
+        benchmarkId: benchmark?.id,
+        startDate: d.report.reportType === 'SUMMARY' ? undefined : d.startDate,
+        endDate: d.endDate
+      });
+      return;
+    }
     const criteria = {
       ...d.report.criteria,
       accountId: account.id, accountName: account.displayValue,
@@ -247,8 +286,28 @@ export class ReportListComponent implements OnInit {
       resolvedStartDate: d.report.reportType === 'SUMMARY' ? undefined : d.startDate,
       resolvedEndDate: d.endDate
     };
-    this.run = null;
     this.links.open({...d.report, criteria});
+  }
+
+  /** Makes the document on the server (which keeps it under Documents) and downloads it */
+  private makeDocument(report: ReportDefinition, format: DocumentFormat,
+                       overrides: { accountId?: number; benchmarkId?: number; startDate?: string; endDate?: string }): void {
+    if (this.making) {
+      return;
+    }
+    this.note = '';
+    this.error = '';
+    this.making = {reportId: report.reportId!, format};
+    this.documents.createAndDownload(report.reportId!, {format, ...overrides})
+      .pipe(finalize(() => this.making = null))
+      .subscribe({
+        next: document => this.note = `Made ${document.fileName}. Documents lists it too.`,
+        error: e => this.error = apiErrorMessage(e)
+      });
+  }
+
+  isMaking(report: ReportDefinition, format: DocumentFormat): boolean {
+    return this.making?.reportId === report.reportId && this.making?.format === format;
   }
 
   get today(): string {

@@ -29,8 +29,8 @@
   <div *ngIf="run as d" class="card run-card" role="dialog" aria-labelledby="rpRunTitle">
     <div class="card-body">
       <div class="d-flex align-items-baseline gap-2 mb-2">
-        <strong id="rpRunTitle">Run {{ d.report.name }}</strong>
-        <span class="text-body-secondary">{{ typeLabels[d.report.reportType] }}, opens in its screen</span>
+        <strong id="rpRunTitle">{{ d.action === 'open' ? 'Run' : formatLabels[d.action] + ' of' }} {{ d.report.name }}</strong>
+        <span class="text-body-secondary">{{ typeLabels[d.report.reportType] }}: Run opens it in its screen, PDF and Excel make a document</span>
       </div>
       <div class="row g-2 align-items-end">
         <div class="col-auto filter-field">
@@ -51,8 +51,16 @@
           <label class="form-label required" [for]="'rpRunEnd-' + scope">{{ d.report.reportType === 'SUMMARY' ? 'As of' : 'End date' }}</label>
           <input [(ngModel)]="d.endDate" [id]="'rpRunEnd-' + scope" [max]="today" class="form-control" type="date">
         </div>
-        <div class="col-auto">
-          <button (click)="confirmRun()" class="btn btn-primary" type="button"><i aria-hidden="true" class="bi bi-play-fill me-1"></i>Run</button>
+        <div class="col-auto d-flex gap-2">
+          <button (click)="confirmRun('open')" [class]="d.action === 'open' ? 'btn btn-primary' : 'btn btn-outline-primary'" type="button">
+            <i aria-hidden="true" class="bi bi-play-fill me-1"></i>Run
+          </button>
+          <button (click)="confirmRun('PDF')" [class]="d.action === 'PDF' ? 'btn btn-primary' : 'btn btn-outline-primary'" type="button">
+            <i aria-hidden="true" class="bi bi-file-earmark-pdf me-1"></i>PDF
+          </button>
+          <button (click)="confirmRun('XLSX')" [class]="d.action === 'XLSX' ? 'btn btn-primary' : 'btn btn-outline-primary'" type="button">
+            <i aria-hidden="true" class="bi bi-file-earmark-spreadsheet me-1"></i>Excel
+          </button>
           <button (click)="run = null" class="btn btn-link" type="button">Cancel</button>
         </div>
       </div>
@@ -64,6 +72,9 @@
     <div class="card-header results-toolbar table-toolbar">
       <span class="text-body-secondary row-count">{{ countNote }}</span>
       <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+      <span *ngIf="making" class="text-body-secondary" role="status">
+        <span aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>Making the {{ formatLabels[making.format] }} file…
+      </span>
       <span *ngIf="note" class="text-body-secondary" role="status">{{ note }}</span>
       <span *ngIf="error" class="text-danger" role="alert">{{ error }}</span>
       <div class="table-toolbar-actions">
@@ -122,13 +133,23 @@
               <button (click)="onRun(r)" [attr.aria-label]="'Run ' + r.name" class="btn btn-sm btn-outline-primary" title="Open in its screen and retrieve" type="button">
                 <i aria-hidden="true" class="bi bi-play-fill me-1"></i>Run
               </button>
+              <button (click)="onDocument(r, 'PDF')" [attr.aria-label]="'PDF of ' + r.name" [disabled]="!!making" class="btn btn-sm btn-link doc-button"
+                      title="Make a PDF and download it" type="button">
+                <span *ngIf="isMaking(r, 'PDF'); else pdfIcon" aria-hidden="true" class="spinner-border spinner-border-sm"></span>
+                <ng-template #pdfIcon><i aria-hidden="true" class="bi bi-file-earmark-pdf"></i></ng-template>
+              </button>
+              <button (click)="onDocument(r, 'XLSX')" [attr.aria-label]="'Excel file of ' + r.name" [disabled]="!!making" class="btn btn-sm btn-link doc-button"
+                      title="Make an Excel file and download it" type="button">
+                <span *ngIf="isMaking(r, 'XLSX'); else xlsxIcon" aria-hidden="true" class="spinner-border spinner-border-sm"></span>
+                <ng-template #xlsxIcon><i aria-hidden="true" class="bi bi-file-earmark-spreadsheet"></i></ng-template>
+              </button>
               <div class="dropdown d-inline-block">
                 <button [attr.aria-label]="'More for ' + r.name" aria-expanded="false" class="btn btn-sm btn-link row-menu" data-bs-toggle="dropdown"
                         data-bs-popper-config='{"strategy":"fixed"}' type="button">
                   <i aria-hidden="true" class="bi bi-three-dots"></i>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end">
-                  <li><button (click)="onRunFor(r)" class="dropdown-item" type="button"><i aria-hidden="true" class="bi bi-play me-2"></i>Run for…</button></li>
+                  <li><button (click)="onRunFor(r)" class="dropdown-item" type="button"><i aria-hidden="true" class="bi bi-play me-2"></i>Run or download for…</button></li>
                   <li *ngIf="canEdit(r)"><button (click)="onEdit(r)" class="dropdown-item" type="button"><i aria-hidden="true" class="bi bi-pencil me-2"></i>Edit</button></li>
                   <li><button (click)="onCopy(r)" class="dropdown-item" type="button"><i aria-hidden="true" class="bi bi-files me-2"></i>{{ r.mine ? 'Copy' : 'Copy to my reports' }}</button></li>
                   <li *ngIf="canEdit(r)"><button (click)="deleting = r" class="dropdown-item text-danger" type="button"><i aria-hidden="true" class="bi bi-trash me-2"></i>Delete</button></li>

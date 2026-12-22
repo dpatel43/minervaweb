@@ -46,3 +46,9 @@
 .row-menu {
   color: var(--app-accent);
 }
+
+/* PDF and Excel beside Run: quiet icon buttons in the link colour */
+.doc-button {
+  padding: 2px 5px;
+  color: var(--app-accent);
+}
