@@ -1,0 +1,26 @@
+.delivery {
+  min-width: 260px;
+}
+
+.destination {
+  color: var(--app-accent);
+  word-break: break-all;
+}
+
+.schedule-name {
+  color: var(--bs-body-color);
+  text-decoration: none;
+}
+
+.schedule-name:hover {
+  color: var(--app-accent);
+  text-decoration: underline;
+}
+
+.folder {
+  font-family: var(--bs-font-monospace);
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

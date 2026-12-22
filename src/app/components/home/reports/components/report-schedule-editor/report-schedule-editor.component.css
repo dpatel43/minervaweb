@@ -1,0 +1,24 @@
+.editor-fieldset {
+  min-width: 0;
+}
+
+/* two columns of cards when there is room */
+.schedule-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 8px;
+}
+
+.rule-text {
+  color: var(--app-accent);
+}
+
+.root {
+  font-family: var(--bs-font-monospace);
+}
+
+.path-preview {
+  display: block;
+  color: var(--bs-body-color);
+  word-break: break-all;
+}

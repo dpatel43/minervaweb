@@ -1,0 +1,249 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+
+<div class="builder-page">
+  <div class="detail-toolbar">
+    <button (click)="back()" class="btn btn-sm btn-outline-secondary" type="button">
+      <i aria-hidden="true" class="bi bi-arrow-left me-1"></i>Schedules
+    </button>
+    <span class="detail-title">{{ title }}</span>
+    <span *ngIf="saved && !isNew && !saved.active && !dirty" class="badge text-bg-secondary">Off</span>
+    <span *ngIf="dirty" class="badge text-bg-secondary">Not saved</span>
+    <span *ngIf="savedNote && !dirty" class="text-success small" role="status"><i aria-hidden="true" class="bi bi-check-lg"></i> {{ savedNote }}</span>
+    <span *ngIf="error" class="text-danger small" role="alert">{{ error }}</span>
+    <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+    <div class="ms-auto d-flex gap-2">
+      <button (click)="runNow()" *ngIf="canManage" [disabled]="isNew || dirty || running"
+              [title]="isNew || dirty ? 'Save the schedule first' : 'Make and send the files now, whatever the schedule\'s times'"
+              class="btn btn-sm btn-outline-primary" type="button">
+        <span *ngIf="running; else playIcon" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>
+        <ng-template #playIcon><i aria-hidden="true" class="bi bi-play-fill me-1"></i></ng-template>Run now
+      </button>
+      <button (click)="save()" *ngIf="!readOnly" [disabled]="saving || loading" class="btn btn-sm btn-primary" type="button">
+        <span *ngIf="saving" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>Save
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="!loading" class="builder-body">
+    <div *ngIf="ownerNote" class="alert alert-info py-2 mb-0">{{ ownerNote }}</div>
+    <div *ngIf="optionsError" class="alert alert-warning py-2 mb-0">{{ optionsError }}</div>
+
+    <fieldset [disabled]="readOnly" class="editor-fieldset">
+      <div class="schedule-grid">
+        <!-- What -->
+        <section aria-labelledby="seWhat" class="card">
+          <div class="card-header"><h2 class="section-title" id="seWhat">What it sends</h2></div>
+          <div class="card-body"><div class="row g-3">
+            <div class="col-md-8">
+              <label class="form-label required" for="seName">Name</label>
+              <input (ngModelChange)="onNameChange($event)" [ngModel]="model.name" class="form-control" id="seName" maxlength="100"
+                     placeholder="e.g. Monthly client packs">
+            </div>
+            <div class="col-md-4">
+              <span class="form-label d-block">Runs</span>
+              <div class="form-check form-switch mt-1">
+                <input (ngModelChange)="model.active = $event; changed()" [ngModel]="model.active" class="form-check-input" id="seActive" role="switch" type="checkbox">
+                <label class="form-check-label" for="seActive">{{ model.active ? 'On its schedule' : 'Off (Run now only)' }}</label>
+              </div>
+            </div>
+            <fieldset class="col-12">
+              <legend class="form-label">Sends</legend>
+              <div class="d-flex flex-wrap gap-3">
+                <div class="form-check">
+                  <input (ngModelChange)="onSourceChange($event)" [ngModel]="model.source" class="form-check-input" id="seSourceReport" name="seSource" type="radio" value="REPORT">
+                  <label class="form-check-label" for="seSourceReport">A saved report</label>
+                </div>
+                <div class="form-check">
+                  <input (ngModelChange)="onSourceChange($event)" [ngModel]="model.source" class="form-check-input" id="seSourceTemplate" name="seSource" type="radio" value="TEMPLATE">
+                  <label class="form-check-label" for="seSourceTemplate">A template (PDF pack)</label>
+                </div>
+              </div>
+            </fieldset>
+            <div class="col-md-4">
+              <label class="form-label" for="seSourceSearch">Find</label>
+              <input (ngModelChange)="onSourceSearch($event)" [ngModel]="sourceText" class="form-control" id="seSourceSearch"
+                     placeholder="Search by name" type="search">
+            </div>
+            <div *ngIf="model.source === 'REPORT'" class="col-md-8">
+              <label class="form-label required" for="seReport">Saved report</label>
+              <select (ngModelChange)="model.reportId = $event; changed()" [ngModel]="model.reportId" class="form-select" id="seReport">
+                <option [ngValue]="null" disabled>Pick a report</option>
+                <option *ngFor="let r of reportOptions" [ngValue]="r.reportId">{{ r.name }} · {{ typeLabels[r.reportType] }}{{ r.mine ? '' : ' · ' + (r.ownerName ?? 'shared') }}</option>
+              </select>
+            </div>
+            <div *ngIf="model.source === 'TEMPLATE'" class="col-md-8">
+              <label class="form-label required" for="seTemplate">Template</label>
+              <select (ngModelChange)="model.templateId = $event; changed()" [ngModel]="model.templateId" class="form-select" id="seTemplate">
+                <option [ngValue]="null" disabled>Pick a template</option>
+                <option *ngFor="let t of templateOptions" [ngValue]="t.templateId">{{ t.name }}{{ t.mine ? '' : ' · ' + (t.ownerName ?? 'shared') }}</option>
+              </select>
+            </div>
+            <fieldset class="col-12">
+              <legend class="form-label">Format</legend>
+              <div class="d-flex flex-wrap gap-3">
+                <div class="form-check">
+                  <input (ngModelChange)="model.format = $event; changed()" [ngModel]="model.format" class="form-check-input" id="seFormatPdf" name="seFormat" type="radio" value="PDF">
+                  <label class="form-check-label" for="seFormatPdf">PDF</label>
+                </div>
+                <div class="form-check">
+                  <input (ngModelChange)="model.format = $event; changed()" [disabled]="model.source === 'TEMPLATE'" [ngModel]="model.format" class="form-check-input"
+                         id="seFormatXlsx" name="seFormat" type="radio" value="XLSX">
+                  <label class="form-check-label" for="seFormatXlsx">Excel{{ model.source === 'TEMPLATE' ? ' (a template makes a PDF)' : '' }}</label>
+                </div>
+              </div>
+            </fieldset>
+          </div></div>
+        </section>
+
+        <!-- For whom -->
+        <section aria-labelledby="seFor" class="card">
+          <div class="card-header"><h2 class="section-title" id="seFor">For whom</h2></div>
+          <div class="card-body"><div class="row g-3">
+            <fieldset class="col-12">
+              <legend class="form-label">A file for</legend>
+              <div *ngFor="let k of targetKinds" class="form-check">
+                <input (ngModelChange)="model.targetKind = $event; model.account = null; changed()" [id]="'seTarget' + k.value" [ngModel]="model.targetKind"
+                       [value]="k.value" class="form-check-input" name="seTarget" type="radio">
+                <label [for]="'seTarget' + k.value" class="form-check-label">{{ k.label }} <span class="text-body-secondary">· {{ k.hint }}</span></label>
+              </div>
+            </fieldset>
+            <div *ngIf="model.targetKind !== 'PROFILE'" class="col-md-7">
+              <label class="form-label required" for="seAccount">{{ model.targetKind === 'COMPOSITE' ? 'Composite' : 'Account' }}</label>
+              <app-minerva-auto-complete (ngModelChange)="model.account = $event; changed()" [cacheName]="'accountCache'" [ngModel]="model.account"
+                                         inputId="seAccount" placeholder="Search account"></app-minerva-auto-complete>
+            </div>
+            <div *ngIf="model.targetKind === 'PROFILE'" class="col-md-7">
+              <label class="form-label required" for="seProfile">Profile</label>
+              <select (ngModelChange)="model.profileId = $event; changed()" [ngModel]="model.profileId" class="form-select" id="seProfile">
+                <option [ngValue]="null" disabled>Pick a profile</option>
+                <option *ngFor="let p of profiles" [ngValue]="p.profileId">{{ profileLabel(p) }}</option>
+              </select>
+            </div>
+            <div class="col-md-5">
+              <label class="form-label" for="seBenchmark">Benchmark</label>
+              <app-minerva-auto-complete (ngModelChange)="model.benchmark = $event; changed()" [cacheName]="'accountCache'" [ngModel]="model.benchmark"
+                                         inputId="seBenchmark" placeholder="The report's"></app-minerva-auto-complete>
+            </div>
+
+            <fieldset class="col-12">
+              <legend class="form-label">Dates</legend>
+              <div class="form-check">
+                <input (change)="model.ownDates = false; changed()" [checked]="!model.ownDates" [disabled]="!sourceDatesText" class="form-check-input"
+                       id="seDatesSource" name="seDates" type="radio">
+                <label class="form-check-label" for="seDatesSource">
+                  The {{ model.source === 'REPORT' ? "report's" : "template's" }}<span *ngIf="sourceDatesText" class="text-body-secondary">: {{ sourceDatesText }}</span>
+                  <span *ngIf="!sourceDatesText && (model.reportId != null || model.templateId != null)" class="text-body-secondary">: it leaves them to be chosen</span>
+                </label>
+              </div>
+              <div class="form-check">
+                <input (change)="model.ownDates = true; changed()" [checked]="model.ownDates" class="form-check-input" id="seDatesOwn" name="seDates" type="radio">
+                <label class="form-check-label" for="seDatesOwn">Its own, counted from each run's date</label>
+              </div>
+              <div *ngIf="model.ownDates" class="d-flex flex-wrap align-items-end gap-2 mt-1 ms-4">
+                <ng-container *ngIf="!isSummary">
+                  <div>
+                    <label class="form-label" for="seStartRule">From</label>
+                    <select (ngModelChange)="model.startRule = $event; changed()" [ngModel]="model.startRule" class="form-select" id="seStartRule">
+                      <option *ngFor="let r of startRules" [value]="r.rule">{{ r.label }}</option>
+                    </select>
+                  </div>
+                  <div *ngIf="needsCount(model.startRule)">
+                    <label class="form-label" for="seStartCount">How many</label>
+                    <input (ngModelChange)="model.startCount = $event; changed()" [ngModel]="model.startCount" class="form-control count" id="seStartCount" min="1" type="number">
+                  </div>
+                </ng-container>
+                <div>
+                  <label class="form-label" for="seEndRule">{{ isSummary ? 'As of' : 'To' }}</label>
+                  <select (ngModelChange)="model.endRule = $event; changed()" [ngModel]="model.endRule" class="form-select" id="seEndRule">
+                    <option *ngFor="let r of endRules" [value]="r.rule">{{ r.label }}</option>
+                  </select>
+                </div>
+              </div>
+            </fieldset>
+          </div></div>
+        </section>
+
+        <!-- When -->
+        <section aria-labelledby="seWhen" class="card">
+          <div class="card-header"><h2 class="section-title" id="seWhen">When</h2></div>
+          <div class="card-body"><div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="seFrequency">Frequency</label>
+              <select (ngModelChange)="onFrequencyChange($event)" [ngModel]="model.frequency" class="form-select" id="seFrequency">
+                <option *ngFor="let f of frequencies" [value]="f.value">{{ f.label }}</option>
+              </select>
+            </div>
+            <div *ngIf="model.frequency === 'WEEKLY'" class="col-md-6">
+              <label class="form-label" for="seWeekday">On</label>
+              <select (ngModelChange)="model.dayNo = +$event; changed()" [ngModel]="model.dayNo" class="form-select" id="seWeekday">
+                <option *ngFor="let d of weekdays; let i = index" [ngValue]="i + 1">{{ d }}</option>
+              </select>
+            </div>
+            <ng-container *ngIf="model.frequency === 'MONTHLY' || model.frequency === 'QUARTERLY'">
+              <div class="col-md-3">
+                <label class="form-label" for="seDayNo">{{ model.dayKind === 'BUSINESS' ? 'Business day' : 'Day' }}</label>
+                <select (ngModelChange)="model.dayNo = +$event; changed()" [ngModel]="model.dayNo" class="form-select" id="seDayNo">
+                  <option *ngFor="let n of dayNumbers" [ngValue]="n">{{ n }}</option>
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label" for="seDayKind">Counting</label>
+                <select (ngModelChange)="onDayKindChange($event)"
+                        [ngModel]="model.dayKind" class="form-select" id="seDayKind">
+                  <option value="BUSINESS">Business days</option>
+                  <option value="CALENDAR">Calendar days</option>
+                </select>
+              </div>
+            </ng-container>
+            <div class="col-md-4">
+              <label class="form-label" for="seTime">Time</label>
+              <input (ngModelChange)="model.runTime = $event; changed()" [ngModel]="model.runTime" class="form-control" id="seTime" type="time">
+            </div>
+            <div class="col-md-8">
+              <label class="form-label" for="seZone">Time zone</label>
+              <input (ngModelChange)="model.timeZone = $event; changed()" [ngModel]="model.timeZone" class="form-control" id="seZone" list="seZones"
+                     placeholder="e.g. Europe/London">
+              <datalist id="seZones">
+                <option *ngFor="let z of timeZones" [value]="z"></option>
+              </datalist>
+            </div>
+            <div class="col-12 rule-text">
+              <i aria-hidden="true" class="bi bi-clock me-1"></i>{{ ruleText }}
+              <div *ngIf="model.frequency === 'QUARTERLY'" class="small text-body-secondary">In January, April, July and October: the days after a quarter ends.</div>
+              <div *ngIf="model.dayKind === 'BUSINESS' && model.frequency !== 'DAILY' && model.frequency !== 'WEEKLY' || model.frequency === 'DAILY'"
+                   class="small text-body-secondary">Business days are weekdays; holidays aren't left out.</div>
+              <div *ngIf="saved?.nextRunAt && saved?.active && !dirty" class="small text-body-secondary">Next run {{ saved?.nextRunAt | date: 'yyyy-MM-dd HH:mm' }} (your time).</div>
+            </div>
+          </div></div>
+        </section>
+
+        <!-- Where -->
+        <section aria-labelledby="seWhere" class="card">
+          <div class="card-header"><h2 class="section-title" id="seWhere">Where</h2></div>
+          <div class="card-body"><div class="row g-3">
+            <div class="col-12">
+              <label class="form-label required" for="seFolder">Folder</label>
+              <div class="input-group">
+                <span class="input-group-text root">{{ settings?.root ?? '/outbound/reports' }}/</span>
+                <input (ngModelChange)="onFolderChange($event)" [ngModel]="model.sftpFolder" class="form-control" id="seFolder" maxlength="130"
+                       placeholder="e.g. clients/monthly">
+              </div>
+              <div class="small text-body-secondary mt-1">On {{ settings?.server ? 'sftp://' + settings?.server : 'the inbound workflow\'s FTP server (none set yet)' }}, each
+                run's files in a folder of its date:</div>
+              <code class="path-preview">{{ pathPreview }}</code>
+              <div class="small text-body-secondary mt-1">Every file is also kept under Documents.</div>
+            </div>
+          </div></div>
+        </section>
+      </div>
+    </fieldset>
+
+    <app-schedule-runs *ngIf="saved?.scheduleId" [canManage]="canManage" [scheduleId]="saved!.scheduleId!"></app-schedule-runs>
+  </div>
+</div>

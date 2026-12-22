@@ -1,0 +1,133 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+
+<div class="report-page">
+  <div class="card filter-bar">
+    <div class="card-body">
+      <div class="row g-2 align-items-start">
+        <div class="col-auto filter-field">
+          <label class="form-label" for="rsText">Name</label>
+          <input (ngModelChange)="text = $event; onSearch()" [ngModel]="text" class="form-control" id="rsText" placeholder="Any schedule" type="search">
+        </div>
+        <div class="col-auto filter-field-sm">
+          <label class="form-label" for="rsShown">Shown</label>
+          <select (ngModelChange)="onShownChange($event)" [ngModel]="shown" class="form-select" id="rsShown">
+            <option value="">All</option>
+            <option value="on">On</option>
+            <option value="off">Off</option>
+          </select>
+        </div>
+        <div class="col delivery">
+          <span class="form-label d-block invisible">Delivery</span>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="text-body-secondary">Files go to</span>
+            <code class="destination">{{ destination || '…' }}</code>
+            <button (click)="onTest()" *ngIf="canManage" [disabled]="testing" class="btn btn-sm btn-outline-secondary" type="button"
+                    title="Sign in to the FTP server and make the folder if it isn't there">
+              <span *ngIf="testing" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>Test connection
+            </button>
+            <span *ngIf="test" [class.text-danger]="!test.ok" [class.text-success]="test.ok" class="small" role="status">
+              <i [class]="'bi me-1 ' + (test.ok ? 'bi-check-circle' : 'bi-exclamation-triangle')" aria-hidden="true"></i>{{ test.message }}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card results-card">
+    <div class="card-header results-toolbar table-toolbar">
+      <span class="text-body-secondary row-count">{{ countNote }}</span>
+      <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+      <span *ngIf="note" class="text-body-secondary" role="status">{{ note }}</span>
+      <span *ngIf="error" class="text-danger" role="alert">{{ error }}</span>
+      <div class="table-toolbar-actions">
+        <ng-container *ngIf="pageCount > 1">
+          <button (click)="goTo(page - 1)" [disabled]="page === 0" aria-label="Previous page" class="btn btn-sm btn-outline-secondary" type="button">
+            <i aria-hidden="true" class="bi bi-chevron-left"></i>
+          </button>
+          <span class="text-body-secondary">Page {{ page + 1 }} of {{ pageCount }}</span>
+          <button (click)="goTo(page + 1)" [disabled]="page + 1 >= pageCount" aria-label="Next page" class="btn btn-sm btn-outline-secondary" type="button">
+            <i aria-hidden="true" class="bi bi-chevron-right"></i>
+          </button>
+        </ng-container>
+        <button (click)="reload()" class="btn btn-sm btn-outline-secondary" title="Read the list again" type="button">
+          <i aria-hidden="true" class="bi bi-arrow-clockwise"></i>
+        </button>
+        <button (click)="create.emit()" *ngIf="canManage" class="btn btn-sm btn-primary" type="button">
+          <i aria-hidden="true" class="bi bi-plus-lg me-1"></i>New schedule
+        </button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div *ngIf="loaded && !schedules.length && !loading && !error" class="results-empty">{{ emptyNote }}</div>
+      <table *ngIf="schedules.length" class="table table-sm table-hover align-middle report-table">
+        <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col">Makes</th>
+          <th scope="col">For</th>
+          <th scope="col">When</th>
+          <th scope="col">Next run</th>
+          <th scope="col">Last run</th>
+          <th scope="col">Owner</th>
+          <th class="actions" scope="col"><span class="visually-hidden">Actions</span></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr *ngFor="let s of schedules; trackBy: trackSchedule" [class.text-body-secondary]="!s.active">
+          <td class="name-cell">
+            <button (click)="edit.emit(s.scheduleId!)" class="btn btn-link p-0 fw-semibold text-start schedule-name" type="button">{{ s.name }}</button>
+            <div class="text-body-secondary small folder" [title]="s.remoteFolder ?? ''">{{ s.sftpFolder }}/</div>
+          </td>
+          <td>{{ makesText(s) }}</td>
+          <td>{{ forText(s) }}</td>
+          <td>{{ s.ruleText }}</td>
+          <td class="text-nowrap">
+            <span *ngIf="s.active; else offTpl">{{ s.nextRunAt | date: 'yyyy-MM-dd HH:mm' }}</span>
+            <ng-template #offTpl><span class="badge text-bg-secondary">Off</span></ng-template>
+          </td>
+          <td class="text-nowrap">
+            <ng-container *ngIf="s.lastRunStatus; else neverTpl">
+              <span [class]="statusBadge(s.lastRunStatus)">{{ runStatusLabels[s.lastRunStatus] }}</span>
+              <span class="ms-1">{{ s.lastRunAt | date: 'yyyy-MM-dd HH:mm' }}</span>
+            </ng-container>
+            <ng-template #neverTpl><span class="text-body-secondary">Never</span></ng-template>
+          </td>
+          <td>{{ s.mine ? 'Me' : s.ownerName }}</td>
+          <td class="actions text-nowrap">
+            <ng-container *ngIf="deleting?.scheduleId !== s.scheduleId; else confirmDeleteTpl">
+              <button (click)="onRunNow(s)" *ngIf="canManage" [attr.aria-label]="'Run ' + s.name + ' now'" [disabled]="running.has(s.scheduleId!)"
+                      class="btn btn-sm btn-outline-primary text-nowrap" title="Make and send the files now, whatever the schedule's times" type="button">
+                <span *ngIf="running.has(s.scheduleId!); else playIcon" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>
+                <ng-template #playIcon><i aria-hidden="true" class="bi bi-play-fill me-1"></i></ng-template>Run now
+              </button>
+              <div class="dropdown d-inline-block">
+                <button [attr.aria-label]="'More for ' + s.name" aria-expanded="false" class="btn btn-sm btn-link row-menu" data-bs-popper-config='{"strategy":"fixed"}'
+                        data-bs-toggle="dropdown" type="button">
+                  <i aria-hidden="true" class="bi bi-three-dots"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                  <li><button (click)="edit.emit(s.scheduleId!)" class="dropdown-item" type="button">
+                    <i [class]="'bi me-2 ' + (canManage ? 'bi-pencil' : 'bi-eye')" aria-hidden="true"></i>{{ canManage ? 'Edit and runs' : 'Open and runs' }}</button></li>
+                  <li *ngIf="canManage"><button (click)="deleting = s" class="dropdown-item text-danger" type="button"><i aria-hidden="true" class="bi bi-trash me-2"></i>Delete</button></li>
+                </ul>
+              </div>
+            </ng-container>
+            <ng-template #confirmDeleteTpl>
+              <span class="me-2">Delete with its runs?</span>
+              <button (click)="confirmDelete()" class="btn btn-sm btn-danger" type="button">Delete</button>
+              <button (click)="deleting = null" class="btn btn-sm btn-link" type="button">Keep</button>
+            </ng-template>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
