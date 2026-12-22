@@ -1,0 +1,367 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+
+<div class="builder-page">
+  <div class="detail-toolbar">
+    <button (click)="back()" class="btn btn-sm btn-outline-secondary" type="button">
+      <i aria-hidden="true" class="bi bi-arrow-left me-1"></i>Templates
+    </button>
+    <span class="detail-title">{{ title }}</span>
+    <span *ngIf="dirty" class="badge text-bg-secondary">Not saved</span>
+    <span *ngIf="savedNote && !dirty" class="text-success small" role="status"><i aria-hidden="true" class="bi bi-check-lg"></i> {{ savedNote }}</span>
+    <span *ngIf="error" class="text-danger small" role="alert">{{ error }}</span>
+    <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+    <div class="ms-auto d-flex gap-2">
+      <button (click)="makingPdf = true" [disabled]="isNew || dirty || makingPdf" [title]="isNew || dirty ? 'Save the template first' : 'Choose the account and dates, then make the PDF'"
+              class="btn btn-sm btn-outline-primary" type="button">
+        <i aria-hidden="true" class="bi bi-file-earmark-pdf me-1"></i>Make PDF…
+      </button>
+      <button (click)="save()" *ngIf="!readOnly" [disabled]="saving || loading" class="btn btn-sm btn-primary" type="button">
+        <span *ngIf="saving" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>Save
+      </button>
+    </div>
+  </div>
+
+  <app-template-make-pdf (closed)="onMade($event)" *ngIf="makingPdf && saved" [template]="saved" idPrefix="teMake"></app-template-make-pdf>
+
+  <div *ngIf="!loading" class="builder-body">
+    <div *ngIf="ownerNote" class="alert alert-info py-2 mb-0">{{ ownerNote }}</div>
+
+    <fieldset [disabled]="readOnly" class="editor-fieldset">
+    <!-- The template -->
+    <section aria-labelledby="teBasics" class="card">
+      <div class="card-header"><h2 class="section-title" id="teBasics">Template</h2></div>
+      <div class="card-body"><div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label required" for="teName">Name</label>
+          <input (ngModelChange)="model.name = $event; changed()" [ngModel]="model.name" class="form-control" id="teName" maxlength="100">
+        </div>
+        <div class="col-md-8">
+          <label class="form-label" for="teDescription">Description</label>
+          <input (ngModelChange)="model.description = $event; changed()" [ngModel]="model.description" class="form-control" id="teDescription"
+                 maxlength="500" placeholder="Optional: who the pack is for">
+        </div>
+        <fieldset class="col-md-12">
+          <legend class="form-label">Shared with</legend>
+          <div class="d-flex flex-wrap align-items-center gap-3">
+            <div class="form-check">
+              <input (ngModelChange)="model.visibility = $event; changed()" [ngModel]="model.visibility" class="form-check-input" id="tePrivate"
+                     name="teVisibility" type="radio" value="PRIVATE">
+              <label class="form-check-label" for="tePrivate">Only me</label>
+            </div>
+            <div class="form-check">
+              <input (ngModelChange)="model.visibility = $event; changed()" [ngModel]="model.visibility" class="form-check-input" id="teAll"
+                     name="teVisibility" type="radio" value="ALL">
+              <label class="form-check-label" for="teAll">Everyone</label>
+            </div>
+            <div class="form-check">
+              <input (ngModelChange)="model.visibility = $event; changed()" [ngModel]="model.visibility" class="form-check-input" id="teGroup"
+                     name="teVisibility" type="radio" value="GROUP">
+              <label class="form-check-label" for="teGroup">An ACL group</label>
+            </div>
+            <div *ngIf="model.visibility === 'GROUP'" class="picker">
+              <app-minerva-auto-complete (ngModelChange)="model.aclGroup = $event; changed()" [cacheName]="'aclGroupCache'" [ngModel]="model.aclGroup"
+                                         inputId="teAclGroup" placeholder="Search ACL group"></app-minerva-auto-complete>
+            </div>
+          </div>
+          <div class="form-text">A shared template may only use reports shared at least as widely, so everyone who opens it can make its PDF.</div>
+        </fieldset>
+        <div class="col-md-3">
+          <label class="form-label" for="teAccount">Account</label>
+          <app-minerva-auto-complete (ngModelChange)="model.account = $event; changed()" [cacheName]="'accountCache'" [ngModel]="model.account"
+                                     inputId="teAccount" placeholder="Empty: chosen when made"></app-minerva-auto-complete>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="teBenchmark">Benchmark</label>
+          <app-minerva-auto-complete (ngModelChange)="model.benchmark = $event; changed()" [cacheName]="'accountCache'" [ngModel]="model.benchmark"
+                                     inputId="teBenchmark" placeholder="Optional"></app-minerva-auto-complete>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="teStartRule">Start</label>
+          <div class="input-group">
+            <select (ngModelChange)="model.startRule = $event; changed()" [ngModel]="model.startRule" class="form-select" id="teStartRule">
+              <option *ngFor="let r of startRules" [value]="r.rule">{{ r.label }}</option>
+            </select>
+            <input (ngModelChange)="model.startDate = $event; changed()" *ngIf="model.startRule === 'FIXED'" [ngModel]="model.startDate"
+                   aria-label="Start date" class="form-control" type="date">
+            <input (ngModelChange)="model.startCount = $event; changed()" *ngIf="ruleHasCount(model.startRule)" [ngModel]="model.startCount"
+                   aria-label="How many" class="form-control count" max="50" min="1" type="number">
+          </div>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="teEndRule">End</label>
+          <div class="input-group">
+            <select (ngModelChange)="model.endRule = $event; changed()" [ngModel]="model.endRule" class="form-select" id="teEndRule">
+              <option *ngFor="let r of endRules" [value]="r.rule">{{ r.label }}</option>
+            </select>
+            <input (ngModelChange)="model.endDate = $event; changed()" *ngIf="model.endRule === 'FIXED'" [ngModel]="model.endDate"
+                   aria-label="End date" class="form-control" type="date">
+          </div>
+        </div>
+        <div class="col-12 form-text mt-1">Every section is made for this account and these dates; Make PDF asks for them, filled in from here.</div>
+      </div></div>
+    </section>
+
+    <div class="editor-columns">
+      <!-- Sections -->
+      <section aria-labelledby="teSections" class="card sections-card">
+        <div class="card-header d-flex align-items-center gap-2">
+          <h2 class="section-title" id="teSections">Sections</h2>
+          <span class="text-body-secondary">{{ model.sections.length }}</span>
+          <div class="dropdown ms-auto">
+            <button [disabled]="model.sections.length >= maxSections" aria-expanded="false" class="btn btn-sm btn-outline-primary dropdown-toggle"
+                    data-bs-popper-config='{"strategy":"fixed"}' data-bs-toggle="dropdown" type="button">
+              <i aria-hidden="true" class="bi bi-plus-lg me-1"></i>Add section
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li *ngFor="let k of sectionKinds">
+                <button (click)="add(k.kind)" [disabled]="!canAdd(k.kind)" [title]="k.kind === 'COVER' && hasCover ? 'The pack has its cover' : ''"
+                        class="dropdown-item" type="button">
+                  <i [class]="'bi me-2 ' + k.icon" aria-hidden="true"></i>{{ k.label }}
+                  <div class="small text-body-secondary kind-help">{{ k.help }}</div>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+        <div class="list-group list-group-flush" role="listbox" aria-label="Sections">
+          <button (click)="select(i)" *ngFor="let s of model.sections; let i = index" [attr.aria-selected]="i === selected"
+                  [class.active]="i === selected" class="list-group-item list-group-item-action section-item" role="option" type="button">
+            <span class="kind-badge">{{ sectionLabels[s.kind] }}</span>
+            <span class="text-truncate">{{ summary(s) }}</span>
+          </button>
+        </div>
+        <div class="card-footer form-text">The branding's disclaimer always ends the pack.</div>
+      </section>
+
+      <!-- The selected section -->
+      <section *ngIf="section as s; else noSection" aria-labelledby="teSection" class="card section-card">
+        <div class="card-header d-flex align-items-center gap-2">
+          <h2 class="section-title" id="teSection">{{ selected + 1 }}. {{ sectionLabels[s.kind] }}</h2>
+          <div class="ms-auto d-flex gap-1">
+            <button (click)="move(selected, -1)" [disabled]="!canMove(selected, -1)" aria-label="Move up" class="btn btn-sm btn-outline-secondary" type="button">
+              <i aria-hidden="true" class="bi bi-arrow-up"></i>
+            </button>
+            <button (click)="move(selected, 1)" [disabled]="!canMove(selected, 1)" aria-label="Move down" class="btn btn-sm btn-outline-secondary" type="button">
+              <i aria-hidden="true" class="bi bi-arrow-down"></i>
+            </button>
+            <button (click)="remove(selected)" class="btn btn-sm btn-outline-danger" type="button">
+              <i aria-hidden="true" class="bi bi-trash me-1"></i>Remove
+            </button>
+          </div>
+        </div>
+        <div class="card-body"><div class="row g-3">
+          <div class="col-md-6">
+            <label [class.required]="s.kind === 'COVER'" class="form-label" for="teHeading">{{ s.kind === 'COVER' ? 'Title' : 'Heading' }}</label>
+            <input (ngModelChange)="s.heading = $event; changed()" [ngModel]="s.heading" class="form-control" id="teHeading" maxlength="120"
+                   [placeholder]="s.kind === 'TABLE' ? 'Empty: the report\'s name' : 'Optional'">
+          </div>
+
+          <!-- A saved report -->
+          <div *ngIf="s.kind === 'FIGURES' || s.kind === 'CHART' || s.kind === 'TABLE'" class="col-md-6">
+            <label class="form-label required" for="teReport">Saved report</label>
+            <div class="input-group">
+              <input (ngModelChange)="onReportSearch($event)" [ngModel]="reportSearch" aria-label="Find a report" class="form-control report-search"
+                     placeholder="Find" type="search">
+              <select (ngModelChange)="onReportChange(s, $event)" [ngModel]="s.reportId ?? null" class="form-select" id="teReport">
+                <option [ngValue]="null">Choose a report</option>
+                <option *ngFor="let r of reportsFor(s)" [ngValue]="r.reportId">{{ r.name }} ({{ typeLabels[r.reportType] }})</option>
+              </select>
+            </div>
+            <div *ngIf="reportsError" class="small field-error">{{ reportsError }}</div>
+            <div class="form-text">Its profile, period and columns; the pack's account and dates.</div>
+          </div>
+
+          <!-- Cover -->
+          <ng-container *ngIf="s.kind === 'COVER'">
+            <div class="col-md-6">
+              <label class="form-label" for="teSubtitle">Subtitle</label>
+              <input #subtitleBox (ngModelChange)="s.subtitle = $event; changed()" [ngModel]="s.subtitle" class="form-control" id="teSubtitle" maxlength="200">
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="tePreparedFor">Prepared for</label>
+              <textarea #preparedBox (ngModelChange)="s.preparedFor = $event; changed()" [ngModel]="s.preparedFor" class="form-control" id="tePreparedFor"
+                        [placeholder]="preparedForHint" maxlength="500" rows="2"></textarea>
+              <div class="placeholder-buttons">
+                <span class="form-text">Insert:</span>
+                <button (click)="insertPlaceholder(s, 'preparedFor', preparedBox, p.name)" *ngFor="let p of placeholders" class="btn btn-sm btn-link"
+                        type="button">{{ p.label }}</button>
+              </div>
+            </div>
+            <div class="col-12 form-text">The cover has the logo, the account and dates, and the contents when three or more sections follow.</div>
+          </ng-container>
+
+          <!-- Text -->
+          <div *ngIf="s.kind === 'TEXT'" class="col-12">
+            <label class="form-label required" for="teText">Text</label>
+            <textarea #textBox (ngModelChange)="s.text = $event; changed()" [ngModel]="s.text" class="form-control" id="teText" maxlength="4000"
+                      rows="8"></textarea>
+            <div class="placeholder-buttons">
+              <span class="form-text">Insert:</span>
+              <button (click)="insertPlaceholder(s, 'text', textBox, p.name)" *ngFor="let p of placeholders" class="btn btn-sm btn-link"
+                      type="button">{{ p.label }}</button>
+            </div>
+          </div>
+
+          <!-- Table -->
+          <div *ngIf="s.kind === 'TABLE'" class="col-12">
+            <div class="form-check">
+              <input (ngModelChange)="s.newPage = $event; changed()" [ngModel]="s.newPage" class="form-check-input" id="teNewPage" type="checkbox">
+              <label class="form-check-label" for="teNewPage">Start on a new page</label>
+            </div>
+            <div class="form-text">Drawn as the report's own PDF draws it: History and Attribution, or more than 8 columns, on landscape pages.</div>
+          </div>
+
+          <!-- Key figures -->
+          <div *ngIf="s.kind === 'FIGURES'" class="col-12">
+            <div class="d-flex align-items-baseline gap-2 mb-1">
+              <span class="form-label mb-0 required">Figures</span>
+              <span class="form-text">
+                {{ s.reportType === 'SUMMARY' ? 'From the Total row, for the period chosen.' : 'From the Total row of the last period.' }}
+              </span>
+            </div>
+            <div *ngIf="s.reportId != null && !report(s)" class="text-body-secondary small">Reading the report…</div>
+            <table *ngIf="report(s)" class="table table-sm align-middle tiles-table mb-1">
+              <thead>
+              <tr>
+                <th scope="col">Label</th>
+                <th scope="col">Column</th>
+                <th scope="col">Whose</th>
+                <th *ngIf="s.reportType === 'SUMMARY'" scope="col">Period</th>
+                <th scope="col"><span class="visually-hidden">Remove</span></th>
+              </tr>
+              </thead>
+              <tbody>
+              <tr *ngFor="let tile of s.tiles; let t = index">
+                <td><input (ngModelChange)="tile.label = $event; changed()" [attr.aria-label]="'Label of figure ' + (t + 1)" [ngModel]="tile.label"
+                           [placeholder]="fieldLabel(tile.field)" class="form-control form-control-sm" maxlength="40"></td>
+                <td>
+                  <select (ngModelChange)="onTileField(s, t, $event)" [attr.aria-label]="'Column of figure ' + (t + 1)" [ngModel]="tile.field"
+                          class="form-select form-select-sm">
+                    <option *ngFor="let f of tileFields(s)" [value]="f">{{ fieldLabel(f) }}</option>
+                  </select>
+                </td>
+                <td>
+                  <select (ngModelChange)="tile.side = $event; changed()" [attr.aria-label]="'Whose figure ' + (t + 1)" [ngModel]="tile.side"
+                          class="form-select form-select-sm">
+                    <option *ngFor="let side of sidesFor(s, tile.field)" [value]="side.side">{{ side.label }}</option>
+                  </select>
+                </td>
+                <td *ngIf="s.reportType === 'SUMMARY'">
+                  <select (ngModelChange)="tile.period = $event; changed()" [attr.aria-label]="'Period of figure ' + (t + 1)" [ngModel]="tile.period"
+                          class="form-select form-select-sm">
+                    <option *ngFor="let p of tilePeriods(s)" [value]="p.key">{{ p.label }}</option>
+                  </select>
+                </td>
+                <td class="text-end">
+                  <button (click)="removeTile(s, t)" [attr.aria-label]="'Remove figure ' + (t + 1)" class="btn btn-sm btn-link text-danger" type="button">
+                    <i aria-hidden="true" class="bi bi-x-lg"></i>
+                  </button>
+                </td>
+              </tr>
+              </tbody>
+            </table>
+            <button (click)="addTile(s)" *ngIf="report(s)" [disabled]="(s.tiles?.length ?? 0) >= maxTiles" class="btn btn-sm btn-outline-primary" type="button">
+              <i aria-hidden="true" class="bi bi-plus-lg me-1"></i>Add figure
+            </button>
+            <span *ngIf="s.reportId == null" class="form-text">Choose the report first: a figure is one of its columns.</span>
+          </div>
+
+          <!-- Chart -->
+          <ng-container *ngIf="s.kind === 'CHART'">
+            <fieldset class="col-12">
+              <legend class="form-label">Chart</legend>
+              <div class="chart-kinds">
+                <label *ngFor="let k of chartKinds" [class.selected]="s.chartKind === k.kind" class="chart-kind">
+                  <input (ngModelChange)="onChartKind(s, $event)" [ngModel]="s.chartKind" [value]="k.kind" class="form-check-input" name="teChartKind" type="radio">
+                  <span class="fw-semibold">{{ k.label }}</span>
+                  <span class="text-body-secondary">{{ k.help }} · {{ typeLabels[k.reportType] }} report</span>
+                </label>
+              </div>
+            </fieldset>
+            <div *ngIf="s.chartKind !== 'EFFECTS'" class="col-md-4">
+              <label class="form-label" for="teChartField">Return</label>
+              <select (ngModelChange)="s.field = $event; changed()" [ngModel]="s.field ?? defaultChartField" class="form-select" id="teChartField">
+                <option *ngFor="let f of chartFields(s)" [value]="f">{{ fieldLabel(f) }}</option>
+              </select>
+            </div>
+            <fieldset class="col-md-5">
+              <legend class="form-label">Height</legend>
+              <div class="d-flex gap-3">
+                <div class="form-check">
+                  <input (ngModelChange)="s.height = $event; changed()" [ngModel]="s.height" class="form-check-input" id="teHalf" name="teHeight"
+                         type="radio" value="HALF">
+                  <label class="form-check-label" for="teHalf">Half a page</label>
+                </div>
+                <div class="form-check">
+                  <input (ngModelChange)="s.height = $event; changed()" [ngModel]="s.height" class="form-check-input" id="teFull" name="teHeight"
+                         type="radio" value="FULL">
+                  <label class="form-check-label" for="teFull">A whole page</label>
+                </div>
+              </div>
+            </fieldset>
+          </ng-container>
+          <div *ngIf="unknownNote(s) as note" class="col-12 small field-error" role="alert">{{ note }}</div>
+        </div></div>
+      </section>
+      <ng-template #noSection>
+        <section class="card section-card">
+          <div class="card-body results-empty">Add a section: a cover, key figures, a chart, a report's table or your own text.</div>
+        </section>
+      </ng-template>
+
+      <!-- The pack -->
+      <aside aria-labelledby="tePack" class="card pack-card">
+        <div class="card-header"><h2 class="section-title" id="tePack">The pack</h2></div>
+        <ol class="list-unstyled pack-outline mb-0">
+          <li *ngFor="let line of outline"><span class="text-truncate">{{ line.label }}</span><span class="text-body-secondary">{{ line.note }}</span></li>
+        </ol>
+        <div class="card-footer form-text">Page numbers run across the whole PDF.</div>
+      </aside>
+    </div>
+    </fieldset>
+
+    <!-- Chart preview: outside the fieldset, so it works on a template shared with you too -->
+    <section *ngIf="section?.kind === 'CHART'" aria-labelledby="tePreview" class="card">
+      <div class="card-header"><h2 class="section-title" id="tePreview">Preview</h2></div>
+      <div class="card-body">
+        <div class="row g-2 align-items-end">
+          <div class="col-auto filter-field">
+            <label class="form-label required" for="tePreviewAccount">Account</label>
+            <app-minerva-auto-complete [(ngModel)]="previewAccount" [cacheName]="'accountCache'" inputId="tePreviewAccount"
+                                       placeholder="Search account"></app-minerva-auto-complete>
+          </div>
+          <div class="col-auto filter-field">
+            <label class="form-label" for="tePreviewBenchmark">Benchmark</label>
+            <app-minerva-auto-complete [(ngModel)]="previewBenchmark" [cacheName]="'accountCache'" inputId="tePreviewBenchmark"
+                                       placeholder="Optional"></app-minerva-auto-complete>
+          </div>
+          <div class="col-auto filter-field-sm">
+            <label class="form-label" for="tePreviewStart">Start date</label>
+            <input [(ngModel)]="previewStart" class="form-control" id="tePreviewStart" type="date">
+          </div>
+          <div class="col-auto filter-field-sm">
+            <label class="form-label" for="tePreviewEnd">End date</label>
+            <input [(ngModel)]="previewEnd" class="form-control" id="tePreviewEnd" type="date">
+          </div>
+          <div class="col-auto">
+            <button (click)="previewChart()" [disabled]="previewing" class="btn btn-outline-primary" type="button">
+              <span *ngIf="previewing; else drawIcon" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>
+              <ng-template #drawIcon><i aria-hidden="true" class="bi bi-graph-up me-1"></i></ng-template>Draw
+            </button>
+          </div>
+        </div>
+        <div *ngIf="previewError" class="small field-error mt-1" role="alert">{{ previewError }}</div>
+        <div class="form-text">Drawn by the server as the PDF draws it, with the branding's colour. Empty dates: the report's own.</div>
+        <div *ngIf="previewUrl" class="chart-preview">
+          <img [src]="previewUrl" alt="The chart as the PDF will show it">
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

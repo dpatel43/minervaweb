@@ -8,7 +8,10 @@
 
 <app-report-builder (closed)="closeBuilder($event)" *ngIf="building !== undefined" [reportId]="building"></app-report-builder>
 
-<div [hidden]="building !== undefined" class="rp-workspace">
+<app-report-template-editor (closed)="closeTemplate($event)" *ngIf="editingTemplate !== undefined"
+                            [templateId]="editingTemplate"></app-report-template-editor>
+
+<div [hidden]="editing" class="rp-workspace">
   <app-section-rail (select)="show($any($event))" [active]="section" [sections]="sections" [storageKey]="railCollapsedKey"
                     label="Reports"></app-section-rail>
   <div class="rp-section">
@@ -17,6 +20,8 @@
                      scope="shared"></app-report-list>
     <app-report-list (create)="openBuilder(null)" (edit)="openBuilder($event)" *ngIf="opened.has('allShared')"
                      [hidden]="section !== 'allShared'" scope="allShared"></app-report-list>
+    <app-report-templates (create)="openTemplate(null)" (edit)="openTemplate($event)" (made)="onPackMade()" *ngIf="opened.has('templates')"
+                          [hidden]="section !== 'templates'"></app-report-templates>
     <app-report-documents *ngIf="opened.has('documents')" [hidden]="section !== 'documents'"></app-report-documents>
   </div>
 </div>

@@ -1,0 +1,46 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+
+<div [attr.aria-labelledby]="idPrefix + 'Title'" class="card" role="dialog">
+  <div class="card-body">
+    <div class="d-flex align-items-baseline gap-2 mb-2">
+      <strong [id]="idPrefix + 'Title'">PDF of {{ template.name }}</strong>
+      <span class="text-body-secondary">{{ template.sections.length }} {{ template.sections.length === 1 ? 'section' : 'sections' }}, each made for this
+        account and these dates</span>
+    </div>
+    <div class="row g-2 align-items-end">
+      <div class="col-auto filter-field">
+        <label [for]="idPrefix + 'Account'" class="form-label required">Account</label>
+        <app-minerva-auto-complete [(ngModel)]="account" [cacheName]="'accountCache'" [inputId]="idPrefix + 'Account'"
+                                   placeholder="Search account"></app-minerva-auto-complete>
+      </div>
+      <div class="col-auto filter-field">
+        <label [for]="idPrefix + 'Benchmark'" class="form-label">Benchmark</label>
+        <app-minerva-auto-complete [(ngModel)]="benchmark" [cacheName]="'accountCache'" [inputId]="idPrefix + 'Benchmark'"
+                                   placeholder="Optional"></app-minerva-auto-complete>
+      </div>
+      <div class="col-auto filter-field-sm">
+        <label [for]="idPrefix + 'Start'" class="form-label">Start date</label>
+        <input [(ngModel)]="startDate" [id]="idPrefix + 'Start'" [max]="endDate || today" class="form-control" type="date">
+      </div>
+      <div class="col-auto filter-field-sm">
+        <label [for]="idPrefix + 'End'" class="form-label required">End date</label>
+        <input [(ngModel)]="endDate" [id]="idPrefix + 'End'" [max]="today" class="form-control" type="date">
+      </div>
+      <div class="col-auto d-flex gap-2">
+        <button (click)="make()" [disabled]="making" class="btn btn-primary" type="button">
+          <span *ngIf="making; else pdfIcon" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>
+          <ng-template #pdfIcon><i aria-hidden="true" class="bi bi-file-earmark-pdf me-1"></i></ng-template>Make PDF
+        </button>
+        <button (click)="closed.emit(null)" [disabled]="making" class="btn btn-link" type="button">Cancel</button>
+      </div>
+    </div>
+    <div *ngIf="making" class="small text-body-secondary mt-1" role="status">Making the PDF: each section's report runs first…</div>
+    <div *ngIf="error" class="small field-error mt-1" role="alert">{{ error }}</div>
+  </div>
+</div>

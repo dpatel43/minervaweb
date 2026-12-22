@@ -80,6 +80,12 @@ export class HttpService implements OnInit {
     return this.http.get(this.getURL(url), { responseType: 'blob', context });
   }
 
+  /** A POST answered with a file or an image (e.g. a chart preview PNG) as a Blob */
+  public postBlob(url: string, body: any, context?: HttpContext): Observable<Blob> {
+    const requestOptions = this.createRequestHeader(JSON_CONTENT_TYPE);
+    return this.http.post(this.getURL(url), body, { headers: requestOptions, responseType: 'blob', context });
+  }
+
   ngOnInit(): void {
   }
 

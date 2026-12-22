@@ -5,22 +5,26 @@
  *
  */
 
-import {Component, OnInit, QueryList, ViewChildren} from '@angular/core';
+import {Component, OnInit, QueryList, ViewChild, ViewChildren} from '@angular/core';
 import {SectionLink} from '../../../../common/section-rail/section-rail.component';
-import {AccessService} from '../../../../../services/access.service';
+import {Actions, AccessService} from '../../../../../services/access.service';
 import {ReportScope} from '../../../pma/data/report-views/report-view';
 import {ReportListComponent} from '../report-list/report-list.component';
+import {ReportDocumentsComponent} from '../report-documents/report-documents.component';
+import {ReportTemplatesComponent} from '../report-templates/report-templates.component';
 
-export const EDIT_SHARED_REPORTS = 'EDIT_SHARED_REPORTS';
+export const EDIT_SHARED_REPORTS = Actions.EDIT_SHARED_REPORTS;
 
-/** The lists of reports, and the documents made from them */
-export type WorkspaceSection = ReportScope | 'documents';
+/** The lists of reports, the document templates, and the documents made from them */
+export type WorkspaceSection = ReportScope | 'templates' | 'documents';
 
 const SECTIONS: SectionLink<WorkspaceSection>[] = [
   {section: 'mine', name: 'My reports', icon: 'bi-person', title: 'The reports you saved'},
   {section: 'shared', name: 'Shared with me', icon: 'bi-people', title: "Others' reports shared with everyone or your ACL group"},
   {section: 'allShared', name: 'All shared', icon: 'bi-shield-check',
     title: 'Every report shared with everyone or any group: yours to change or delete'},
+  {section: 'templates', name: 'Templates', icon: 'bi-journals',
+    title: 'Packs of a cover, key figures, charts, report tables and text, made into one PDF'},
   {section: 'documents', name: 'Documents', icon: 'bi-file-earmark-text', title: 'The PDF and Excel files made from reports'}
 ];
 
@@ -40,6 +44,8 @@ export const RAIL_COLLAPSED_KEY = 'reportsWorkspace.railCollapsed';
 })
 export class ReportsWorkspaceComponent implements OnInit {
   @ViewChildren(ReportListComponent) private lists!: QueryList<ReportListComponent>;
+  @ViewChild(ReportTemplatesComponent) private templateList?: ReportTemplatesComponent;
+  @ViewChild(ReportDocumentsComponent) private documentList?: ReportDocumentsComponent;
 
   readonly railCollapsedKey = RAIL_COLLAPSED_KEY;
   sections: SectionLink<WorkspaceSection>[] = SECTIONS.filter(s => s.section !== 'allShared');
@@ -47,6 +53,8 @@ export class ReportsWorkspaceComponent implements OnInit {
   readonly opened = new Set<WorkspaceSection>(['mine']);
   /** The builder: undefined = the lists show, null = a new report, a number = that report */
   building: number | null | undefined = undefined;
+  /** The template editor: undefined = the lists show, null = a new template, a number = that template */
+  editingTemplate: number | null | undefined = undefined;
 
   constructor(private access: AccessService) {
   }
@@ -62,6 +70,28 @@ export class ReportsWorkspaceComponent implements OnInit {
 
   openBuilder(reportId: number | null): void {
     this.building = reportId;
+  }
+
+  openTemplate(templateId: number | null): void {
+    this.editingTemplate = templateId;
+  }
+
+  closeTemplate(changed: boolean): void {
+    this.editingTemplate = undefined;
+    if (changed) {
+      this.templateList?.reload();
+    }
+    // A pack may have been made in the editor
+    this.documentList?.reload();
+  }
+
+  /** A pack was made from the list: Documents shows it next time */
+  onPackMade(): void {
+    this.documentList?.reload();
+  }
+
+  get editing(): boolean {
+    return this.building !== undefined || this.editingTemplate !== undefined;
   }
 
   closeBuilder(changed: boolean): void {

@@ -30,7 +30,7 @@ export class ReportDocumentsComponent implements OnInit {
 
   readonly size = DOCUMENTS_PAGE_SIZE;
   readonly formatLabels = FORMAT_LABELS;
-  readonly typeLabels = REPORT_TYPE_LABELS;
+  readonly typeLabels: Record<string, string> = {...REPORT_TYPE_LABELS, TEMPLATE: 'Template'};
   readonly formats: DocumentFormat[] = ['PDF', 'XLSX'];
 
   documents: ReportDocument[] = [];

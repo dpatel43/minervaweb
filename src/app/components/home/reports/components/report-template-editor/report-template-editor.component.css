@@ -1,0 +1,137 @@
+.editor-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* sections | the selected section | the pack */
+.editor-columns {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr) minmax(200px, 250px);
+  gap: 8px;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .editor-columns {
+    grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+  }
+
+  .pack-card {
+    grid-column: 1 / -1;
+  }
+}
+
+.section-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.kind-badge {
+  flex: 0 0 auto;
+  min-width: 72px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--app-border);
+  color: var(--bs-secondary-color);
+  text-align: center;
+}
+
+.section-item.active {
+  background: var(--app-header-bg);
+  color: var(--bs-body-color);
+  border-color: var(--app-border);
+  box-shadow: inset 3px 0 0 var(--app-accent);
+  font-weight: 600;
+}
+
+.section-item.active .kind-badge {
+  border-color: var(--app-accent);
+  color: var(--app-accent);
+}
+
+.kind-help {
+  white-space: normal;
+  max-width: 280px;
+}
+
+.report-search {
+  max-width: 120px;
+}
+
+.placeholder-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 2px;
+}
+
+.placeholder-buttons .btn {
+  padding: 0 4px;
+}
+
+.tiles-table input,
+.tiles-table select {
+  min-width: 120px;
+}
+
+.chart-kinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+
+.chart-kind {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px 8px 30px;
+  position: relative;
+  border: 1px solid var(--app-border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.chart-kind .form-check-input {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+}
+
+.chart-kind.selected {
+  border-color: var(--app-accent);
+}
+
+.pack-outline li {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--app-border);
+  min-width: 0;
+}
+
+.pack-outline li:last-child {
+  border-bottom: 0;
+}
+
+/* The PNG is drawn on white for the PDF: keep it on white in the dark theme too */
+.chart-preview {
+  margin-top: 8px;
+  max-width: 720px;
+  padding: 8px;
+  background: #fff;
+  border: 1px solid var(--app-border);
+  border-radius: 4px;
+}
+
+.chart-preview img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
