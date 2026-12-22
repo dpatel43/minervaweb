@@ -1,0 +1,138 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+
+<section aria-labelledby="srTitle" class="card runs-card">
+  <div class="card-header results-toolbar table-toolbar">
+    <h2 class="section-title" id="srTitle">Runs</h2>
+    <span class="text-body-secondary row-count">{{ total === 1 ? '1 run' : total + ' runs' }}</span>
+    <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+    <span *ngIf="note" class="text-body-secondary" role="status">{{ note }}</span>
+    <span *ngIf="error" class="text-danger" role="alert">{{ error }}</span>
+    <div class="table-toolbar-actions">
+      <ng-container *ngIf="pageCount > 1">
+        <button (click)="goTo(page - 1)" [disabled]="page === 0" aria-label="Newer runs" class="btn btn-sm btn-outline-secondary" type="button">
+          <i aria-hidden="true" class="bi bi-chevron-left"></i>
+        </button>
+        <span class="text-body-secondary">Page {{ page + 1 }} of {{ pageCount }}</span>
+        <button (click)="goTo(page + 1)" [disabled]="page + 1 >= pageCount" aria-label="Older runs" class="btn btn-sm btn-outline-secondary" type="button">
+          <i aria-hidden="true" class="bi bi-chevron-right"></i>
+        </button>
+      </ng-container>
+      <button (click)="reload()" class="btn btn-sm btn-outline-secondary" title="Read the runs again" type="button">
+        <i aria-hidden="true" class="bi bi-arrow-clockwise"></i>
+      </button>
+    </div>
+  </div>
+  <div class="card-body">
+    <div *ngIf="!runs.length && !loading && !error" class="results-empty">No runs yet.</div>
+    <table *ngIf="runs.length" class="table table-sm align-middle report-table runs-table">
+      <thead>
+      <tr>
+        <th class="toggle-col" scope="col"><span class="visually-hidden">Accounts</span></th>
+        <th scope="col">Run date</th>
+        <th scope="col">Started</th>
+        <th scope="col">Report dates</th>
+        <th scope="col">Status</th>
+        <th scope="col">Accounts</th>
+        <th scope="col">Folder</th>
+        <th class="actions" scope="col"><span class="visually-hidden">Actions</span></th>
+      </tr>
+      </thead>
+      <tbody>
+      <ng-container *ngFor="let run of runs; trackBy: trackRun">
+        <tr [class.table-active]="open?.runId === run.runId">
+          <td class="toggle-col">
+            <button (click)="toggle(run)" [attr.aria-expanded]="open?.runId === run.runId" [attr.aria-label]="'Accounts of the run of ' + run.runDate"
+                    class="btn btn-sm btn-link tree-toggle" type="button">
+              <i [class]="'bi ' + (open?.runId === run.runId ? 'bi-chevron-down' : 'bi-chevron-right')" aria-hidden="true"></i>
+            </button>
+          </td>
+          <td class="text-nowrap">{{ run.runDate }}</td>
+          <td class="text-nowrap">
+            {{ run.createdAt | date: 'yyyy-MM-dd HH:mm' }}
+            <span class="text-body-secondary">· {{ run.startedByKind === 'MANUAL' ? 'Run now' + (run.startedByName ? ' by ' + run.startedByName : '') : 'On schedule' }}</span>
+          </td>
+          <td class="text-nowrap">{{ datesText(run) }}</td>
+          <td class="text-nowrap"><span [class]="statusBadge(run.status)">{{ runStatusLabels[run.status] }}</span></td>
+          <td class="counts">
+            <div>{{ countsText(run) }}</div>
+            <div *ngIf="isActive(run) && run.itemCount" class="progress run-progress" role="progressbar" [attr.aria-valuenow]="progress(run)"
+                 aria-valuemin="0" aria-valuemax="100" [attr.aria-label]="'Run of ' + run.runDate + ' progress'">
+              <div [style.width.%]="progress(run)" class="progress-bar"></div>
+            </div>
+            <div *ngIf="run.message" class="small text-body-secondary message">{{ run.message }}</div>
+          </td>
+          <td class="folder" [title]="run.remoteFolder ?? ''">{{ run.remoteFolder }}</td>
+          <td class="actions text-nowrap">
+            <button (click)="onRetry(run)" *ngIf="canRetry(run)" [disabled]="retrying.has(run.runId)" class="btn btn-sm btn-outline-primary"
+                    title="Make and send the failed accounts' files again" type="button">
+              <span *ngIf="retrying.has(run.runId); else retryIcon" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>
+              <ng-template #retryIcon><i aria-hidden="true" class="bi bi-arrow-repeat me-1"></i></ng-template>Retry failed
+            </button>
+          </td>
+        </tr>
+        <tr *ngIf="open?.runId === run.runId" class="items-row">
+          <td colspan="8">
+            <div class="items-box">
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <label class="text-body-secondary" for="srItemStatus">Accounts</label>
+                <select (ngModelChange)="onItemStatus($event)" [ngModel]="itemStatus" class="form-select form-select-sm status-select" id="srItemStatus">
+                  <option value="">All</option>
+                  <option value="FAILED">Failed</option>
+                  <option value="DONE">Sent</option>
+                  <option value="RUNNING">Running</option>
+                  <option value="PENDING">Waiting</option>
+                </select>
+                <span class="text-body-secondary">{{ itemTotal === 1 ? '1 account' : itemTotal + ' accounts' }}</span>
+                <span *ngIf="itemsLoading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+                <span *ngIf="itemsError" class="text-danger" role="alert">{{ itemsError }}</span>
+                <div *ngIf="itemPageCount > 1" class="ms-auto d-flex align-items-center gap-2">
+                  <button (click)="goToItems(itemPage - 1)" [disabled]="itemPage === 0" aria-label="Previous accounts" class="btn btn-sm btn-outline-secondary" type="button">
+                    <i aria-hidden="true" class="bi bi-chevron-left"></i>
+                  </button>
+                  <span class="text-body-secondary">Page {{ itemPage + 1 }} of {{ itemPageCount }}</span>
+                  <button (click)="goToItems(itemPage + 1)" [disabled]="itemPage + 1 >= itemPageCount" aria-label="Next accounts" class="btn btn-sm btn-outline-secondary" type="button">
+                    <i aria-hidden="true" class="bi bi-chevron-right"></i>
+                  </button>
+                </div>
+              </div>
+              <div *ngIf="!items.length && !itemsLoading" class="text-body-secondary">No accounts{{ itemStatus ? ' with that status' : '' }}.</div>
+              <table *ngIf="items.length" class="table table-sm align-middle mb-0 items-table">
+                <thead>
+                <tr>
+                  <th scope="col">Account</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">File</th>
+                  <th scope="col">Why it failed</th>
+                  <th class="num" scope="col">Tries</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr *ngFor="let item of items; trackBy: trackItem">
+                  <td class="text-nowrap">{{ item.accountCode ?? item.accountId }}<span *ngIf="item.accountName && item.accountName !== item.accountCode"
+                                                                                       class="text-body-secondary"> · {{ item.accountName }}</span></td>
+                  <td><span [class]="statusBadge(item.status)">{{ itemStatusLabels[item.status] }}</span></td>
+                  <td class="file-cell">
+                    <button (click)="onDownload(item)" *ngIf="item.documentId != null" [title]="item.remotePath ?? 'Download the document made'"
+                            class="btn btn-link btn-sm p-0 text-start" type="button">
+                      <i aria-hidden="true" class="bi bi-download me-1"></i>{{ fileName(item) || 'Document ' + item.documentId }}
+                    </button>
+                  </td>
+                  <td class="message">{{ item.message }}</td>
+                  <td class="num">{{ item.attempts }}</td>
+                </tr>
+                </tbody>
+              </table>
+            </div>
+          </td>
+        </tr>
+      </ng-container>
+      </tbody>
+    </table>
+  </div>
+</section>

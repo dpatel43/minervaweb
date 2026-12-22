@@ -1,0 +1,64 @@
+:host {
+  display: block;
+}
+
+.section-title {
+  font-size: inherit;
+  font-weight: 600;
+  margin: 0;
+}
+
+.runs-card > .card-body {
+  overflow: auto;
+  max-height: 60vh;
+}
+
+.toggle-col {
+  width: 1%;
+}
+
+.counts {
+  min-width: 180px;
+}
+
+.run-progress {
+  height: 4px;
+  margin-top: 3px;
+  max-width: 200px;
+}
+
+.folder {
+  font-family: var(--bs-font-monospace);
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.message {
+  max-width: 480px;
+  white-space: normal;
+}
+
+.items-row > td {
+  background: var(--app-row-stripe);
+}
+
+.items-box {
+  padding: 4px 8px 8px 28px;
+}
+
+.status-select {
+  width: auto;
+}
+
+.items-table {
+  background: transparent;
+}
+
+.file-cell {
+  max-width: 380px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
