@@ -1,0 +1,138 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+<div class="dropdown report-views">
+  <button (click)="loadList()" [title]="'View: ' + currentName + '. Open, save or share report views.'"
+          aria-expanded="false" class="btn btn-sm toolbar-view-btn" data-bs-toggle="dropdown"
+          type="button">
+    <i aria-hidden="true" class="bi bi-bookmark-star"></i>
+    <span class="view-name">{{ currentName }}</span>
+    <i aria-hidden="true" class="bi bi-chevron-down small"></i>
+  </button>
+  <div class="dropdown-menu dropdown-menu-end views-menu">
+    <button (click)="openDefault()" [class.active]="!current" class="dropdown-item" type="button">
+      <i aria-hidden="true" class="bi bi-house me-2"></i>Default
+    </button>
+    <h6 class="dropdown-header">My views</h6>
+    <div *ngIf="listLoading" class="dropdown-item-text text-body-secondary">Loading…</div>
+    <div *ngIf="!listLoading && !mine.length" class="dropdown-item-text text-body-secondary">None saved yet</div>
+    <button (click)="openView(v)" *ngFor="let v of mine" [class.active]="current?.reportId === v.reportId"
+            [title]="v.description || ''" class="dropdown-item view-item" type="button">
+      <span class="text-truncate">{{ v.name }}</span>
+      <i *ngIf="v.visibility !== 'PRIVATE'" [title]="sharing(v)" aria-hidden="true" class="bi bi-people ms-2 text-body-secondary"></i>
+    </button>
+    <ng-container *ngIf="shared.length">
+      <h6 class="dropdown-header">Shared with me</h6>
+      <button (click)="openView(v)" *ngFor="let v of shared" [class.active]="current?.reportId === v.reportId"
+              [title]="(v.description ? v.description + ' · ' : '') + 'Saved by ' + v.ownerName" class="dropdown-item view-item" type="button">
+        <span class="text-truncate">{{ v.name }}</span>
+        <span class="view-owner">{{ v.ownerName }}</span>
+      </button>
+    </ng-container>
+    <div *ngIf="listError" class="dropdown-item-text text-danger small" role="alert">{{ listError }}</div>
+    <div class="dropdown-divider"></div>
+    <button (click)="saveAs()" class="dropdown-item" type="button">
+      <i aria-hidden="true" class="bi bi-plus-lg me-2"></i>Save as new view…
+    </button>
+    <button (click)="saveChanges()" *ngIf="current?.mine" class="dropdown-item" type="button">
+      <i aria-hidden="true" class="bi bi-save me-2"></i>Save changes to “{{ current?.name }}”…
+    </button>
+    <button (click)="copyCurrent()" *ngIf="current && !current.mine" class="dropdown-item" type="button">
+      <i aria-hidden="true" class="bi bi-copy me-2"></i>Copy to my views
+    </button>
+    <button (click)="confirmDelete()" *ngIf="current?.mine" class="dropdown-item text-danger" type="button">
+      <i aria-hidden="true" class="bi bi-trash me-2"></i>Delete “{{ current?.name }}”…
+    </button>
+    <div class="dropdown-divider"></div>
+    <label (click)="$event.stopPropagation()" class="form-check dropdown-item-text layout-only mb-0"
+           title="When on, opening a view changes only the columns and row options, not the account, dates or options">
+      <input (change)="toggleLayoutOnly()" [checked]="layoutOnly" class="form-check-input" type="checkbox">
+      <span class="form-check-label">Open views as layout only</span>
+    </label>
+  </div>
+</div>
+
+<div *ngIf="dialog as d" class="view-dialog-backdrop" (click)="closeDialog()">
+  <form (click)="$event.stopPropagation()" (ngSubmit)="submitDialog()" aria-modal="true" class="card view-dialog"
+        role="dialog" [attr.aria-label]="d.mode === 'delete' ? 'Delete view' : d.mode === 'new' ? 'Save as new view' : 'Save changes'">
+    <div class="card-header">
+      {{ d.mode === 'delete' ? 'Delete view' : d.mode === 'new' ? 'Save as new view' : 'Save changes to view' }}
+    </div>
+    <div class="card-body">
+      <ng-container *ngIf="d.mode === 'delete'; else editFields">
+        <p class="mb-0">Delete “{{ d.name }}”?
+          <ng-container *ngIf="current?.visibility !== 'PRIVATE'">People it is shared with lose it too.</ng-container>
+        </p>
+      </ng-container>
+      <ng-template #editFields>
+        <div class="mb-2">
+          <label class="form-label required" for="viewName">Name</label>
+          <input [(ngModel)]="d.name" class="form-control" id="viewName" maxlength="100" name="name" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label" for="viewDescription">Description</label>
+          <input [(ngModel)]="d.description" class="form-control" id="viewDescription" maxlength="500" name="description"
+                 placeholder="Optional">
+        </div>
+        <fieldset class="mb-2">
+          <legend class="form-label">Shared with</legend>
+          <div class="d-flex flex-wrap gap-3 align-items-center">
+            <div class="form-check mb-0">
+              <input [(ngModel)]="d.visibility" class="form-check-input" id="viewPrivate" name="visibility" type="radio" value="PRIVATE">
+              <label class="form-check-label" for="viewPrivate">Only me</label>
+            </div>
+            <div class="form-check mb-0">
+              <input [(ngModel)]="d.visibility" class="form-check-input" id="viewAll" name="visibility" type="radio" value="ALL">
+              <label class="form-check-label" for="viewAll">Everyone</label>
+            </div>
+            <div class="form-check mb-0">
+              <input [(ngModel)]="d.visibility" class="form-check-input" id="viewGroup" name="visibility" type="radio" value="GROUP">
+              <label class="form-check-label" for="viewGroup">An ACL group</label>
+            </div>
+          </div>
+          <div *ngIf="d.visibility === 'GROUP'" class="mt-2">
+            <app-minerva-auto-complete [(ngModel)]="d.aclGroup" [cacheName]="aclGroupCacheName" inputId="viewAclGroup"
+                                       name="aclGroup" placeholder="Search ACL group"></app-minerva-auto-complete>
+          </div>
+        </fieldset>
+        <div class="form-check mb-2">
+          <input [(ngModel)]="d.withCriteria" class="form-check-input" id="viewCriteria" name="withCriteria" type="checkbox">
+          <label class="form-check-label" for="viewCriteria">Save the account, benchmark, profile, dates and options too</label>
+        </div>
+        <div *ngIf="d.withCriteria" class="row g-2 view-dates">
+          <div *ngIf="hasStartDate" class="col-auto">
+            <label class="form-label" for="viewStartRule">Start date</label>
+            <div class="d-flex gap-1">
+              <select [(ngModel)]="d.startRule" class="form-select" id="viewStartRule" name="startRule">
+                <option *ngFor="let r of startRules" [value]="r.rule">{{ r.label }}</option>
+              </select>
+              <input *ngIf="d.startRule === 'MONTHS_BACK' || d.startRule === 'YEARS_BACK'" [(ngModel)]="d.startCount"
+                     aria-label="How many" class="form-control count-input" max="600" min="1" name="startCount" type="number">
+            </div>
+          </div>
+          <div class="col-auto">
+            <label class="form-label" for="viewEndRule">End date</label>
+            <select [(ngModel)]="d.endRule" class="form-select" id="viewEndRule" name="endRule">
+              <option *ngFor="let r of endRules" [value]="r.rule">{{ r.label }}</option>
+            </select>
+          </div>
+          <div class="col-12 small text-body-secondary">
+            A rule is worked out each time the view is opened, e.g. “Last month end”.
+          </div>
+        </div>
+      </ng-template>
+      <div *ngIf="d.error" class="small field-error mt-2" role="alert">{{ d.error }}</div>
+    </div>
+    <div class="card-footer d-flex justify-content-end gap-2">
+      <button (click)="closeDialog()" class="btn btn-sm btn-outline-secondary" type="button">Cancel</button>
+      <button [disabled]="d.saving" [class.btn-danger]="d.mode === 'delete'" [class.btn-primary]="d.mode !== 'delete'"
+              class="btn btn-sm" type="submit">
+        <span *ngIf="d.saving" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>
+        {{ d.mode === 'delete' ? 'Delete' : 'Save' }}
+      </button>
+    </div>
+  </form>
+</div>

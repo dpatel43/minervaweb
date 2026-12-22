@@ -9,7 +9,13 @@ import {ComponentFixture, TestBed} from '@angular/core/testing';
 
 import {of, Subject} from 'rxjs';
 import {PmaExportService} from '../../services/pmaexport/pma-export.service';
-import {drillPeriod, PmaHistoryComponent} from './pma-history.component';
+import {DEFAULT_HISTORY_COLUMNS, DEFAULT_METRICS, drillPeriod, PmaHistoryComponent} from './pma-history.component';
+import {ReportColumn} from '../../data/report-views/report-view';
+
+/** The Default view's portfolio metrics by their keys before views (bmv, return, ...), in order */
+const metricKeys = () => DEFAULT_HISTORY_COLUMNS.filter(c => c.side === 'ACCOUNT')
+  .map(c => DEFAULT_METRICS.find(m => m.field === c.field)!.oldKey);
+const METRIC_COUNT = DEFAULT_METRICS.length;
 import {IborLinkService} from '../../../../../services/ibor-link.service';
 import {provideRouter} from '@angular/router';
 import {provideNoopAnimations} from '@angular/platform-browser/animations';
@@ -18,6 +24,8 @@ import {HomeModule} from '../../../home.module';
 import {apiTestingProviders} from '../../../../../testing/test-providers';
 import {PmaReturnChartsComponent} from '../return-charts/pma-return-charts.component';
 
+import {ReportViewsMenuComponent} from '../report-views/report-views-menu.component';
+import {ReportColumnChooserComponent} from '../report-views/report-column-chooser.component';
 describe('PmaHistoryComponent', () => {
   let component: PmaHistoryComponent;
   let fixture: ComponentFixture<PmaHistoryComponent>;
@@ -25,7 +33,7 @@ describe('PmaHistoryComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       // Not standalone: declared here with the modules PmaModule gives it
-      declarations: [PmaHistoryComponent, PmaReturnChartsComponent],
+      declarations: [PmaHistoryComponent, PmaReturnChartsComponent, ReportViewsMenuComponent, ReportColumnChooserComponent],
       imports: [MineraCommonModule, HomeModule],
       providers: [...apiTestingProviders, provideRouter([]), provideNoopAnimations()]
     })
@@ -33,6 +41,8 @@ describe('PmaHistoryComponent', () => {
 
     localStorage.removeItem('minerva.pmaHistory.percentDecimals');
     localStorage.removeItem('minerva.pmaHistory.hiddenColumns');
+    localStorage.removeItem('minerva.pmaHistory.layout');
+    localStorage.removeItem('minerva.pmaHistory.columnWidths');
     fixture = TestBed.createComponent(PmaHistoryComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -83,20 +93,16 @@ describe('PmaHistoryComponent', () => {
       fixture.detectChanges();
     };
     const benchmarkColumns = () => component.displayedColumns.filter(c => c.startsWith('benchmark-')).length;
-    const chooser = () => fixture.nativeElement.querySelectorAll('.column-menu-group').length;
-
     retrieve({id: 100009, displayValue: 'S&P 500'});
-    component.toggleColumn('benchmark', component.metrics[0]);
-    component.onFilterChange('benchmark-return', '>100');
-    component.onSortChange({active: 'benchmark-return', direction: 'desc'});
-    expect(benchmarkColumns()).toBe(component.metrics.length - 1);
+    component.onColumnsChange(component.layoutColumns.filter(c => !(c.side === 'BENCHMARK' && c.field === 'CompositeBeginMV')));
+    component.onFilterChange('benchmark-BaseTotalRor', '>100');
+    component.onSortChange({active: 'benchmark-BaseTotalRor', direction: 'desc'});
+    expect(benchmarkColumns()).toBe(METRIC_COUNT - 1);
     expect(component.visibleRows).toBe(0);
 
     retrieve(null);
     expect(benchmarkColumns()).toBe(0);
     expect(component.groupColumns).toEqual(['group-info', 'group-account']);
-    expect(chooser()).toBe(1);
-    expect(component.hiddenColumnCount).toBe(0);
     expect(component.visibleRows).withContext('no unseen filter').toBe(1);
     expect(component.sort.active).toBe('');
     const exported = component.buildExport({scope: 'all', format: 'csv'});
@@ -104,8 +110,7 @@ describe('PmaHistoryComponent', () => {
     expect(exported.details).toContain(['Benchmark', 'None']);
 
     retrieve({id: 100009, displayValue: 'S&P 500'});
-    expect(benchmarkColumns()).withContext('the hidden column is remembered').toBe(component.metrics.length - 1);
-    expect(chooser()).toBe(2);
+    expect(benchmarkColumns()).withContext('the hidden column is remembered').toBe(METRIC_COUNT - 1);
   });
 
   it('clears the last results when Retrieve runs, so a failed request leaves nothing old on the page', () => {
@@ -261,18 +266,18 @@ describe('PmaHistoryComponent', () => {
       const t = component.buildExport({scope: 'all', format: 'csv'});
       expect(t.title).toBe('Performance History');
       expect(t.columns.length).toBe(component.displayedColumns.length);
-      expect(t.columns.find(c => c.key === 'account-return')).toEqual(jasmine.objectContaining(
+      expect(t.columns.find(c => c.key === 'account-BaseTotalRor')).toEqual(jasmine.objectContaining(
         {header: 'Return', group: 'Portfolio', digits: '.4-4'}));
-      expect(t.columns.find(c => c.key === 'benchmark-return')?.group).toBe('Benchmark');
+      expect(t.columns.find(c => c.key === 'benchmark-BaseTotalRor')?.group).toBe('Benchmark');
     });
 
     it('labels weight and return with (%) and shows their values as sent', () => {
       const t = component.buildExport({scope: 'all', format: 'xlsx'});
-      expect(t.columns.find(c => c.key === 'account-weight')?.percent).toBeTrue();
-      expect(t.columns.find(c => c.key === 'account-return')?.percent).toBeTrue();
-      expect(t.columns.find(c => c.key === 'account-bmv')?.percent).toBeFalsy();
+      expect(t.columns.find(c => c.key === 'account-CompositeBeginWeight')?.percent).toBeTrue();
+      expect(t.columns.find(c => c.key === 'account-BaseTotalRor')?.percent).toBeTrue();
+      expect(t.columns.find(c => c.key === 'account-CompositeBeginMV')?.percent).toBeFalsy();
       const cash = t.rows.find(r => r.values['name'] === 'Cash');
-      expect(cash.values['account-weight']).toBe(50);
+      expect(cash.values['account-CompositeBeginWeight']).toBe(50);
 
       fixture.detectChanges();
       const text = fixture.nativeElement.querySelector('.mat-mdc-table')?.textContent ?? '';
@@ -284,12 +289,12 @@ describe('PmaHistoryComponent', () => {
 
     it('shows contribution for the portfolio and benchmark, in percent', () => {
       const t = component.buildExport({scope: 'all', format: 'csv'});
-      expect(t.columns.find(c => c.key === 'account-contribution')).toEqual(jasmine.objectContaining(
+      expect(t.columns.find(c => c.key === 'account-CompositeBaseContribution')).toEqual(jasmine.objectContaining(
         {header: 'Contribution', group: 'Portfolio', digits: '.4-4', percent: true}));
-      expect(t.columns.find(c => c.key === 'benchmark-contribution')?.group).toBe('Benchmark');
+      expect(t.columns.find(c => c.key === 'benchmark-CompositeBaseContribution')?.group).toBe('Benchmark');
       const equities = t.rows.find(r => r.values['name'] === 'Equities' && r.values['endDate'] === '2026-08-31');
-      expect(equities.values['account-contribution']).toBe(0.005);
-      expect(equities.values['benchmark-contribution']).toBe(0.0025);
+      expect(equities.values['account-CompositeBaseContribution']).toBe(0.005);
+      expect(equities.values['benchmark-CompositeBaseContribution']).toBe(0.0025);
 
       fixture.detectChanges();
       const text = fixture.nativeElement.querySelector('.mat-mdc-table')?.textContent ?? '';
@@ -298,17 +303,17 @@ describe('PmaHistoryComponent', () => {
 
     it('shows local return and local contribution for the portfolio and benchmark, in percent', () => {
       const t = component.buildExport({scope: 'all', format: 'csv'});
-      expect(t.columns.find(c => c.key === 'account-localReturn')).toEqual(jasmine.objectContaining(
+      expect(t.columns.find(c => c.key === 'account-CompositeLocalTotalRor')).toEqual(jasmine.objectContaining(
         {header: 'Local Return', group: 'Portfolio', digits: '.4-4', percent: true}));
-      expect(t.columns.find(c => c.key === 'account-localContribution')).toEqual(jasmine.objectContaining(
+      expect(t.columns.find(c => c.key === 'account-CompositeLocalContribution')).toEqual(jasmine.objectContaining(
         {header: 'Local Contribution', group: 'Portfolio', percent: true}));
-      expect(t.columns.find(c => c.key === 'benchmark-localReturn')?.group).toBe('Benchmark');
+      expect(t.columns.find(c => c.key === 'benchmark-CompositeLocalTotalRor')?.group).toBe('Benchmark');
       const equities = t.rows.find(r => r.values['name'] === 'Equities' && r.values['endDate'] === '2026-08-31');
-      expect(equities.values['account-localReturn']).toBe(0.04);
-      expect(equities.values['account-localContribution']).toBe(0.01);
-      expect(equities.values['benchmark-localReturn']).toBe(0.02);
+      expect(equities.values['account-CompositeLocalTotalRor']).toBe(0.04);
+      expect(equities.values['account-CompositeLocalContribution']).toBe(0.01);
+      expect(equities.values['benchmark-CompositeLocalTotalRor']).toBe(0.02);
       // Placed after the base return and contribution
-      const keys = component.metrics.map(m => m.key);
+      const keys = metricKeys();
       const at = keys.indexOf('contribution');
       expect(keys.slice(at, at + 3)).toEqual(['contribution', 'localReturn', 'localContribution']);
 
@@ -320,16 +325,16 @@ describe('PmaHistoryComponent', () => {
 
     it('shows currency return and currency contribution after the local ones, in percent', () => {
       const t = component.buildExport({scope: 'all', format: 'csv'});
-      expect(t.columns.find(c => c.key === 'account-currencyReturn')).toEqual(jasmine.objectContaining(
+      expect(t.columns.find(c => c.key === 'account-CurrencyTotalRor')).toEqual(jasmine.objectContaining(
         {header: 'Currency Return', group: 'Portfolio', digits: '.4-4', percent: true}));
-      expect(t.columns.find(c => c.key === 'account-currencyContribution')).toEqual(jasmine.objectContaining(
+      expect(t.columns.find(c => c.key === 'account-CurrencyContribution')).toEqual(jasmine.objectContaining(
         {header: 'Currency Contribution', group: 'Portfolio', percent: true}));
       const equities = t.rows.find(r => r.values['name'] === 'Equities' && r.values['endDate'] === '2026-08-31');
-      expect(equities.values['account-currencyReturn']).toBe(-0.02);
-      expect(equities.values['account-currencyContribution']).toBe(-0.005);
+      expect(equities.values['account-CurrencyTotalRor']).toBe(-0.02);
+      expect(equities.values['account-CurrencyContribution']).toBe(-0.005);
       // the benchmark rows in this data have no currency values
-      expect(equities.values['benchmark-currencyReturn']).toBeNull();
-      const keys = component.metrics.map(m => m.key);
+      expect(equities.values['benchmark-CurrencyTotalRor']).toBeNull();
+      const keys = metricKeys();
       expect(keys.slice(keys.indexOf('localContribution') + 1, keys.indexOf('localContribution') + 3))
         .toEqual(['currencyReturn', 'currencyContribution']);
 
@@ -341,17 +346,17 @@ describe('PmaHistoryComponent', () => {
 
     it('shows income and principal return and contribution last, in percent', () => {
       const t = component.buildExport({scope: 'all', format: 'csv'});
-      expect(t.columns.find(c => c.key === 'account-incomeReturn')).toEqual(jasmine.objectContaining(
+      expect(t.columns.find(c => c.key === 'account-CompositeIncomeTotalRor')).toEqual(jasmine.objectContaining(
         {header: 'Income Return', group: 'Portfolio', digits: '.4-4', percent: true}));
-      expect(t.columns.find(c => c.key === 'account-principalContribution')).toEqual(jasmine.objectContaining(
+      expect(t.columns.find(c => c.key === 'account-PrincipalContribution')).toEqual(jasmine.objectContaining(
         {header: 'Principal Contribution', group: 'Portfolio', percent: true}));
       const equities = t.rows.find(r => r.values['name'] === 'Equities' && r.values['endDate'] === '2026-08-31');
       // income + principal = the return
       const value = (key: string) => equities.values[key] as number;
-      expect(value('account-incomeReturn') + value('account-principalReturn')).toBeCloseTo(value('account-return'), 12);
-      expect(equities.values['account-incomeContribution']).toBe(0.00125);
-      expect(equities.values['benchmark-incomeReturn']).toBeNull();
-      expect(component.metrics.map(m => m.key).slice(-4))
+      expect(value('account-CompositeIncomeTotalRor') + value('account-PrincipalTotalRor')).toBeCloseTo(value('account-BaseTotalRor'), 12);
+      expect(equities.values['account-CompositeIncomeContribution']).toBe(0.00125);
+      expect(equities.values['benchmark-CompositeIncomeTotalRor']).toBeNull();
+      expect(metricKeys().slice(-4))
         .toEqual(['incomeReturn', 'incomeContribution', 'principalReturn', 'principalContribution']);
 
       fixture.detectChanges();
@@ -361,13 +366,13 @@ describe('PmaHistoryComponent', () => {
     });
 
     it('shows the net of fee return right after the return, blank below the Total', () => {
-      const keys = component.metrics.map(m => m.key);
+      const keys = metricKeys();
       expect(keys.slice(keys.indexOf('return'), keys.indexOf('return') + 3)).toEqual(['return', 'netOfFeeReturn', 'contribution']);
       const t = component.buildExport({scope: 'all', format: 'csv'});
-      expect(t.columns.find(c => c.key === 'account-netOfFeeReturn')).toEqual(jasmine.objectContaining(
+      expect(t.columns.find(c => c.key === 'account-NetOfFeeTotalRor')).toEqual(jasmine.objectContaining(
         {header: 'Net of Fee Return', group: 'Portfolio', digits: '.4-4', percent: true}));
       const equities = t.rows.find(r => r.values['name'] === 'Equities' && r.values['endDate'] === '2026-08-31');
-      expect(equities.values['account-netOfFeeReturn']).toBeNull();
+      expect(equities.values['account-NetOfFeeTotalRor']).toBeNull();
 
       fixture.detectChanges();
       const text = fixture.nativeElement.querySelector('.mat-mdc-table')?.textContent ?? '';
@@ -375,14 +380,14 @@ describe('PmaHistoryComponent', () => {
     });
 
     it('shows the end-of-day flows, income and fees as amounts after the BOD flows', () => {
-      const keys = component.metrics.map(m => m.key);
+      const keys = metricKeys();
       const at = keys.indexOf('bodOutflow');
       expect(keys.slice(at + 1, at + 6)).toEqual(['eodInflow', 'eodOutflow', 'incomeReceived', 'incomeCashIn', 'feesPaid']);
       const t = component.buildExport({scope: 'all', format: 'csv'});
-      expect(t.columns.find(c => c.key === 'account-eodInflow')).toEqual(jasmine.objectContaining(
+      expect(t.columns.find(c => c.key === 'account-CompositeEODInflow')).toEqual(jasmine.objectContaining(
         {header: 'EOD Inflow', group: 'Portfolio', digits: '.2-2'}));
-      expect(t.columns.find(c => c.key === 'account-eodInflow')?.percent).toBeFalsy();
-      expect(t.columns.find(c => c.key === 'benchmark-feesPaid')?.header).toBe('Fees Paid');
+      expect(t.columns.find(c => c.key === 'account-CompositeEODInflow')?.percent).toBeFalsy();
+      expect(t.columns.find(c => c.key === 'benchmark-CompositeFeesPaid')?.header).toBe('Fees Paid');
 
       fixture.detectChanges();
       const text = fixture.nativeElement.querySelector('.mat-mdc-table')?.textContent ?? '';
@@ -394,8 +399,8 @@ describe('PmaHistoryComponent', () => {
     it('shows percentages with 4 decimals and amounts with 2', () => {
       const t = component.buildExport({scope: 'all', format: 'csv'});
       expect(t.columns.filter(c => c.percent).every(c => c.digits === '.4-4')).toBeTrue();
-      expect(t.columns.find(c => c.key === 'account-bmv')?.digits).toBe('.2-2');
-      expect(t.columns.find(c => c.key === 'benchmark-emv')?.digits).toBe('.2-2');
+      expect(t.columns.find(c => c.key === 'account-CompositeBeginMV')?.digits).toBe('.2-2');
+      expect(t.columns.find(c => c.key === 'benchmark-CompositeEndMV')?.digits).toBe('.2-2');
     });
 
     it('changes the decimals of percentage columns from the toolbar, and remembers them', () => {
@@ -407,8 +412,8 @@ describe('PmaHistoryComponent', () => {
       expect(component.percentDecimals).toBe(6);
       expect(localStorage.getItem('minerva.pmaHistory.percentDecimals')).toBe('6');
       const t = component.buildExport({scope: 'all', format: 'xlsx'});
-      expect(t.columns.find(c => c.key === 'account-return')?.digits).toBe('.6-6');
-      expect(t.columns.find(c => c.key === 'account-bmv')?.digits).toBe('.2-2');
+      expect(t.columns.find(c => c.key === 'account-BaseTotalRor')?.digits).toBe('.6-6');
+      expect(t.columns.find(c => c.key === 'account-CompositeBeginMV')?.digits).toBe('.2-2');
       const text = fixture.nativeElement.querySelector('.mat-mdc-table')?.textContent ?? '';
       expect(text).toContain('(0.020000)');
 
@@ -428,7 +433,7 @@ describe('PmaHistoryComponent', () => {
     });
 
     it('filters weight in percentage points, as shown', () => {
-      component.onFilterChange('account-weight', '>60');
+      component.onFilterChange('account-CompositeBeginWeight', '>60');
       const view = component.buildExport({scope: 'view', format: 'csv'});
       expect(view.rows.every(r => r.values['name'] === 'Total')).toBeTrue();
     });
@@ -444,8 +449,8 @@ describe('PmaHistoryComponent', () => {
         ['2026-08-31', 'Total', 0, true],
         ['2026-08-31', 'Cash', 1, false]
       ]);
-      expect(view.rows[1].values['account-return']).toBe(0.002);
-      expect(view.rows[1].values['benchmark-return']).toBe(0.001);
+      expect(view.rows[1].values['account-BaseTotalRor']).toBe(0.002);
+      expect(view.rows[1].values['benchmark-BaseTotalRor']).toBe(0.001);
       expect(view.details.find(d => d[0] === 'Rows')[1])
         .toBe('Current view, 4 of 6 rows; filters: Name "cash"; sorted by End Date, descending');
 
@@ -473,78 +478,118 @@ describe('PmaHistoryComponent', () => {
       .map((th: HTMLElement) => th.textContent.trim());
     const groupHeaders = () => [...fixture.nativeElement.querySelectorAll('tr.group-header-row th.group-header')]
       .map((th: HTMLElement) => [th.textContent.trim(), th.getAttribute('colspan')]);
-    const metric = (key: string) => component.metrics.find(m => m.key === key);
+    const without = (side: string, field: string) => component.layoutColumns.filter(c => !(c.side === side && c.field === field));
 
-    it('shows every column by default, with Name, Start Date and End Date always shown', () => {
-      expect(component.displayedColumns.length).toBe(3 + 2 * component.metrics.length);
-      const fixed = [...fixture.nativeElement.querySelectorAll('.column-menu-fixed input')] as HTMLInputElement[];
-      expect(fixed.length).toBe(3);
-      expect(fixed.every(i => i.checked && i.disabled)).toBeTrue();
+    it('shows the Default view, every metric for both groups, with Name, Start Date and End Date always shown', () => {
+      expect(component.displayedColumns.length).toBe(3 + 2 * METRIC_COUNT);
+      expect(component.displayedColumns.slice(0, 4)).toEqual(['name', 'startDate', 'endDate', 'account-CompositeBeginMV']);
+      expect(headers().slice(0, 5)).toEqual(['Name', 'Start Date', 'End Date', 'BMV', 'EMV']);
     });
 
     it('hides a metric in one group only, and narrows that group header', () => {
-      component.toggleColumn('benchmark', metric('emv'));
+      component.onColumnsChange(without('BENCHMARK', 'CompositeEndMV'));
       fixture.detectChanges();
 
-      expect(component.displayedColumns).toContain('account-emv');
-      expect(component.displayedColumns).not.toContain('benchmark-emv');
-      expect(component.filterColumns).not.toContain('filter-benchmark-emv');
-      expect(groupHeaders()).toEqual([['Portfolio', String(component.metrics.length)], ['Benchmark', String(component.metrics.length - 1)]]);
+      expect(component.displayedColumns).toContain('account-CompositeEndMV');
+      expect(component.displayedColumns).not.toContain('benchmark-CompositeEndMV');
+      expect(component.filterColumns).not.toContain('filter-benchmark-CompositeEndMV');
+      expect(groupHeaders()).toEqual([['Portfolio', String(METRIC_COUNT)], ['Benchmark', String(METRIC_COUNT - 1)]]);
       expect(headers().filter(h => h === 'EMV').length).toBe(1);
     });
 
-    it('hides a whole group, dropping its header, and shows it again from the group checkbox', () => {
-      component.toggleGroup('benchmark');
+    it('drops the header of a group with no columns', () => {
+      component.onColumnsChange(component.layoutColumns.filter(c => c.side === 'ACCOUNT'));
       fixture.detectChanges();
       expect(component.displayedColumns.some(c => c.startsWith('benchmark-'))).toBeFalse();
-      expect(groupHeaders()).toEqual([['Portfolio', String(component.metrics.length)]]);
-      expect(component.groupVisibility('benchmark')).toBe('none');
-
-      component.toggleColumn('benchmark', metric('return'));
-      expect(component.groupVisibility('benchmark')).toBe('some');
-      component.toggleGroup('benchmark');
-      expect(component.groupVisibility('benchmark')).toBe('all');
+      expect(groupHeaders()).toEqual([['Portfolio', String(METRIC_COUNT)]]);
     });
 
-    it('moves the group border to the first shown metric', () => {
-      component.toggleColumn('account', metric('bmv'));
+    it('shows the columns in the layout order, a field the profile has beyond the defaults included', () => {
+      const columns: ReportColumn[] = [
+        {field: 'BaseTotalRor', side: 'ACCOUNT', label: 'Gross'},
+        {field: 'CompositeEndMV', side: 'ACCOUNT'},
+        {field: 'CompositeBaseAdjustedMarketValue', side: 'BENCHMARK'}
+      ];
+      component.onColumnsChange(columns);
       fixture.detectChanges();
+      expect(component.displayedColumns.slice(3)).toEqual(
+        ['account-BaseTotalRor', 'account-CompositeEndMV', 'benchmark-CompositeBaseAdjustedMarketValue']);
+      expect(headers().slice(3, 5)).toEqual(['Gross (%)', 'EMV']);
       const start = fixture.nativeElement.querySelector('tr.mat-mdc-header-row:not(.group-header-row):not(.filter-row) th.group-start');
-      expect(start.textContent.trim()).toBe('EMV');
+      expect(start.textContent.trim()).toBe('Gross (%)');
     });
 
     it('exports only the shown columns', () => {
-      component.toggleColumn('account', metric('bmv'));
-      component.toggleGroup('benchmark');
+      component.onColumnsChange(without('ACCOUNT', 'CompositeBeginMV').filter(c => c.side === 'ACCOUNT'));
       const t = component.buildExport({scope: 'all', format: 'csv'});
       expect(t.columns.map(c => c.key)).toEqual(component.displayedColumns);
-      expect(t.columns.map(c => c.key).slice(0, 4)).toEqual(['name', 'startDate', 'endDate', 'account-emv']);
+      expect(t.columns.map(c => c.key).slice(0, 4)).toEqual(['name', 'startDate', 'endDate', 'account-CompositeEndMV']);
       expect(t.columns.some(c => c.group === 'Benchmark')).toBeFalse();
     });
 
     it('drops the filter and sort of a column it hides', () => {
-      component.onFilterChange('account-return', '>0.015');
-      component.onSortChange({active: 'account-return', direction: 'desc'});
+      component.onFilterChange('account-BaseTotalRor', '>0.015');
+      component.onSortChange({active: 'account-BaseTotalRor', direction: 'desc'});
       expect(component.visibleRows).toBe(2);
 
-      component.toggleColumn('account', metric('return'));
-      expect(component.columnFilters['account-return']).toBeUndefined();
+      component.onColumnsChange(without('ACCOUNT', 'BaseTotalRor'));
+      expect(component.columnFilters['account-BaseTotalRor']).toBeUndefined();
       expect(component.sort.direction).toBe('');
       expect(component.visibleRows).toBe(3);
     });
 
-    it('remembers hidden columns, ignoring unknown ones, and Show all brings them back', () => {
-      component.toggleColumn('account', metric('weight'));
-      expect(JSON.parse(localStorage.getItem('minerva.pmaHistory.hiddenColumns'))).toEqual(['account-weight']);
+    it('remembers the layout, and takes over the columns the old chooser hid', () => {
+      component.onColumnsChange(without('ACCOUNT', 'CompositeBeginWeight'));
+      expect(TestBed.createComponent(PmaHistoryComponent).componentInstance.displayedColumns).not.toContain('account-CompositeBeginWeight');
 
+      localStorage.removeItem('minerva.pmaHistory.layout');
       localStorage.setItem('minerva.pmaHistory.hiddenColumns', JSON.stringify(['benchmark-bmv', 'account-gone']));
       const again = TestBed.createComponent(PmaHistoryComponent).componentInstance;
-      expect(again.hiddenColumnCount).toBe(1);
-      expect(again.displayedColumns).not.toContain('benchmark-bmv');
+      expect(again.displayedColumns.length).toBe(3 + 2 * METRIC_COUNT - 1);
+      expect(again.displayedColumns).not.toContain('benchmark-CompositeBeginMV');
+      // the old key goes once the layout is saved
+      again.onColumnsChange(again.layoutColumns);
+      expect(localStorage.getItem('minerva.pmaHistory.hiddenColumns')).toBeNull();
+    });
 
-      again.showAllColumns();
-      expect(again.hiddenColumnCount).toBe(0);
-      expect(again.displayedColumns.length).toBe(3 + 2 * again.metrics.length);
+    it('opens a view: its columns, decimals and sort; Default brings the defaults back', () => {
+      component.onOpenView({view: {reportType: 'HISTORY', name: 'Returns', layout: {
+        columns: [{field: 'BaseTotalRor', side: 'ACCOUNT'}, {field: 'BaseTotalRor', side: 'BENCHMARK'}],
+        percentDecimals: 2, sortColumn: 'account-BaseTotalRor', sortDirection: 'desc'}} as any, layoutOnly: true});
+      fixture.detectChanges();
+      expect(component.displayedColumns.slice(3)).toEqual(['account-BaseTotalRor', 'benchmark-BaseTotalRor']);
+      expect(component.percentDecimals).toBe(2);
+      expect(component.sort).toEqual({active: 'account-BaseTotalRor', direction: 'desc'});
+
+      component.onOpenView({view: null, layoutOnly: false});
+      expect(component.displayedColumns.length).toBe(3 + 2 * METRIC_COUNT);
+      expect(component.percentDecimals).toBe(4);
+    });
+
+    it('captures the form and the layout for Save', () => {
+      component.exportForm.patchValue({account: {id: 100010}, benchmark: {id: 100009}, profile: {id: 3},
+        start: new Date(2026, 0, 1), end: new Date(2026, 8, 30), period: 'M'});
+      component.onColumnsChange([{field: 'BaseTotalRor', side: 'ACCOUNT'}]);
+      const state = component.captureView();
+      expect(state.criteria).toEqual(jasmine.objectContaining({accountId: 100010, benchmarkId: 100009, profileId: 3, period: 'M',
+        startDate: {rule: 'FIXED', date: '2026-01-01'}, endDate: {rule: 'FIXED', date: '2026-09-30'}}));
+      expect(state.layout.columns).toEqual([{field: 'BaseTotalRor', side: 'ACCOUNT'}]);
+      expect(Object.keys(state.layout.columnWidths!)).toEqual(['name', 'startDate', 'endDate', 'account-BaseTotalRor']);
+    });
+
+    it('opening a saved view with its criteria fills in the form and retrieves', () => {
+      const run = spyOn(TestBed.inject(PmaExportService), 'runPmaHistory').and.returnValue(of({exportRows: {}} as any));
+      component.onOpenView({view: {reportType: 'HISTORY', name: 'Q', layout: {columns: [{field: 'BaseTotalRor', side: 'ACCOUNT'}]},
+        criteria: {accountId: 100010, accountName: 'GROWTH - Growth', profileId: 3, profileName: 'GICS', period: 'Q',
+          resolvedStartDate: '2026-01-01', resolvedEndDate: '2026-09-30'}} as any, layoutOnly: false});
+      const form = component.exportForm.value;
+      expect(form.account).toEqual(jasmine.objectContaining({id: 100010, displayValue: 'GROWTH - Growth'}));
+      expect(form.benchmark).toBeNull();
+      expect(form.period).toBe('Q');
+      expect(form.start.getFullYear()).toBe(2026);
+      expect(form.end.getMonth()).toBe(8);
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(run.calls.mostRecent().args[0].period).toBe('Q');
     });
   });
 

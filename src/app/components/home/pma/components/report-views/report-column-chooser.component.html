@@ -1,0 +1,63 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+<div class="dropdown column-chooser">
+  <button (click)="load()" [attr.aria-label]="'Choose columns, ' + columns.length + ' shown'"
+          [title]="'Choose columns (' + columns.length + ' shown)'" aria-expanded="false"
+          class="btn btn-sm toolbar-icon-btn columns-toggle" data-bs-auto-close="outside" data-bs-toggle="dropdown" type="button">
+    <i aria-hidden="true" class="bi bi-layout-three-columns"></i>
+  </button>
+  <div class="dropdown-menu dropdown-menu-end chooser-menu">
+    <ng-container *ngIf="periodOptions.length">
+      <h6 class="dropdown-header">Periods</h6>
+      <div class="chooser-periods">
+        <label *ngFor="let p of periodOptions" class="form-check column-option">
+          <input (change)="togglePeriod(p.key)" [checked]="isPeriodShown(p.key)"
+                 [disabled]="isPeriodShown(p.key) && periods.length === 1" class="form-check-input" type="checkbox">
+          <span class="form-check-label">{{ p.label }}</span>
+        </label>
+      </div>
+    </ng-container>
+
+    <h6 class="dropdown-header">Shown, in order</h6>
+    <div *ngIf="!columns.length" class="chooser-empty">No columns: add some below.</div>
+    <ol class="chooser-shown">
+      <li *ngFor="let c of columns; let i = index; let first = first; let last = last; trackBy: trackColumn">
+        <span [title]="c.field" class="text-truncate">{{ label(c) }}</span>
+        <span class="side-badge" [class.benchmark]="c.side === 'BENCHMARK'">{{ sideLabels[c.side] }}</span>
+        <span class="chooser-actions">
+          <button (click)="move(i, -1)" [attr.aria-label]="'Move ' + label(c) + ' left'" [disabled]="first"
+                  class="btn btn-sm chooser-btn" title="Move left" type="button"><i aria-hidden="true" class="bi bi-arrow-up"></i></button>
+          <button (click)="move(i, 1)" [attr.aria-label]="'Move ' + label(c) + ' right'" [disabled]="last"
+                  class="btn btn-sm chooser-btn" title="Move right" type="button"><i aria-hidden="true" class="bi bi-arrow-down"></i></button>
+          <button (click)="remove(i)" [attr.aria-label]="'Remove ' + label(c)" class="btn btn-sm chooser-btn"
+                  title="Remove" type="button"><i aria-hidden="true" class="bi bi-x-lg"></i></button>
+        </span>
+      </li>
+    </ol>
+
+    <h6 class="dropdown-header">Add columns</h6>
+    <div class="chooser-search">
+      <input [(ngModel)]="search" aria-label="Search fields" class="form-control form-control-sm" placeholder="Search fields">
+    </div>
+    <div class="chooser-fields">
+      <div *ngIf="loading" class="chooser-empty">Loading fields…</div>
+      <div *ngIf="error" class="chooser-empty text-danger" role="alert">{{ error }}</div>
+      <div *ngIf="!loading && !error && !shownFields.length" class="chooser-empty">No field matches.</div>
+      <div *ngFor="let f of shownFields" class="chooser-field">
+        <span [title]="f.name" class="text-truncate">{{ fieldLabel(f) }}</span>
+        <label *ngFor="let s of sides" class="form-check mb-0">
+          <input (change)="toggle(f.name, s)" [attr.aria-label]="sideLabels[s] + ' ' + fieldLabel(f)"
+                 [checked]="isShown(f.name, s)" class="form-check-input" type="checkbox">
+          <span class="form-check-label">{{ sideLabels[s] }}</span>
+        </label>
+      </div>
+    </div>
+    <div class="column-menu-footer">
+      <button (click)="reset()" class="btn btn-sm btn-link" type="button">Reset to default</button>
+    </div>
+  </div>
+</div>

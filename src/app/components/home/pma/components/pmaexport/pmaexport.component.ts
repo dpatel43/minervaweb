@@ -8,7 +8,7 @@
 import {Component, Inject, LOCALE_ID, OnInit} from '@angular/core';
 import {formatDate} from '@angular/common';
 import {formatValue} from '../../../../common/pipes/number-format';
-import {fixedDigits, loadDecimals, saveDecimals} from '../../../../common/decimals-control/decimals-control.component';
+import {AMOUNT_DIGITS, DEFAULT_PERCENT_DECIMALS, fixedDigits, loadDecimals, saveDecimals} from '../../../../common/decimals-control/decimals-control.component';
 import {MatTreeFlattener} from "@angular/material/tree";
 import {FlatTreeControl} from "@angular/cdk/tree";
 import {PmaSummaryExportRequest} from "../../data/pmaexport/pma-summary-export-request";
@@ -32,10 +32,35 @@ import {
   buildExportFile, downloadBlob, ExportColumn, exportFileName, ExportRequest, exportValues, flattenForExport, isoDate,
   TableExport
 } from '../../../../common/table-export/table-export';
+import {ReportViewService} from '../../services/report-view.service';
+import {OpenView} from '../report-views/report-views-menu.component';
+import {
+  ColumnSide, columnId, columnLabel, fieldLabel, isoDay, localDate, pickerValue, ReportColumn, ReportViewState, SIDE_LABELS
+} from '../../data/report-views/report-view';
 
 const COLUMN_WIDTHS_KEY = 'minerva.pmaExport.columnWidths';
 const SHOW_FILTERS_KEY = 'minerva.pmaExport.showColumnFilters';
 const PERCENT_DECIMALS_KEY = 'minerva.pmaExport.percentDecimals';
+/** The working layout (columns and periods), kept per browser */
+const LAYOUT_KEY = 'minerva.pmaExport.layout';
+
+/** The Default view: the total return of the portfolio and, when retrieved with one, the benchmark */
+export const DEFAULT_SUMMARY_COLUMNS: ReportColumn[] = [
+  {field: 'BaseTotalRor', side: 'ACCOUNT'},
+  {field: 'BaseTotalRor', side: 'BENCHMARK'}
+];
+
+/** A table column: one of the layout's columns in one period, id e.g. YTD|account-BaseTotalRor */
+interface PeriodColumn {
+  id: string;
+  period: { key: string; label: string };
+  column: ReportColumn;
+  /** The header under the period's */
+  header: string;
+  percent: boolean;
+  /** The period's first column draws the group's left border */
+  groupStart: boolean;
+}
 
 export interface PmaExportRowView extends FilterContext {
   name: string;
@@ -95,24 +120,64 @@ export class PMAExportComponent implements OnInit {
     {key: 'ITD', label: 'Inception to Date'}
   ];
 
-  /** Whether the retrieved data has a benchmark: each period then has a Portfolio and a Benchmark column */
+  readonly defaultColumns = DEFAULT_SUMMARY_COLUMNS;
+  /** The working layout: the columns each period shows, and the periods, from the open view and the chooser */
+  layoutColumns: ReportColumn[] = DEFAULT_SUMMARY_COLUMNS.map(c => ({...c}));
+  layoutPeriods: string[] = this.periods.map(p => p.key);
+  /** Which fields are percentages: returns until the API's field list says otherwise */
+  private percentFields = new Set(['BaseTotalRor', 'CompositeIncomeTotalRor', 'PrincipalTotalRor', 'NetOfFeeTotalRor']);
+
+  /** Whether the retrieved data has a benchmark: only then are the benchmark's columns shown */
   showBenchmark = false;
-  displayedColumns: string[] = this.columnsFor(false);
-  /** Period headers above the Portfolio/Benchmark pairs, shown with a benchmark */
-  readonly groupColumns = ['group-name', ...this.periods.map(p => 'group-' + p.key)];
+  displayedColumns: string[] = ['name'];
+  /** Period headers above each period's columns, shown when a period has more than one */
+  groupColumns: string[] = ['group-name'];
+  periodColumns: PeriodColumn[] = [];
+  /** The periods shown, in order */
+  shownPeriods: { key: string; label: string }[] = [];
+  /** Columns under each period; with one, the period is the column's header and there is no group row */
+  columnsPerPeriod = 1;
 
-  /** A period's benchmark column id */
-  benchmarkColumn(periodKey: string): string {
-    return 'bench-' + periodKey;
-  }
-
-  private columnsFor(benchmark: boolean): string[] {
-    const columns = ['name'];
-    for (const p of this.periods) {
-      columns.push(p.key, ...(benchmark ? [this.benchmarkColumn(p.key)] : []));
+  /** Rebuilds the table's columns from the layout and showBenchmark */
+  private updateColumns() {
+    this.shownPeriods = this.periods.filter(p => this.layoutPeriods.includes(p.key));
+    const columns = this.layoutColumns.filter(c => c.side === 'ACCOUNT' || this.showBenchmark);
+    const oneField = new Set(columns.map(c => c.field)).size === 1;
+    this.columnsPerPeriod = columns.length;
+    this.periodColumns = [];
+    for (const period of this.shownPeriods) {
+      columns.forEach((column, i) => {
+        const percent = this.percentFields.has(column.field);
+        const header = columns.length === 1 ? period.label + (percent ? ' (%)' : '')
+          : oneField ? SIDE_LABELS[column.side]
+            : (column.side === 'BENCHMARK' ? 'Benchmark ' : '') + columnLabel(column) + (percent ? ' (%)' : '');
+        this.periodColumns.push({id: `${period.key}|${columnId(column)}`, period, column, header, percent, groupStart: i === 0 && columns.length > 1});
+      });
     }
-    return columns;
+    for (const c of this.periodColumns) {
+      if (!(this.columnWidths[c.id] > 0)) {
+        this.columnWidths[c.id] = c.column.side === 'BENCHMARK' ? 100 : 120;
+      }
+    }
+    this.displayedColumns = ['name', ...this.periodColumns.map(c => c.id)];
+    this.groupColumns = ['group-name', ...this.shownPeriods.map(p => 'group-' + p.key)];
+    // A filter or sort on a column that went goes with it
+    const ids = new Set(this.displayedColumns);
+    const filters = {...this.columnFilters};
+    Object.keys(filters).filter(c => !ids.has(c)).forEach(c => delete filters[c]);
+    this.columnFilters = filters;
+    if (this.sort.active && !ids.has(this.sort.active)) {
+      this.sort = {active: '', direction: ''};
+    }
   }
+
+  /** The group header's text: the period, with (%) when all its columns are percentages */
+  groupLabel(period: { key: string; label: string }): string {
+    const all = this.periodColumns.filter(c => c.period.key === period.key);
+    return period.label + (all.length && all.every(c => c.percent) && new Set(all.map(c => c.column.field)).size === 1 ? ' (%)' : '');
+  }
+
+  readonly trackPeriodColumn = (_: number, c: PeriodColumn) => c.id;
   loading = false;
   /** The response's data warnings, shown above the results (app-data-warnings) */
   warnings: string[] = [];
@@ -137,20 +202,143 @@ export class PMAExportComponent implements OnInit {
     {key: 'principal', label: 'Principal', field: 'PrincipalTotalRor'},
     {key: 'netOfFee', label: 'Net of Fee', field: 'NetOfFeeTotalRor'}
   ];
-  returnType: ReturnType = 'total';
+  /** The return picker's choice: shown only while every column shows the same one of its returns */
+  get returnType(): ReturnType | null {
+    const fields = new Set(this.layoutColumns.map(c => c.field));
+    return fields.size === 1 ? this.returnTypes.find(t => fields.has(t.field))?.key ?? null : null;
+  }
 
+  /** The field the charts show: the portfolio's first percentage column, else the total return */
   get returnField(): string {
-    return this.returnTypes.find(t => t.key === this.returnType).field;
+    return this.layoutColumns.find(c => c.side === 'ACCOUNT' && this.percentFields.has(c.field))?.field ?? 'BaseTotalRor';
   }
 
   get returnLabel(): string {
-    return this.returnTypes.find(t => t.key === this.returnType).label;
+    return this.returnTypes.find(t => t.field === this.returnField)?.label ?? fieldLabel(this.returnField);
   }
 
+  /** Swaps the return every column shows */
   onReturnTypeChange(type: ReturnType) {
-    this.returnType = type;
+    const field = this.returnTypes.find(t => t.key === type)!.field;
+    this.onColumnsChange(this.layoutColumns.map(c => ({...c, field})));
+  }
+
+  onColumnsChange(columns: ReportColumn[]) {
+    this.layoutColumns = columns;
+    this.updateColumns();
+    this.saveLayout();
     // Sorting and text filters work on the shown numbers, which just changed
     this.applyView();
+  }
+
+  onPeriodsChange(periods: string[]) {
+    this.layoutPeriods = periods;
+    this.updateColumns();
+    this.saveLayout();
+    this.applyView();
+  }
+
+  private loadLayout() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null');
+      if (Array.isArray(saved?.columns) && saved.columns.length) {
+        this.layoutColumns = saved.columns.filter((c: ReportColumn) => typeof c?.field === 'string' && (c.side === 'ACCOUNT' || c.side === 'BENCHMARK'));
+      }
+      if (Array.isArray(saved?.periods) && saved.periods.length) {
+        this.layoutPeriods = this.periods.map(p => p.key).filter(k => saved.periods.includes(k));
+      }
+    } catch {
+      // unreadable: the Default view
+    }
+  }
+
+  private saveLayout() {
+    try {
+      localStorage.setItem(LAYOUT_KEY, JSON.stringify({columns: this.layoutColumns, periods: this.layoutPeriods}));
+    } catch {
+      // storage unavailable: the choice just won't be remembered
+    }
+  }
+
+  /** What the screen has now, for the Views menu's Save */
+  readonly captureView = (): ReportViewState => {
+    const form = this.exportForm.value;
+    const widths: Record<string, number> = {};
+    for (const c of this.displayedColumns) {
+      if (this.columnWidths[c] > 0) {
+        widths[c] = Math.round(this.columnWidths[c]);
+      }
+    }
+    return {
+      criteria: {
+        accountId: form.account?.id ?? undefined,
+        benchmarkId: form.benchmark?.id ?? undefined,
+        profileId: form.profile?.id ?? undefined,
+        filterSecurities: !!form.filterSecurities,
+        filterCategories: !!form.filterCategories,
+        endDate: form.end ? {rule: 'FIXED', date: isoDay(form.end)} : undefined
+      },
+      layout: {
+        columns: this.layoutColumns,
+        periods: this.layoutPeriods,
+        hideCategories: this.hiddenRows.categories || undefined,
+        hideSecurities: this.hiddenRows.securities || undefined,
+        percentDecimals: this.percentDecimals,
+        sortColumn: this.sort.active && this.sort.direction ? this.sort.active : undefined,
+        sortDirection: this.sort.active && this.sort.direction ? this.sort.direction : undefined,
+        columnWidths: widths
+      }
+    };
+  };
+
+  /** A view opened in the Views menu: its layout, and unless layoutOnly its criteria. Default restores the defaults. */
+  onOpenView({view, layoutOnly}: OpenView) {
+    const layout = view?.layout;
+    this.layoutColumns = layout?.columns?.length ? layout.columns.map(c => ({...c})) : DEFAULT_SUMMARY_COLUMNS.map(c => ({...c}));
+    this.layoutPeriods = layout?.periods?.length ? this.periods.map(p => p.key).filter(k => layout.periods!.includes(k)) : this.periods.map(p => p.key);
+    if (layout?.columnWidths) {
+      this.columnWidths = {...this.columnWidths, ...layout.columnWidths};
+      this.saveColumnWidths();
+    }
+    this.percentDecimals = layout?.percentDecimals ?? DEFAULT_PERCENT_DECIMALS;
+    saveDecimals(PERCENT_DECIMALS_KEY, this.percentDecimals);
+    this.hiddenRows = {categories: !!layout?.hideCategories, securities: !!layout?.hideSecurities};
+    this.sort = layout?.sortColumn && layout.sortDirection ? {active: layout.sortColumn, direction: layout.sortDirection} : {active: '', direction: ''};
+    this.updateColumns();
+    this.saveLayout();
+    if (view && !layoutOnly) {
+      const c = view.criteria ?? {};
+      const patch: Record<string, unknown> = {};
+      if (c.accountId != null) {
+        patch['account'] = pickerValue(c.accountId, c.accountName);
+      }
+      if (c.accountId != null || c.benchmarkId != null) {
+        patch['benchmark'] = pickerValue(c.benchmarkId, c.benchmarkName);
+      }
+      if (c.profileId != null) {
+        patch['profile'] = pickerValue(c.profileId, c.profileName);
+      }
+      if (c.filterSecurities != null) {
+        patch['filterSecurities'] = c.filterSecurities;
+      }
+      if (c.filterCategories != null) {
+        patch['filterCategories'] = c.filterCategories;
+      }
+      if (c.resolvedEndDate) {
+        patch['end'] = localDate(c.resolvedEndDate);
+      }
+      this.exportForm.patchValue(patch);
+    }
+    this.applyView();
+    // A saved report opens with its results: it runs when its criteria fill in the whole form
+    if (view && !layoutOnly && view.criteria?.accountId != null && this.exportForm.valid) {
+      this.onSubmit();
+    }
+  }
+
+  /** The profile picked now, for the column chooser's fields */
+  get pickedProfileId(): number | null {
+    return this.exportForm.value.profile?.id ?? null;
   }
 
   onPercentDecimalsChange(decimals: number) {
@@ -178,16 +366,15 @@ export class PMAExportComponent implements OnInit {
 
   private loadColumnWidths(): ColumnWidths {
     const widths: ColumnWidths = {name: 240};
-    for (const p of this.periods) {
-      widths[p.key] = 120;
-      widths[this.benchmarkColumn(p.key)] = 100;
-    }
     try {
       const saved = JSON.parse(localStorage.getItem(COLUMN_WIDTHS_KEY) ?? '{}');
-      for (const key of Object.keys(widths)) {
-        if (typeof saved[key] === 'number' && saved[key] > 0) {
-          widths[key] = saved[key];
+      for (const [key, width] of Object.entries(saved)) {
+        if (typeof width !== 'number' || width <= 0) {
+          continue;
         }
+        // Widths saved before views: YTD and bench-YTD were the total return's columns
+        const period = this.periods.find(p => p.key === key || 'bench-' + p.key === key);
+        widths[period ? `${period.key}|${key.startsWith('bench-') ? 'benchmark' : 'account'}-BaseTotalRor` : key] = width;
       }
     } catch {
       // ignore unreadable saved widths
@@ -243,8 +430,17 @@ export class PMAExportComponent implements OnInit {
   private readonly tabUrl: string;
 
   constructor(private pmaExportService: PmaExportService, @Inject(LOCALE_ID) private locale: string,
-              private assistant: AssistantContextService, route: ActivatedRoute) {
+              private assistant: AssistantContextService, route: ActivatedRoute, reportViews: ReportViewService) {
     this.tabUrl = AssistantContextService.tabUrlOf(route);
+    this.loadLayout();
+    this.updateColumns();
+    reportViews.fields('SUMMARY').subscribe({
+      next: fields => {
+        fields.forEach(f => f.percent ? this.percentFields.add(f.name) : this.percentFields.delete(f.name));
+        this.updateColumns();
+      },
+      error: () => undefined
+    });
   }
 
   hasChild = (_: number, node: ExampleFlatNode) => node.expandable;
@@ -265,7 +461,7 @@ export class PMAExportComponent implements OnInit {
     calculationRequest.endDate = this.exportForm.value.end;////new Date("2024-10-10");
     console.log(calculationRequest.endDate);
     //calculationRequest.endDate.setHours(0, 0, 0, 0);
-    calculationRequest.periods = this.periods.map(p => p.key);
+    calculationRequest.periods = [...this.layoutPeriods];
     calculationRequest.filterSecurities = !!this.exportForm.value.filterSecurities;
     calculationRequest.filterCategories = !!this.exportForm.value.filterCategories;
 
@@ -305,14 +501,9 @@ export class PMAExportComponent implements OnInit {
   /** Shows or hides the Benchmark columns; their filters and sort go with them */
   setBenchmarkShown(shown: boolean) {
     this.showBenchmark = shown;
-    this.displayedColumns = this.columnsFor(shown);
-    if (!shown) {
-      const filters = {...this.columnFilters};
-      this.periods.forEach(p => delete filters[this.benchmarkColumn(p.key)]);
-      this.columnFilters = filters;
-      if (this.sort.active.startsWith('bench-')) {
-        this.sort = {active: '', direction: ''};
-      }
+    this.updateColumns();
+    if (!this.layoutPeriods.includes(this.chartPeriod)) {
+      this.chartPeriod = this.layoutPeriods[this.layoutPeriods.length - 1];
     }
   }
 
@@ -496,14 +687,15 @@ export class PMAExportComponent implements OnInit {
 
   /** The table as an export: all columns, with rows from the current view or from everything retrieved. */
   buildExport({scope}: ExportRequest): TableExport {
-    const percentColumn = (key: string, header: string, group: string): ExportColumn =>
-      ({key, header, group, digits: this.percentDigits, percent: true, widthPx: this.columnWidths[key]});
+    const one = this.columnsPerPeriod === 1;
     const columns: ExportColumn[] = [
       {key: 'name', header: 'Name', widthPx: this.columnWidths['name']},
-      // (no flatMap: the app's TypeScript lib predates ES2019)
-      ...([] as ExportColumn[]).concat(...this.periods.map(p => this.showBenchmark
-        ? [percentColumn(p.key, 'Portfolio', p.label), percentColumn(this.benchmarkColumn(p.key), 'Benchmark', p.label)]
-        : [percentColumn(p.key, p.label, this.returnLabel + ' Return')]))
+      ...this.periodColumns.map(c => ({
+        key: c.id,
+        header: one ? c.period.label : c.header.replace(/ \(%\)$/, ''),
+        group: one ? columnLabel(c.column) : c.period.label,
+        digits: c.percent ? this.percentDigits : AMOUNT_DIGITS, percent: c.percent, widthPx: this.columnWidths[c.id]
+      }))
     ];
     const view = scope === 'view';
     const rows = flattenForExport(
@@ -516,7 +708,7 @@ export class PMAExportComponent implements OnInit {
       ['Account', account?.displayValue ?? ''],
       ['Benchmark', this.showBenchmark ? benchmark?.displayValue ?? '' : 'None'],
       ['Profile', profile?.displayValue ?? ''],
-      ['Return', this.returnLabel],
+      ...(this.returnType ? [['Return', this.returnLabel] as [string, string]] : []),
       ['As of', isoDate(end)],
       ['Rows', view ? this.describeView() : `All data, ${this.totalRows} rows`],
       ['Exported', formatDate(new Date(), 'yyyy-MM-dd HH:mm', this.locale)]
@@ -530,9 +722,8 @@ export class PMAExportComponent implements OnInit {
       if (key === 'name') {
         return 'Name';
       }
-      const benchmark = key.startsWith('bench-');
-      const period = this.periods.find(p => p.key === (benchmark ? key.slice('bench-'.length) : key))?.label ?? key;
-      return this.showBenchmark ? `${period} ${benchmark ? 'Benchmark' : 'Portfolio'}` : period;
+      const column = this.periodColumns.find(c => c.id === key);
+      return !column ? key : this.columnsPerPeriod === 1 ? column.period.label : `${column.period.label} ${column.header.replace(/ \(%\)$/, '')}`;
     };
     const parts = [`Current view, ${this.visibleRows} of ${this.totalRows} rows`];
     const filters = Object.entries(this.columnFilters)
@@ -557,10 +748,18 @@ export class PMAExportComponent implements OnInit {
       return {value: node.name, display: node.name ?? ''};
     }
     // The values are typed as Maps but arrive as plain JSON objects, keyed by period
-    const benchmark = column.startsWith('bench-');
-    const values = (benchmark ? node.pmaExportRow?.benchmarkValues : node.pmaExportRow?.accountValues) as any;
-    const value = values?.[benchmark ? column.slice('bench-'.length) : column]?.[this.returnField];
-    return {value, display: formatValue(value, this.locale, this.percentDigits)};
+    const c = this.periodColumns.find(pc => pc.id === column);
+    if (!c) {
+      return {value: null, display: ''};
+    }
+    const value = this.valueOf(node.pmaExportRow, c);
+    return {value, display: formatValue(value, this.locale, c.percent ? this.percentDigits : AMOUNT_DIGITS)};
+  }
+
+  /** A row's value in a column: the period's values of the portfolio or the benchmark, then the field */
+  valueOf(row: PmaSummaryExportRow | undefined, c: PeriodColumn): any {
+    const values = (c.column.side === 'BENCHMARK' ? row?.benchmarkValues : row?.accountValues) as any;
+    return values?.[c.period.key]?.[c.column.field];
   }
 
 

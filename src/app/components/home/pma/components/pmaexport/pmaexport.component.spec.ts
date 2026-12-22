@@ -11,6 +11,8 @@ import {MineraCommonModule} from '../../../../common/minera-common.module';
 import {HomeModule} from '../../../home.module';
 import {apiTestingProviders} from '../../../../../testing/test-providers';
 
+import {ReportViewsMenuComponent} from '../report-views/report-views-menu.component';
+import {ReportColumnChooserComponent} from '../report-views/report-column-chooser.component';
 describe('PMAExportComponent', () => {
   let component: PMAExportComponent;
   let fixture: ComponentFixture<PMAExportComponent>;
@@ -18,7 +20,7 @@ describe('PMAExportComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       // Not standalone: declared here with the modules PmaModule gives it
-      declarations: [PMAExportComponent, PmaReturnChartsComponent],
+      declarations: [PMAExportComponent, PmaReturnChartsComponent, ReportViewsMenuComponent, ReportColumnChooserComponent],
       imports: [MineraCommonModule, HomeModule],
       providers: [...apiTestingProviders, provideRouter([]), provideNoopAnimations()]
     })
@@ -27,10 +29,16 @@ describe('PMAExportComponent', () => {
 
   beforeEach(() => {
     localStorage.removeItem('minerva.pmaExport.percentDecimals');
+    localStorage.removeItem('minerva.pmaExport.layout');
+    localStorage.removeItem('minerva.pmaExport.columnWidths');
     fixture = TestBed.createComponent(PMAExportComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
+
+  /** The YTD period's portfolio column, whichever return it shows */
+  const ytdIndex = () => component.displayedColumns.findIndex(c => c.startsWith('YTD|account-'));
+  const ytdKey = () => component.displayedColumns[ytdIndex()];
 
   it('should create', () => {
     expect(component).toBeTruthy();
@@ -111,8 +119,8 @@ describe('PMAExportComponent', () => {
       fixture.detectChanges();
 
       expect(component.showBenchmark).toBeTrue();
-      expect(component.displayedColumns.slice(0, 3)).toEqual(['name', '1D', 'bench-1D']);
-      const ytd = component.displayedColumns.indexOf('YTD');
+      expect(component.displayedColumns.slice(0, 3)).toEqual(['name', '1D|account-BaseTotalRor', '1D|benchmark-BaseTotalRor']);
+      const ytd = ytdIndex();
       const cells = Array.from(fixture.nativeElement.querySelectorAll('tr.mat-mdc-row td'))
         .map((td: HTMLElement) => td.textContent.trim());
       expect(cells.slice(ytd, ytd + 2)).toEqual(['2.5000', '(1.5000)']);
@@ -135,7 +143,7 @@ describe('PMAExportComponent', () => {
     component.onSubmit();
     fixture.detectChanges();
     const ytdCell = () => {
-      const ytd = component.displayedColumns.indexOf('YTD');
+      const ytd = ytdIndex();
       return (fixture.nativeElement.querySelectorAll('tr.mat-mdc-row td')[ytd] as HTMLElement).textContent.trim();
     };
     expect(ytdCell()).toBe('2.5000');
@@ -148,13 +156,13 @@ describe('PMAExportComponent', () => {
     let table = component.buildExport({scope: 'all', format: 'csv'} as any);
     expect(table.details).toContain(['Return', 'Income']);
     expect(table.columns[1].group).toBe('Income Return');
-    expect(table.rows[0].values['YTD']).toBe(0.75);
+    expect(table.rows[0].values[ytdKey()]).toBe(0.75);
 
     component.onReturnTypeChange('principal');
     fixture.detectChanges();
     expect(ytdCell()).toBe('1.7500');
     table = component.buildExport({scope: 'all', format: 'csv'} as any);
-    expect(table.rows[0].values['YTD']).toBe(1.75);
+    expect(table.rows[0].values[ytdKey()]).toBe(1.75);
   });
 
   it('shows the net of fee return on the Total row and leaves the rows below it blank', () => {
@@ -173,7 +181,7 @@ describe('PMAExportComponent', () => {
 
     component.onReturnTypeChange('netOfFee');
     fixture.detectChanges();
-    const ytd = component.displayedColumns.indexOf('YTD');
+    const ytd = ytdIndex();
     const cell = (row: number) => ((fixture.nativeElement.querySelectorAll('tr.mat-mdc-row') as NodeListOf<HTMLElement>)[row]
       .querySelectorAll('td')[ytd] as HTMLElement).textContent.trim();
     expect(cell(0)).toBe('2.2500');
@@ -201,5 +209,77 @@ describe('PMAExportComponent', () => {
     fixture.detectChanges();
     expect(charts().field).toBe('NetOfFeeTotalRor');
     expect(charts().returnLabel).toBe('Net of Fee');
+  });
+
+  describe('columns and periods', () => {
+    const response = {
+      exportRows: [{id: 0, parentId: -1, name: 'Total',
+        accountValues: {YTD: {BaseTotalRor: 2.5, CompositeEndMV: 1234.5}, MTD: {BaseTotalRor: 0.5, CompositeEndMV: 1200}},
+        benchmarkValues: {YTD: {BaseTotalRor: -1.5}}}]
+    };
+    const retrieve = (benchmark: boolean) => {
+      const spy = spyOn(TestBed.inject(PmaExportService), 'runPmaSummaryExport').and.returnValue(of(response as any));
+      component.exportForm.patchValue({account: {id: 100010, displayValue: 'Growth Equity'}, profile: {id: 3, displayValue: 'Gics'},
+        end: new Date(2026, 10, 20), benchmark: benchmark ? {id: 100009, displayValue: 'S&P 500'} : null});
+      component.onSubmit();
+      fixture.detectChanges();
+      return spy;
+    };
+    const headers = () => [...fixture.nativeElement.querySelectorAll('tr.mat-mdc-header-row:not(.group-header-row):not(.filter-row) th')]
+      .map((th: HTMLElement) => th.textContent.trim());
+
+    it('asks only for the chosen periods and shows them in the usual order', () => {
+      component.onPeriodsChange(['YTD', 'MTD']);
+      const spy = retrieve(false);
+      expect(spy.calls.mostRecent().args[0].periods).toEqual(['YTD', 'MTD']);
+      expect(component.shownPeriods.map(p => p.key)).toEqual(['MTD', 'YTD']);
+      expect(headers()).toEqual(['Name', 'Month to Date (%)', 'Year to Date (%)']);
+    });
+
+    it('shows several columns under each period, amounts with 2 decimals, and hides the Return picker', () => {
+      component.onPeriodsChange(['MTD', 'YTD']);
+      component.onColumnsChange([{field: 'BaseTotalRor', side: 'ACCOUNT'}, {field: 'CompositeEndMV', side: 'ACCOUNT'}]);
+      retrieve(false);
+      expect(component.returnType).toBeNull();
+      expect(fixture.nativeElement.querySelector('select[aria-label="Return shown"]')).toBeNull();
+      expect(fixture.nativeElement.querySelectorAll('tr.group-header-row th.group-header').length).toBe(2);
+      expect(headers()).toEqual(['Name', 'Return (%)', 'EMV', 'Return (%)', 'EMV']);
+      const cells = [...fixture.nativeElement.querySelectorAll('tr.mat-mdc-row td')].map((td: HTMLElement) => td.textContent.trim());
+      expect(cells.slice(3)).toEqual(['2.5000', '1,234.50']);
+
+      const table = component.buildExport({scope: 'all', format: 'csv'} as any);
+      expect(table.columns.slice(1).map(c => [c.group, c.header, c.digits])).toEqual([
+        ['Month to Date', 'Return', '.4-4'], ['Month to Date', 'EMV', '.2-2'], ['Year to Date', 'Return', '.4-4'], ['Year to Date', 'EMV', '.2-2']]);
+      expect(table.details.some(d => d[0] === 'Return')).toBeFalse();
+    });
+
+    it('takes over the widths saved before views', () => {
+      localStorage.setItem('minerva.pmaExport.columnWidths', JSON.stringify({YTD: 150, 'bench-YTD': 90, name: 300}));
+      const next = TestBed.createComponent(PMAExportComponent).componentInstance;
+      expect(next.columnWidths['YTD|account-BaseTotalRor']).toBe(150);
+      expect(next.columnWidths['YTD|benchmark-BaseTotalRor']).toBe(90);
+      expect(next.columnWidths['name']).toBe(300);
+    });
+
+    it('opens a view with its columns and periods, and captures them for Save', () => {
+      const run = spyOn(TestBed.inject(PmaExportService), 'runPmaSummaryExport').and.returnValue(of({exportRows: []} as any));
+      component.onOpenView({view: {reportType: 'SUMMARY', name: 'Income', layout: {
+        columns: [{field: 'CompositeIncomeTotalRor', side: 'ACCOUNT'}], periods: ['YTD']},
+        criteria: {accountId: 100010, accountName: 'Growth Equity', profileId: 3, resolvedEndDate: '2026-11-30'}} as any, layoutOnly: false});
+      expect(component.returnType).toBe('income');
+      expect(component.layoutPeriods).toEqual(['YTD']);
+      expect(component.exportForm.value.account.id).toBe(100010);
+      expect(component.exportForm.value.end.getDate()).toBe(30);
+      expect(run.calls.mostRecent().args[0].periods).withContext('a complete form retrieves at once').toEqual(['YTD']);
+
+      const state = component.captureView();
+      expect(state.criteria.endDate).toEqual({rule: 'FIXED', date: '2026-11-30'});
+      expect(state.criteria.startDate).toBeUndefined();
+      expect(state.layout.periods).toEqual(['YTD']);
+
+      component.onOpenView({view: null, layoutOnly: false});
+      expect(component.layoutPeriods.length).toBe(component.periods.length);
+      expect(component.returnType).toBe('total');
+    });
   });
 });

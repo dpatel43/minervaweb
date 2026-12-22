@@ -16,6 +16,8 @@ import {HomeModule} from '../../../home.module';
 import {apiTestingProviders} from '../../../../../testing/test-providers';
 import {PmaExportService} from '../../services/pmaexport/pma-export.service';
 
+import {ReportViewsMenuComponent} from '../report-views/report-views-menu.component';
+import {ReportColumnChooserComponent} from '../report-views/report-column-chooser.component';
 describe('AttributionComponent', () => {
   let component: AttributionComponent;
   let fixture: ComponentFixture<AttributionComponent>;
@@ -42,12 +44,13 @@ describe('AttributionComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [AttributionComponent, AttributionChartsComponent],
+      declarations: [AttributionComponent, AttributionChartsComponent, ReportViewsMenuComponent, ReportColumnChooserComponent],
       imports: [MineraCommonModule, HomeModule],
       providers: [...apiTestingProviders, provideRouter([]), provideNoopAnimations()]
     }).compileComponents();
 
     localStorage.removeItem('minerva.attribution.percentDecimals');
+    localStorage.removeItem('minerva.attribution.layout');
     fixture = TestBed.createComponent(AttributionComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -137,7 +140,7 @@ describe('AttributionComponent', () => {
     expect(it.slice(1)).toEqual(['40.6100', '34.7200', '5.8900', '5.1000', '13.3000', '(8.2000)',
       '(0.0330)', '(2.9170)', '(0.5420)', '(0.1000)', '(3.5920)', '(0.0600)', '(0.0100)', '(0.0300)']);
     expect(rows[1].querySelectorAll('td.negative').length).toBe(9);
-    expect(component.groups).toEqual(['Weight', 'Return', 'Attribution', 'Currency']);
+    expect(component.groupRuns.map(g => g.label)).toEqual(['Weight', 'Return', 'Attribution', 'Currency']);
   });
 
   it('shows the dates when the report has several periods', () => {
@@ -183,7 +186,7 @@ describe('AttributionComponent', () => {
 
   it('sorts segments by total effect among siblings', () => {
     (component as any).convertResponse(response);
-    component.onSortChange({active: 'totalEffect', direction: 'asc'});
+    component.onSortChange({active: 'account-TotalEffect', direction: 'asc'});
     fixture.detectChanges();
 
     const names = Array.from(fixture.nativeElement.querySelectorAll('tr.mat-mdc-row td:first-child'))
@@ -228,5 +231,41 @@ describe('AttributionComponent', () => {
     const spacer = fixture.nativeElement.querySelector('tbody tr.spacer-row td.spacer-cell');
     expect(spacer).toBeTruthy();
     expect(parseFloat(spacer.style.height)).toBeGreaterThan(0);
+  });
+
+  describe('columns', () => {
+    it('keeps the Default view\'s groups and labels, and puts an added column in Other', () => {
+      component.onColumnsChange([...component.layoutColumns, {field: 'CompositeEndMV', side: 'BENCHMARK'}]);
+      (component as any).convertResponse(response);
+      fixture.detectChanges();
+      expect(component.groupRuns.map(g => [g.label, g.size])).toEqual(
+        [['Weight', 3], ['Return', 3], ['Attribution', 5], ['Currency', 3], ['Other', 1]]);
+      expect(component.displayedColumns[component.displayedColumns.length - 1]).toBe('benchmark-CompositeEndMV');
+      const headers = [...fixture.nativeElement.querySelectorAll('tr.mat-mdc-header-row:not(.group-header-row):not(.filter-row) th')]
+        .map((th: HTMLElement) => th.textContent.trim());
+      expect(headers.slice(1, 4)).toEqual(['Portfolio', 'Benchmark', 'Active']);
+      expect(headers[headers.length - 1]).toBe('Benchmark EMV');
+    });
+
+    it('takes over the widths saved before views', () => {
+      localStorage.setItem('minerva.attribution.columnWidths', JSON.stringify({accountWeight: 120, totalEffect: 80}));
+      const next = TestBed.createComponent(AttributionComponent).componentInstance;
+      expect(next.columnWidths['account-CompositeBeginWeight']).toBe(120);
+      expect(next.columnWidths['account-TotalEffect']).toBe(80);
+      localStorage.removeItem('minerva.attribution.columnWidths');
+    });
+
+    it('opens a view, and Default brings the Default columns back', () => {
+      component.onOpenView({view: {reportType: 'ATTRIBUTION', name: 'Effects', layout: {
+        columns: [{field: 'TotalEffect', side: 'ACCOUNT', label: 'Total', group: 'Attribution'}]},
+        criteria: {period: 'M', resolvedStartDate: '2026-01-01', resolvedEndDate: '2026-06-30'}} as any, layoutOnly: false});
+      expect(component.displayedColumns).toEqual(['name', 'account-TotalEffect']);
+      expect(component.exportForm.value.period).toBe('M');
+      expect(component.loading).withContext('no account in the view: nothing to retrieve').toBeFalse();
+      expect(component.captureView().criteria.startDate).toEqual({rule: 'FIXED', date: '2026-01-01'});
+
+      component.onOpenView({view: null, layoutOnly: false});
+      expect(component.valueColumns.length).toBe(14);
+    });
   });
 });
