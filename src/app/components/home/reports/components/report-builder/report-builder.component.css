@@ -1,0 +1,82 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.builder-page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* the sections scroll under the toolbar */
+.builder-body {
+  display: flex;
+  overflow-x: hidden;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-bottom: 8px;
+}
+
+.builder-body > .card {
+  flex: 0 0 auto;
+  /* a wide preview table scrolls in its own box, not the page */
+  min-width: 0;
+}
+
+.section-title {
+  font-size: inherit;
+  font-weight: 600;
+  margin: 0;
+}
+
+fieldset legend {
+  float: none;
+  width: auto;
+  margin-bottom: 4px;
+}
+
+.picker {
+  min-width: 220px;
+}
+
+.count {
+  max-width: 80px;
+}
+
+.direction {
+  max-width: 140px;
+}
+
+.columns-table th {
+  white-space: nowrap;
+}
+
+.columns-table input {
+  min-width: 140px;
+}
+
+.field-name {
+  font-family: var(--bs-font-monospace);
+}
+
+.side-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--app-accent);
+  color: var(--app-accent);
+  white-space: nowrap;
+}
+
+.side-badge.benchmark {
+  border-color: var(--app-border);
+  color: var(--bs-secondary-color);
+}

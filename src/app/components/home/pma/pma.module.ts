@@ -36,18 +36,18 @@ import {FieldsComponent} from './components/fields/fields.component';
 import {FieldDetailComponent} from './components/fields/field-detail/field-detail.component';
 import {TransactionTypesComponent} from './components/transaction-types/transaction-types.component';
 import {TransactionTypeEditorComponent} from './components/transaction-types/transaction-type-editor/transaction-type-editor.component';
-import {ReportViewsMenuComponent} from './components/report-views/report-views-menu.component';
-import {ReportColumnChooserComponent} from './components/report-views/report-column-chooser.component';
+import {ReportViewsModule} from './components/report-views/report-views.module';
 
 @NgModule({
   declarations: [PmaComponent, FieldsComponent, FieldDetailComponent, ProcessorComponent, PMAExportComponent, PmaReturnChartsComponent, PmaHistoryComponent, AttributionComponent, AttributionChartsComponent, DashboardComponent, DivergingBarsComponent,
     CumulativeReturnChartComponent, ProfileComponent, ProfileListComponent, ProfileDetailComponent,
     DqRulesComponent, DqRuleListComponent, DqRuleDetailComponent, DqConditionGroupComponent,
     DataQualityComponent, DqRunsComponent, DqBreakAccountsComponent, DqBreaksComponent, DqBreakPanelComponent, DqWorkspaceComponent,
-    TransactionTypesComponent, TransactionTypeEditorComponent, ReportViewsMenuComponent, ReportColumnChooserComponent],
+    TransactionTypesComponent, TransactionTypeEditorComponent],
   imports: [
     MineraCommonModule,
     PmaRoutingModule,
+    ReportViewsModule,
     HomeModule
   ]
 })

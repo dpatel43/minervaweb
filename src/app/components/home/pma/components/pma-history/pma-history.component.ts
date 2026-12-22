@@ -39,6 +39,7 @@ import {OpenView} from '../report-views/report-views-menu.component';
 import {
   ColumnSide, columnId, columnLabel, isoDay, localDate as isoLocalDate, pickerValue, ReportColumn, ReportViewState
 } from '../../data/report-views/report-view';
+import {DEFAULT_HISTORY_COLUMNS, DEFAULT_METRICS} from '../../data/report-views/default-columns';
 
 const COLUMN_WIDTHS_KEY = 'minerva.pmaHistory.columnWidths';
 const SHOW_FILTERS_KEY = 'minerva.pmaHistory.showColumnFilters';
@@ -127,41 +128,8 @@ interface Metric {
   percent?: boolean;
 }
 
-/** The built-in Default view's metrics, shown for the portfolio and the benchmark; the old column keys for migration */
-export const DEFAULT_METRICS: { oldKey: string; field: string; percent?: boolean }[] = [
-  {oldKey: 'bmv', field: 'CompositeBeginMV'},
-  {oldKey: 'emv', field: 'CompositeEndMV'},
-  {oldKey: 'bodInflow', field: 'CompositeBODInflow'},
-  {oldKey: 'bodOutflow', field: 'CompositeBODOutflow'},
-  // Flows after the day's price move: in the end value, but not in the value the day's return is measured on
-  {oldKey: 'eodInflow', field: 'CompositeEODInflow'},
-  {oldKey: 'eodOutflow', field: 'CompositeEODOutflow'},
-  // Dividends and coupons paid (profit, not a flow), the income credited to cash from other holdings, and fees paid
-  {oldKey: 'incomeReceived', field: 'CompositeIncomeReceived'},
-  {oldKey: 'incomeCashIn', field: 'CompositeIncomeCashIn'},
-  {oldKey: 'feesPaid', field: 'CompositeFeesPaid'},
-  {oldKey: 'weight', field: 'CompositeBeginWeight', percent: true},
-  {oldKey: 'return', field: 'BaseTotalRor', percent: true},
-  // Return is gross of fees; this one takes the fees paid off. Only the Total row has it (backend migration 082)
-  {oldKey: 'netOfFeeReturn', field: 'NetOfFeeTotalRor', percent: true},
-  {oldKey: 'contribution', field: 'CompositeBaseContribution', percent: true},
-  // In each security's local currency (FX moves taken out); categories weight their securities by base weight
-  {oldKey: 'localReturn', field: 'CompositeLocalTotalRor', percent: true},
-  {oldKey: 'localContribution', field: 'CompositeLocalContribution', percent: true},
-  {oldKey: 'currencyReturn', field: 'CurrencyTotalRor', percent: true},
-  {oldKey: 'currencyContribution', field: 'CurrencyContribution', percent: true},
-  // Return = income + principal: income is dividends, coupons and the change in accrued interest
-  {oldKey: 'incomeReturn', field: 'CompositeIncomeTotalRor', percent: true},
-  {oldKey: 'incomeContribution', field: 'CompositeIncomeContribution', percent: true},
-  {oldKey: 'principalReturn', field: 'PrincipalTotalRor', percent: true},
-  {oldKey: 'principalContribution', field: 'PrincipalContribution', percent: true}
-];
 
-/** The Default view: every default metric for the portfolio, then for the benchmark */
-export const DEFAULT_HISTORY_COLUMNS: ReportColumn[] = [
-  ...DEFAULT_METRICS.map(m => ({field: m.field, side: 'ACCOUNT' as ColumnSide})),
-  ...DEFAULT_METRICS.map(m => ({field: m.field, side: 'BENCHMARK' as ColumnSide}))
-];
+export {DEFAULT_METRICS, DEFAULT_HISTORY_COLUMNS};
 
 /** Fields known to be percentages before the field list is read */
 const KNOWN_PERCENT_FIELDS = new Set(DEFAULT_METRICS.filter(m => m.percent).map(m => m.field));

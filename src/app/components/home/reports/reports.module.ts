@@ -1,0 +1,30 @@
+/*
+ *  Copyright (C) Minerva Systems, Inc - All Rights Reserved
+ *  * Unauthorized copying of this file, via any medium is strictly prohibited
+ *  * Proprietary and confidential.
+ *
+ */
+
+import {NgModule} from '@angular/core';
+import {MineraCommonModule} from '../../common/minera-common.module';
+import {HomeModule} from '../home.module';
+import {ReportViewsModule} from '../pma/components/report-views/report-views.module';
+import {ReportsRoutingModule} from './reports-routing.module';
+import {ReportsComponent} from './reports.component';
+import {ReportsWorkspaceComponent} from './components/reports-workspace/reports-workspace.component';
+import {ReportListComponent} from './components/report-list/report-list.component';
+import {ReportBuilderComponent} from './components/report-builder/report-builder.component';
+import {ReportPreviewComponent} from './components/report-preview/report-preview.component';
+
+/** Reports: the saved reports of every type, the report builder, and Run (custom reports phase 2) */
+@NgModule({
+  declarations: [ReportsComponent, ReportsWorkspaceComponent, ReportListComponent, ReportBuilderComponent, ReportPreviewComponent],
+  imports: [
+    MineraCommonModule,
+    HomeModule,
+    ReportViewsModule,
+    ReportsRoutingModule
+  ]
+})
+export class ReportsModule {
+}

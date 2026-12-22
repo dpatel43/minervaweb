@@ -15,6 +15,9 @@ import {apiTestingProviders} from '../../../../../testing/test-providers';
 import {ReportViewService} from '../../services/report-view.service';
 import {ReportDefinition, ReportViewState} from '../../data/report-views/report-view';
 import {OpenView, ReportViewsMenuComponent} from './report-views-menu.component';
+import {ReportLinkService} from '../../../../../services/report-link.service';
+import {TabService} from '../../../../../services/tabs/tab.service';
+import {fakeAsync, flushMicrotasks} from '@angular/core/testing';
 
 describe('ReportViewsMenuComponent', () => {
   let component: ReportViewsMenuComponent;
@@ -172,5 +175,33 @@ describe('ReportViewsMenuComponent', () => {
     const sent = views.save.calls.mostRecent().args[0];
     expect(sent.criteria.startDate).toBeUndefined();
     expect(sent.criteria.endDate).toEqual({rule: 'FIXED', date: '2026-11-30'});
+  });
+
+  it('takes a report run from the Reports screen meant for its tab, with its criteria', fakeAsync(() => {
+    spyOn(TestBed.inject(TabService), 'open');
+    const links = TestBed.inject(ReportLinkService);
+    // The test's route is the root: its tab URL is '/'
+    (links as any).pending.next({tabUrl: '/elsewhere', view: view(3, 'Not mine to take', true)});
+    create();
+    flushMicrotasks();
+    expect(opened).toEqual([]);
+
+    (links as any).pending.next({tabUrl: '/', view: view(4, 'Run me', true, {criteria: {accountId: 5}})});
+    component.layoutOnly = true;
+    flushMicrotasks();
+    expect(opened).toEqual([{view: jasmine.objectContaining({reportId: 4}), layoutOnly: false}]);
+    expect(component.currentName).toBe('Run me');
+    expect(localStorage.getItem('minerva.test.view')).toBe('4');
+    expect(links.take('/')).withContext('taken once').toBeNull();
+  }));
+
+  it('lets a user who may edit shared views save changes to and delete one', () => {
+    create();
+    component.current = view(5, 'Theirs', false, {editable: true});
+    expect(component.canEdit).toBeTrue();
+    component.current = view(6, 'Theirs too', false);
+    expect(component.canEdit).toBeFalse();
+    component.saveChanges();
+    expect(component.dialog).toBeNull();
   });
 });

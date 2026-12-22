@@ -1,0 +1,42 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+
+<div class="preview">
+  <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+    <span>{{ summaryLine }}</span>
+    <span class="text-body-secondary">· {{ rowNote }}</span>
+    <div *ngIf="periodEnds.length > 1" class="ms-auto d-flex align-items-center gap-2">
+      <label class="text-body-secondary" for="rpPreviewPeriod">Period</label>
+      <select (ngModelChange)="pickPeriod($event)" [ngModel]="periodEnd" class="form-select form-select-sm period-select" id="rpPreviewPeriod">
+        <option *ngFor="let end of periodEnds" [value]="end">{{ periodLabel(end) }}</option>
+      </select>
+    </div>
+  </div>
+  <app-data-warnings [warnings]="warnings"></app-data-warnings>
+  <div *ngIf="!rows.length" class="results-empty">The report has no rows for these dates.</div>
+  <div *ngIf="rows.length" class="preview-scroll">
+    <table class="table table-sm mb-0 preview-table">
+      <thead>
+      <tr *ngIf="periodGroups.length">
+        <th scope="col"></th>
+        <th *ngFor="let g of periodGroups" [attr.colspan]="g.span" class="text-center group" scope="colgroup">{{ g.label }}</th>
+      </tr>
+      <tr>
+        <th scope="col">Name</th>
+        <th *ngFor="let c of columns" class="num" scope="col">{{ c.label }}</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr *ngFor="let r of rows" [class.total]="r.depth === 0">
+        <td [style.paddingLeft.px]="6 + r.depth * 14" class="name">{{ r.row.name }}</td>
+        <td *ngFor="let c of columns" [class.negative]="isNegative(value(r.row, c))" class="num">{{ value(r.row, c) | numberValue: digits(c) }}</td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

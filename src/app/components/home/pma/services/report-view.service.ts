@@ -11,7 +11,7 @@ import {Observable, shareReplay} from 'rxjs';
 import {HttpService} from '../../../../services/http.service';
 import {ownErrorHandling} from '../../../../services/api-error';
 import {Page} from '../../../../models/page';
-import {ReportDefinition, ReportField, ReportType} from '../data/report-views/report-view';
+import {ReportDefinition, ReportField, ReportRun, ReportRunRequest, ReportScope, ReportType} from '../data/report-views/report-view';
 
 const API = '/api/reports';
 
@@ -31,6 +31,29 @@ export class ReportViewService {
   findViews(reportType: ReportType): Observable<Page<ReportDefinition>> {
     const params = new HttpParams().set('reportType', reportType).set('size', '100').set('sort', 'name');
     return this.httpService.get(`${API}/definitions`, params, ownErrorHandling());
+  }
+
+  /** A page of reports for the Reports screen: of a type or (none) all, the user's own, shared with them or every shared one */
+  findReports(scope: ReportScope, search: { reportType?: ReportType | ''; text?: string }, page: number, size: number,
+              sort = 'name'): Observable<Page<ReportDefinition>> {
+    let params = new HttpParams().set('page', String(page)).set('size', String(size)).set('sort', sort);
+    if (scope === 'allShared') {
+      params = params.set('allShared', 'true');
+    } else {
+      params = params.set('mine', String(scope === 'mine'));
+    }
+    if (search.reportType) {
+      params = params.set('reportType', search.reportType);
+    }
+    if (search.text?.trim()) {
+      params = params.set('text', search.text.trim());
+    }
+    return this.httpService.get(`${API}/definitions`, params, ownErrorHandling());
+  }
+
+  /** Runs a report, maybe not saved, with the request's account, benchmark and dates (the builder's preview) */
+  preview(request: ReportRunRequest): Observable<ReportRun> {
+    return this.httpService.post(`${API}/preview`, request, ownErrorHandling());
   }
 
   findView(reportId: number): Observable<ReportDefinition> {

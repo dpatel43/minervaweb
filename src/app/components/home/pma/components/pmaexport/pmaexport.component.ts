@@ -37,6 +37,7 @@ import {OpenView} from '../report-views/report-views-menu.component';
 import {
   ColumnSide, columnId, columnLabel, fieldLabel, isoDay, localDate, pickerValue, ReportColumn, ReportViewState, SIDE_LABELS
 } from '../../data/report-views/report-view';
+import {DEFAULT_SUMMARY_COLUMNS} from '../../data/report-views/default-columns';
 
 const COLUMN_WIDTHS_KEY = 'minerva.pmaExport.columnWidths';
 const SHOW_FILTERS_KEY = 'minerva.pmaExport.showColumnFilters';
@@ -44,11 +45,7 @@ const PERCENT_DECIMALS_KEY = 'minerva.pmaExport.percentDecimals';
 /** The working layout (columns and periods), kept per browser */
 const LAYOUT_KEY = 'minerva.pmaExport.layout';
 
-/** The Default view: the total return of the portfolio and, when retrieved with one, the benchmark */
-export const DEFAULT_SUMMARY_COLUMNS: ReportColumn[] = [
-  {field: 'BaseTotalRor', side: 'ACCOUNT'},
-  {field: 'BaseTotalRor', side: 'BENCHMARK'}
-];
+export {DEFAULT_SUMMARY_COLUMNS};
 
 /** A table column: one of the layout's columns in one period, id e.g. YTD|account-BaseTotalRor */
 interface PeriodColumn {

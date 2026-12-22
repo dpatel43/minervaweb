@@ -38,6 +38,7 @@ import {OpenView} from '../report-views/report-views-menu.component';
 import {
   ColumnSide, columnId, columnLabel, isoDay, localDate, pickerValue, ReportColumn, ReportViewState
 } from '../../data/report-views/report-view';
+import {DEFAULT_ATTRIBUTION_COLUMN_KEYS, DEFAULT_ATTRIBUTION_COLUMNS} from '../../data/report-views/default-columns';
 
 const COLUMN_WIDTHS_KEY = 'minerva.attribution.columnWidths';
 const SHOW_FILTERS_KEY = 'minerva.attribution.showColumnFilters';
@@ -84,30 +85,7 @@ interface GroupRun {
   size: number;
 }
 
-const column = (field: string, side: ColumnSide, label: string, group: string, oldKey: string) => ({field, side, label, group, oldKey});
-
-/** The built-in Default view's columns, with the column keys used before views (for saved widths) */
-const DEFAULT_COLUMNS = [
-  // Begin weights as stored; Active is their difference for a single day and the period's average otherwise
-  column('CompositeBeginWeight', 'ACCOUNT', 'Portfolio', 'Weight', 'accountWeight'),
-  column('CompositeBeginWeight', 'BENCHMARK', 'Benchmark', 'Weight', 'benchmarkWeight'),
-  column('ActiveWeight', 'ACCOUNT', 'Active', 'Weight', 'activeWeight'),
-  column('BaseTotalRor', 'ACCOUNT', 'Portfolio', 'Return', 'accountReturn'),
-  column('BaseTotalRor', 'BENCHMARK', 'Benchmark', 'Return', 'benchmarkReturn'),
-  column('ExcessReturn', 'ACCOUNT', 'Excess', 'Return', 'excessReturn'),
-  column('AllocationEffect', 'ACCOUNT', 'Allocation', 'Attribution', 'allocation'),
-  column('SelectionEffect', 'ACCOUNT', 'Selection', 'Attribution', 'selection'),
-  column('InteractionEffect', 'ACCOUNT', 'Interaction', 'Attribution', 'interaction'),
-  // Allocation, selection and interaction are on local returns; the currency effect is the rest of the excess return
-  column('CurrencyEffect', 'ACCOUNT', 'Currency', 'Attribution', 'currencyEffect'),
-  column('TotalEffect', 'ACCOUNT', 'Total', 'Attribution', 'totalEffect'),
-  // The currency effect split: at the period's begin weights, and timing for changes in exposure during it
-  column('CurrencyAllocation', 'ACCOUNT', 'Allocation', 'Currency', 'currencyAllocation'),
-  column('CurrencySelection', 'ACCOUNT', 'Selection', 'Currency', 'currencySelection'),
-  column('CurrencyTiming', 'ACCOUNT', 'Timing', 'Currency', 'currencyTiming')
-];
-
-export const DEFAULT_ATTRIBUTION_COLUMNS: ReportColumn[] = DEFAULT_COLUMNS.map(({field, side, label, group}) => ({field, side, label, group}));
+export {DEFAULT_ATTRIBUTION_COLUMNS};
 
 /**
  * Brinson-Fachler attribution of an account against a benchmark, by profile segment. The API calculates it at run
@@ -647,7 +625,7 @@ export class AttributionComponent {
       for (const [key, width] of Object.entries(saved)) {
         if (typeof width === 'number' && width > 0) {
           // Widths saved before views were keyed by the old column keys (accountWeight)
-          const old = DEFAULT_COLUMNS.find(c => c.oldKey === key);
+          const old = DEFAULT_ATTRIBUTION_COLUMN_KEYS.find(c => c.oldKey === key);
           widths[old ? columnId(old) : key] = width;
         }
       }
