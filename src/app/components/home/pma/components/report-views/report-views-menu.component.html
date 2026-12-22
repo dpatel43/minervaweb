@@ -37,13 +37,13 @@
     <button (click)="saveAs()" class="dropdown-item" type="button">
       <i aria-hidden="true" class="bi bi-plus-lg me-2"></i>Save as new view…
     </button>
-    <button (click)="saveChanges()" *ngIf="current?.mine" class="dropdown-item" type="button">
+    <button (click)="saveChanges()" *ngIf="canEdit" class="dropdown-item" type="button">
       <i aria-hidden="true" class="bi bi-save me-2"></i>Save changes to “{{ current?.name }}”…
     </button>
     <button (click)="copyCurrent()" *ngIf="current && !current.mine" class="dropdown-item" type="button">
       <i aria-hidden="true" class="bi bi-copy me-2"></i>Copy to my views
     </button>
-    <button (click)="confirmDelete()" *ngIf="current?.mine" class="dropdown-item text-danger" type="button">
+    <button (click)="confirmDelete()" *ngIf="canEdit" class="dropdown-item text-danger" type="button">
       <i aria-hidden="true" class="bi bi-trash me-2"></i>Delete “{{ current?.name }}”…
     </button>
     <div class="dropdown-divider"></div>

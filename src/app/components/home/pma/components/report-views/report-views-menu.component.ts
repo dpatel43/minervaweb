@@ -5,8 +5,12 @@
  *
  */
 
-import {Component, EventEmitter, Input, OnInit, Output} from '@angular/core';
+import {Component, DestroyRef, EventEmitter, Input, OnInit, Optional, Output} from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {ActivatedRoute} from '@angular/router';
 import {finalize} from 'rxjs/operators';
+import {ReportLinkService} from '../../../../../services/report-link.service';
+import {AssistantContextService} from '../../../../../services/ai/assistant-context.service';
 import {apiErrorMessage} from '../../../../../services/api-error';
 import {ReportViewService} from '../../services/report-view.service';
 import {
@@ -70,7 +74,17 @@ export class ReportViewsMenuComponent implements OnInit {
   layoutOnly = false;
   dialog: ViewDialog | null = null;
 
-  constructor(private views: ReportViewService) {
+  /** This screen's tab, to take a report run from the Reports screen (ReportLinkService) */
+  private readonly tabUrl: string | null;
+
+  constructor(private views: ReportViewService, private links: ReportLinkService, private destroyRef: DestroyRef,
+              @Optional() route: ActivatedRoute | null) {
+    this.tabUrl = route?.snapshot ? AssistantContextService.tabUrlOf(route) : null;
+  }
+
+  /** Save changes and Delete: the user's own view, or a shared one they may edit (EDIT_SHARED_REPORTS) */
+  get canEdit(): boolean {
+    return !!this.current && (!!this.current.mine || !!this.current.editable);
   }
 
   get hasStartDate(): boolean {
@@ -83,6 +97,19 @@ export class ReportViewsMenuComponent implements OnInit {
 
   ngOnInit(): void {
     this.layoutOnly = this.read('.viewLayoutOnly') === 'true';
+    // A report run from the Reports screen: opened with its criteria whatever the layout-only switch says
+    this.links.pending$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      const link = this.tabUrl ? this.links.take(this.tabUrl) : null;
+      if (link && link.view.reportType === this.reportType) {
+        this.current = link.view;
+        this.remember(link.view);
+        // After the screen's first check: opening changes its form and starts a Retrieve
+        Promise.resolve().then(() => this.open.emit({view: link.view, layoutOnly: false}));
+      }
+    });
+    if (this.current) {
+      return;
+    }
     const id = Number(this.read('.view'));
     if (id > 0) {
       // Only the name and rights: the screen restored its own working layout already
@@ -139,13 +166,13 @@ export class ReportViewsMenuComponent implements OnInit {
   }
 
   saveChanges() {
-    if (this.current?.mine) {
+    if (this.canEdit) {
       this.dialog = this.newDialog('update', this.current);
     }
   }
 
   confirmDelete() {
-    if (this.current?.mine) {
+    if (this.canEdit) {
       this.dialog = this.newDialog('delete', this.current);
     }
   }

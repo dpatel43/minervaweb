@@ -1,0 +1,272 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+
+<div class="builder-page">
+  <div class="detail-toolbar">
+    <button (click)="back()" class="btn btn-sm btn-outline-secondary" type="button">
+      <i aria-hidden="true" class="bi bi-arrow-left me-1"></i>Reports
+    </button>
+    <span class="detail-title">{{ title }}</span>
+    <span *ngIf="dirty" class="badge text-bg-secondary">Not saved</span>
+    <span *ngIf="savedNote && !dirty" class="text-success small" role="status"><i aria-hidden="true" class="bi bi-check-lg"></i> {{ savedNote }}</span>
+    <span *ngIf="error" class="text-danger small" role="alert">{{ error }}</span>
+    <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+    <div class="ms-auto d-flex gap-2">
+      <button (click)="run()" [disabled]="isNew || dirty" [title]="isNew || dirty ? 'Save the report first' : 'Open it in its screen and retrieve'"
+              class="btn btn-sm btn-outline-primary" type="button">
+        <i aria-hidden="true" class="bi bi-play-fill me-1"></i>Run
+      </button>
+      <button (click)="save()" [disabled]="saving || loading" class="btn btn-sm btn-primary" type="button">
+        <span *ngIf="saving" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>Save
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="!loading" class="builder-body">
+    <div *ngIf="ownerNote" class="alert alert-info py-2 mb-0">{{ ownerNote }}</div>
+
+    <!-- Basics -->
+    <section aria-labelledby="rbBasics" class="card">
+      <div class="card-header"><h2 class="section-title" id="rbBasics">Report</h2></div>
+      <div class="card-body"><div class="row g-3">
+        <div class="col-md-5">
+          <label class="form-label required" for="rbName">Name</label>
+          <input (ngModelChange)="model.name = $event; changed()" [ngModel]="model.name" class="form-control" id="rbName" maxlength="100">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="rbType">Type</label>
+          <select (ngModelChange)="onTypeChange($event)" [disabled]="!isNew" [ngModel]="model.reportType" class="form-select" id="rbType"
+                  [title]="isNew ? '' : 'A saved report keeps its type'">
+            <option *ngFor="let t of types" [value]="t">{{ typeLabels[t] }}</option>
+          </select>
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="rbDescription">Description</label>
+          <textarea (ngModelChange)="model.description = $event; changed()" [ngModel]="model.description" class="form-control" id="rbDescription"
+                    maxlength="500" placeholder="Optional: what the report is for" rows="2"></textarea>
+        </div>
+        <fieldset class="col-12">
+          <legend class="form-label">Shared with</legend>
+          <div class="d-flex flex-wrap align-items-center gap-3">
+            <div class="form-check">
+              <input (ngModelChange)="model.visibility = $event; changed()" [ngModel]="model.visibility" class="form-check-input" id="rbPrivate"
+                     name="rbVisibility" type="radio" value="PRIVATE">
+              <label class="form-check-label" for="rbPrivate">Only me</label>
+            </div>
+            <div class="form-check">
+              <input (ngModelChange)="model.visibility = $event; changed()" [ngModel]="model.visibility" class="form-check-input" id="rbAll"
+                     name="rbVisibility" type="radio" value="ALL">
+              <label class="form-check-label" for="rbAll">Everyone</label>
+            </div>
+            <div class="form-check">
+              <input (ngModelChange)="model.visibility = $event; changed()" [ngModel]="model.visibility" class="form-check-input" id="rbGroup"
+                     name="rbVisibility" type="radio" value="GROUP">
+              <label class="form-check-label" for="rbGroup">An ACL group</label>
+            </div>
+            <div *ngIf="model.visibility === 'GROUP'" class="picker">
+              <app-minerva-auto-complete (ngModelChange)="model.aclGroup = $event; changed()" [cacheName]="'aclGroupCache'" [ngModel]="model.aclGroup"
+                                         inputId="rbAclGroup" placeholder="Search ACL group"></app-minerva-auto-complete>
+            </div>
+          </div>
+          <div class="form-text">Others can run and copy a shared report; only you change it.</div>
+        </fieldset>
+      </div></div>
+    </section>
+
+    <!-- Data -->
+    <section aria-labelledby="rbData" class="card">
+      <div class="card-header"><h2 class="section-title" id="rbData">Data</h2></div>
+      <div class="card-body"><div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label required" for="rbProfile">Profile</label>
+          <app-minerva-auto-complete (ngModelChange)="onProfileChange($event)" [cacheName]="'profileCache'" [ngModel]="model.profile"
+                                     inputId="rbProfile" placeholder="Search profile"></app-minerva-auto-complete>
+          <div class="form-text">Groups the account's holdings and gives the fields to choose from.</div>
+        </div>
+        <div class="col-md-4">
+          <label [class.required]="!model.accountAtRunTime" class="form-label" for="rbAccount">Account</label>
+          <app-minerva-auto-complete (ngModelChange)="model.account = $event; changed()" *ngIf="!model.accountAtRunTime" [cacheName]="'accountCache'"
+                                     [ngModel]="model.account" inputId="rbAccount" placeholder="Search account"></app-minerva-auto-complete>
+          <input *ngIf="model.accountAtRunTime" class="form-control" disabled id="rbAccount" value="Chosen at run time">
+          <div class="form-check mt-1">
+            <input (ngModelChange)="model.accountAtRunTime = $event; changed()" [ngModel]="model.accountAtRunTime" class="form-check-input"
+                   id="rbAtRunTime" type="checkbox">
+            <label class="form-check-label" for="rbAtRunTime">Choose the account at run time</label>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="rbBenchmark">Benchmark</label>
+          <app-minerva-auto-complete (ngModelChange)="model.benchmark = $event; changed()" [cacheName]="'accountCache'" [ngModel]="model.benchmark"
+                                     inputId="rbBenchmark"
+                                     [placeholder]="model.reportType === 'ATTRIBUTION' ? 'Empty: chosen at run time' : 'Optional'"></app-minerva-auto-complete>
+        </div>
+      </div></div>
+    </section>
+
+    <!-- Dates -->
+    <section aria-labelledby="rbDates" class="card">
+      <div class="card-header"><h2 class="section-title" id="rbDates">Dates</h2></div>
+      <div class="card-body"><div class="row g-3">
+        <div *ngIf="hasStartDate" class="col-md-4">
+          <label class="form-label" for="rbStartRule">Start</label>
+          <div class="input-group">
+            <select (ngModelChange)="model.startRule = $event; changed()" [ngModel]="model.startRule" class="form-select" id="rbStartRule">
+              <option *ngFor="let r of startRules" [value]="r.rule">{{ r.label }}</option>
+            </select>
+            <input (ngModelChange)="model.startDate = $event; changed()" *ngIf="model.startRule === 'FIXED'" [ngModel]="model.startDate"
+                   aria-label="Start date" class="form-control" type="date">
+            <input (ngModelChange)="model.startCount = $event; changed()" *ngIf="ruleHasCount(model.startRule)" [ngModel]="model.startCount"
+                   aria-label="How many" class="form-control count" max="50" min="1" type="number">
+          </div>
+          <div *ngIf="model.startRule !== 'FIXED' && model.startRule" class="form-text">Counted back from the end date.</div>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="rbEndRule">{{ hasStartDate ? 'End' : 'As of' }}</label>
+          <div class="input-group">
+            <select (ngModelChange)="model.endRule = $event; changed()" [ngModel]="model.endRule" class="form-select" id="rbEndRule">
+              <option *ngFor="let r of endRules" [value]="r.rule">{{ r.label }}</option>
+            </select>
+            <input (ngModelChange)="model.endDate = $event; changed()" *ngIf="model.endRule === 'FIXED'" [ngModel]="model.endDate"
+                   aria-label="End date" class="form-control" type="date">
+          </div>
+          <div class="form-text">A rule is worked out each time the report runs.</div>
+        </div>
+        <div *ngIf="hasStartDate" class="col-md-3">
+          <label class="form-label" for="rbPeriod">Period</label>
+          <select (ngModelChange)="model.period = $event; changed()" [ngModel]="model.period" class="form-select" id="rbPeriod">
+            <option *ngFor="let p of periodOptions" [value]="p.key">{{ p.label }}</option>
+          </select>
+        </div>
+        <fieldset *ngIf="!hasStartDate" class="col-12">
+          <legend class="form-label">Periods</legend>
+          <div class="d-flex flex-wrap gap-3">
+            <div *ngFor="let p of summaryPeriods" class="form-check">
+              <input (change)="togglePeriod(p.key)" [checked]="model.periods.includes(p.key)" [id]="'rbPeriod-' + p.key" class="form-check-input" type="checkbox">
+              <label [for]="'rbPeriod-' + p.key" class="form-check-label">{{ p.label }}</label>
+            </div>
+          </div>
+        </fieldset>
+      </div></div>
+    </section>
+
+    <!-- Columns -->
+    <section aria-labelledby="rbColumns" class="card">
+      <div class="card-header d-flex align-items-center gap-2">
+        <h2 class="section-title" id="rbColumns">Columns</h2>
+        <span class="text-body-secondary">{{ model.columns.length }}</span>
+        <div class="ms-auto">
+          <app-report-column-chooser (columnsChange)="onColumnsChange($event)" [columns]="model.columns" [defaultColumns]="defaults"
+                                     [profileId]="profileId" [reportType]="model.reportType"></app-report-column-chooser>
+        </div>
+      </div>
+      <div class="card-body p-0">
+        <div *ngIf="!model.columns.length" class="results-empty">No columns: add some with the column chooser.</div>
+        <table *ngIf="model.columns.length" class="table table-sm align-middle mb-0 columns-table">
+          <thead>
+          <tr>
+            <th class="num" scope="col">#</th>
+            <th scope="col">Of</th>
+            <th scope="col">Field</th>
+            <th scope="col">Header</th>
+            <th *ngIf="model.reportType === 'ATTRIBUTION'" scope="col">Group</th>
+            <th scope="col"><span class="visually-hidden">Move or remove</span></th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr *ngFor="let c of model.columns; let i = index; let first = first; let last = last; trackBy: trackColumn">
+            <td class="num text-body-secondary">{{ i + 1 }}</td>
+            <td><span [class.benchmark]="c.side === 'BENCHMARK'" class="side-badge">{{ sideLabels[c.side] }}</span></td>
+            <td>{{ fieldName(c) }} <span *ngIf="isPercent(c.field)" class="text-body-secondary">(%)</span>
+              <div class="text-body-secondary small field-name">{{ c.field }}</div></td>
+            <td><input (ngModelChange)="c.label = $event; changed()" [attr.aria-label]="'Header of ' + fieldName(c)" [ngModel]="c.label"
+                       [placeholder]="fieldName(c)" class="form-control form-control-sm" maxlength="60"></td>
+            <td *ngIf="model.reportType === 'ATTRIBUTION'">
+              <input (ngModelChange)="c.group = $event; changed()" [attr.aria-label]="'Group of ' + fieldName(c)" [ngModel]="c.group"
+                     class="form-control form-control-sm" maxlength="60" placeholder="Other"></td>
+            <td class="text-nowrap text-end">
+              <button (click)="moveColumn(i, -1)" [attr.aria-label]="'Move ' + fieldName(c) + ' up'" [disabled]="first" class="btn btn-sm btn-link" type="button">
+                <i aria-hidden="true" class="bi bi-arrow-up"></i></button>
+              <button (click)="moveColumn(i, 1)" [attr.aria-label]="'Move ' + fieldName(c) + ' down'" [disabled]="last" class="btn btn-sm btn-link" type="button">
+                <i aria-hidden="true" class="bi bi-arrow-down"></i></button>
+              <button (click)="removeColumn(i)" [attr.aria-label]="'Remove ' + fieldName(c)" class="btn btn-sm btn-link text-danger" type="button">
+                <i aria-hidden="true" class="bi bi-x-lg"></i></button>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Rows and display -->
+    <section aria-labelledby="rbRows" class="card">
+      <div class="card-header"><h2 class="section-title" id="rbRows">Rows and display</h2></div>
+      <div class="card-body"><div class="row g-3">
+        <div class="col-md-4">
+          <div class="form-check form-switch">
+            <input (ngModelChange)="model.filterCategories = $event; changed()" [ngModel]="model.filterCategories" class="form-check-input"
+                   id="rbNoCategories" role="switch" type="checkbox">
+            <label class="form-check-label" for="rbNoCategories">Leave out categories</label>
+          </div>
+          <div class="form-check form-switch">
+            <input (ngModelChange)="model.filterSecurities = $event; changed()" [ngModel]="model.filterSecurities" class="form-check-input"
+                   id="rbNoSecurities" role="switch" type="checkbox">
+            <label class="form-check-label" for="rbNoSecurities">Leave out securities</label>
+          </div>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label" for="rbDecimals">Decimals of %</label>
+          <select (ngModelChange)="model.percentDecimals = +$event; changed()" [ngModel]="model.percentDecimals" class="form-select" id="rbDecimals">
+            <option *ngFor="let d of decimals" [value]="d">{{ d }}</option>
+          </select>
+        </div>
+        <div class="col-md-5">
+          <label class="form-label" for="rbSort">Sort rows by</label>
+          <div class="input-group">
+            <select (ngModelChange)="model.sortColumn = $event; changed()" [ngModel]="model.sortColumn" class="form-select" id="rbSort">
+              <option value="">The profile's order</option>
+              <option *ngFor="let o of sortOptions" [value]="o.id">{{ o.label }}</option>
+            </select>
+            <select (ngModelChange)="model.sortDirection = $event; changed()" *ngIf="model.sortColumn" [ngModel]="model.sortDirection"
+                    aria-label="Sort direction" class="form-select direction">
+              <option value="desc">Largest first</option>
+              <option value="asc">Smallest first</option>
+            </select>
+          </div>
+        </div>
+      </div></div>
+    </section>
+
+    <!-- Preview -->
+    <section aria-labelledby="rbPreview" class="card">
+      <div class="card-header"><h2 class="section-title" id="rbPreview">Preview</h2></div>
+      <div class="card-body">
+        <div class="row g-2 align-items-end mb-2">
+          <div *ngIf="previewNeedsAccount" class="col-auto filter-field">
+            <label class="form-label required" for="rbPreviewAccount">Account</label>
+            <app-minerva-auto-complete [(ngModel)]="previewAccount" [cacheName]="'accountCache'" inputId="rbPreviewAccount"
+                                       placeholder="Search account"></app-minerva-auto-complete>
+          </div>
+          <div *ngIf="previewNeedsBenchmark" class="col-auto filter-field">
+            <label [class.required]="model.reportType === 'ATTRIBUTION'" class="form-label" for="rbPreviewBenchmark">Benchmark</label>
+            <app-minerva-auto-complete [(ngModel)]="previewBenchmark" [cacheName]="'accountCache'" inputId="rbPreviewBenchmark"
+                                       placeholder="Search account"></app-minerva-auto-complete>
+          </div>
+          <div class="col-auto">
+            <button (click)="runPreview()" [disabled]="previewing" class="btn btn-outline-primary" type="button">
+              <span *ngIf="previewing" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>
+              <i *ngIf="!previewing" aria-hidden="true" class="bi bi-eye me-1"></i>Preview
+            </button>
+          </div>
+          <div class="col-auto text-body-secondary">Runs the report as it is now, saved or not.</div>
+        </div>
+        <div *ngIf="previewError" class="small field-error" role="alert">{{ previewError }}</div>
+        <app-report-preview *ngIf="preview" [fields]="fields" [run]="preview"></app-report-preview>
+      </div>
+    </section>
+  </div>
+</div>

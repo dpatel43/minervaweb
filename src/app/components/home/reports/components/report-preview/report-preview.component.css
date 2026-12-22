@@ -1,0 +1,34 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.preview-scroll {
+  max-height: 420px;
+  overflow: auto;
+  border: 1px solid var(--app-border);
+}
+
+.preview-table thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.preview-table thead th {
+  background: var(--app-header-bg);
+  white-space: nowrap;
+}
+
+.preview-table .name {
+  white-space: nowrap;
+  min-width: 200px;
+}
+
+.preview-table tr.total td {
+  font-weight: 600;
+}
+
+.period-select {
+  width: auto;
+}

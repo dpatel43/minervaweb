@@ -69,6 +69,8 @@ export interface ReportDefinition {
   aclGroupName?: string;
   ownerName?: string;
   mine?: boolean;
+  /** May change and delete it: their own, or a shared one with EDIT_SHARED_REPORTS */
+  editable?: boolean;
   updatedBy?: string;
   updatedAt?: string;
 }
@@ -182,4 +184,86 @@ export function pickerValue(id: number | undefined, name: string | undefined): {
 /** The columns in the order given, with the ones of the side asked for */
 export function columnsOfSide(columns: ReportColumn[], side: ColumnSide): ReportColumn[] {
   return columns.filter(c => c.side === side);
+}
+
+export const REPORT_TYPE_LABELS: Record<ReportType, string> = {SUMMARY: 'Summary', HISTORY: 'History', ATTRIBUTION: 'Attribution'};
+
+export const PERIOD_LABELS: Record<string, string> = {D: 'Daily', M: 'Monthly', Q: 'Quarterly', Y: 'Yearly', C: 'Cumulative'};
+
+/** Summary's periods, in the screen's order */
+export const SUMMARY_PERIODS: { key: string; label: string }[] = [
+  {key: '1D', label: '1 Day'},
+  {key: 'MTD', label: 'Month to Date'},
+  {key: '1M', label: '1 Month'},
+  {key: '1MP', label: 'Prior Month'},
+  {key: 'QTD', label: 'Quarter to Date'},
+  {key: '3M', label: '3 Months'},
+  {key: 'YTD', label: 'Year to Date'},
+  {key: 'ITD', label: 'Inception to Date'}
+];
+
+/** A date rule in words: "Last month end", "12 months back", "2026-11-30" */
+export function describeRule(rule: DateRule | undefined | null): string {
+  if (!rule) {
+    return '';
+  }
+  if (rule.rule === 'FIXED') {
+    return rule.date ?? '';
+  }
+  if (rule.rule === 'MONTHS_BACK' || rule.rule === 'YEARS_BACK') {
+    const unit = rule.rule === 'MONTHS_BACK' ? 'month' : 'year';
+    return `${rule.count} ${unit}${rule.count === 1 ? '' : 's'} back`;
+  }
+  return [...END_RULES, ...START_RULES].find(r => r.rule === rule.rule)?.label ?? rule.rule;
+}
+
+/** A report's dates in words: "Start of the year to Last month end"; Summary only "As of …" */
+export function describeDates(definition: Pick<ReportDefinition, 'reportType' | 'criteria'>): string {
+  const c = definition.criteria ?? {};
+  const end = describeRule(c.endDate);
+  if (definition.reportType === 'SUMMARY') {
+    return end ? `As of ${end.toLowerCase()}` : 'Chosen at run time';
+  }
+  const start = describeRule(c.startDate);
+  if (!start && !end) {
+    return 'Chosen at run time';
+  }
+  return `${start || 'Chosen at run time'} to ${end ? end.toLowerCase() : 'chosen at run time'}`;
+}
+
+/** Which reports a Reports list shows */
+export type ReportScope = 'mine' | 'shared' | 'allShared';
+
+/** What a run changes: the account, benchmark and dates in place of the report's own; a preview also sends the report */
+export interface ReportRunRequest {
+  definition?: ReportDefinition;
+  accountId?: number;
+  benchmarkId?: number;
+  startDate?: string;
+  endDate?: string;
+}
+
+/** A row of a run's response: the export's, with only the layout's fields */
+export interface ReportRunRow {
+  name: string;
+  id: number;
+  parentId: number;
+  securityId?: number;
+  startDate?: string;
+  endDate?: string;
+  /** History: field → value; Summary: period → field → value */
+  accountValues: Record<string, any>;
+  benchmarkValues: Record<string, any>;
+}
+
+/** A report run: the criteria it ran with (names and dates filled in) and the export's response */
+export interface ReportRun {
+  reportId?: number;
+  name?: string;
+  reportType: ReportType;
+  criteria: ReportCriteria;
+  layout: ReportLayout;
+  /** History and Attribution: rows by period end date */
+  history?: { exportRows: Record<string, ReportRunRow[]>; warnings?: string[] };
+  summary?: { exportRows: ReportRunRow[]; warnings?: string[] };
 }

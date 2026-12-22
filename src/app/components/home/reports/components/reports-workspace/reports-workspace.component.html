@@ -1,0 +1,21 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+
+<app-report-builder (closed)="closeBuilder($event)" *ngIf="building !== undefined" [reportId]="building"></app-report-builder>
+
+<div [hidden]="building !== undefined" class="rp-workspace">
+  <app-section-rail (select)="show($any($event))" [active]="section" [sections]="sections" [storageKey]="railCollapsedKey"
+                    label="Reports"></app-section-rail>
+  <div class="rp-section">
+    <app-report-list (create)="openBuilder(null)" (edit)="openBuilder($event)" [hidden]="section !== 'mine'" scope="mine"></app-report-list>
+    <app-report-list (create)="openBuilder(null)" (edit)="openBuilder($event)" *ngIf="opened.has('shared')" [hidden]="section !== 'shared'"
+                     scope="shared"></app-report-list>
+    <app-report-list (create)="openBuilder(null)" (edit)="openBuilder($event)" *ngIf="opened.has('allShared')"
+                     [hidden]="section !== 'allShared'" scope="allShared"></app-report-list>
+  </div>
+</div>

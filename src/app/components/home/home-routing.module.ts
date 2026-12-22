@@ -20,6 +20,7 @@ let routes: Routes = [
       {path: 'ibor', loadChildren: () => import('./ibor/ibor.module').then(m => m.IborModule)},
       {path: 'gips', loadChildren: () => import('./gips/gips.module').then(m => m.GipsModule)},
       {path: 'ops', loadChildren: () => import('./ops/ops.module').then(m => m.OpsModule)},
+      {path: 'reports', loadChildren: () => import('./reports/reports.module').then(m => m.ReportsModule)},
     ]
   }
 ];

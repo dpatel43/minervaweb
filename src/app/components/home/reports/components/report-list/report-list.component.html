@@ -1,0 +1,149 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+
+<div class="report-page">
+  <div class="card filter-bar">
+    <div class="card-body">
+      <div class="row g-2 align-items-start">
+        <div class="col-auto filter-field">
+          <label class="form-label" [for]="'rpText-' + scope">Name</label>
+          <input (ngModelChange)="text = $event; onSearch()" [id]="'rpText-' + scope" [ngModel]="text" class="form-control"
+                 placeholder="Any report" type="search">
+        </div>
+        <div class="col-auto filter-field-sm">
+          <label class="form-label" [for]="'rpType-' + scope">Type</label>
+          <select (ngModelChange)="reportType = $event; onTypeChange()" [id]="'rpType-' + scope" [ngModel]="reportType" class="form-select">
+            <option value="">Any</option>
+            <option *ngFor="let t of types" [value]="t">{{ typeLabels[t] }}</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="run as d" class="card run-card" role="dialog" aria-labelledby="rpRunTitle">
+    <div class="card-body">
+      <div class="d-flex align-items-baseline gap-2 mb-2">
+        <strong id="rpRunTitle">Run {{ d.report.name }}</strong>
+        <span class="text-body-secondary">{{ typeLabels[d.report.reportType] }}, opens in its screen</span>
+      </div>
+      <div class="row g-2 align-items-end">
+        <div class="col-auto filter-field">
+          <label class="form-label required" [for]="'rpRunAccount-' + scope">Account</label>
+          <app-minerva-auto-complete [(ngModel)]="d.account" [cacheName]="'accountCache'" [inputId]="'rpRunAccount-' + scope"
+                                     placeholder="Search account"></app-minerva-auto-complete>
+        </div>
+        <div class="col-auto filter-field">
+          <label [class.required]="runNeedsBenchmark" class="form-label" [for]="'rpRunBenchmark-' + scope">Benchmark</label>
+          <app-minerva-auto-complete [(ngModel)]="d.benchmark" [cacheName]="'accountCache'" [inputId]="'rpRunBenchmark-' + scope"
+                                     [placeholder]="runNeedsBenchmark ? 'Search account' : 'Optional'"></app-minerva-auto-complete>
+        </div>
+        <div *ngIf="d.report.reportType !== 'SUMMARY'" class="col-auto filter-field-sm">
+          <label class="form-label required" [for]="'rpRunStart-' + scope">Start date</label>
+          <input [(ngModel)]="d.startDate" [id]="'rpRunStart-' + scope" [max]="d.endDate || today" class="form-control" type="date">
+        </div>
+        <div class="col-auto filter-field-sm">
+          <label class="form-label required" [for]="'rpRunEnd-' + scope">{{ d.report.reportType === 'SUMMARY' ? 'As of' : 'End date' }}</label>
+          <input [(ngModel)]="d.endDate" [id]="'rpRunEnd-' + scope" [max]="today" class="form-control" type="date">
+        </div>
+        <div class="col-auto">
+          <button (click)="confirmRun()" class="btn btn-primary" type="button"><i aria-hidden="true" class="bi bi-play-fill me-1"></i>Run</button>
+          <button (click)="run = null" class="btn btn-link" type="button">Cancel</button>
+        </div>
+      </div>
+      <div *ngIf="d.error" class="small field-error mt-1" role="alert">{{ d.error }}</div>
+    </div>
+  </div>
+
+  <div class="card results-card">
+    <div class="card-header results-toolbar table-toolbar">
+      <span class="text-body-secondary row-count">{{ countNote }}</span>
+      <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+      <span *ngIf="note" class="text-body-secondary" role="status">{{ note }}</span>
+      <span *ngIf="error" class="text-danger" role="alert">{{ error }}</span>
+      <div class="table-toolbar-actions">
+        <ng-container *ngIf="pageCount > 1">
+          <button (click)="goTo(page - 1)" [disabled]="page === 0" aria-label="Previous page" class="btn btn-sm btn-outline-secondary" type="button">
+            <i aria-hidden="true" class="bi bi-chevron-left"></i>
+          </button>
+          <span class="text-body-secondary">Page {{ page + 1 }} of {{ pageCount }}</span>
+          <button (click)="goTo(page + 1)" [disabled]="page + 1 >= pageCount" aria-label="Next page" class="btn btn-sm btn-outline-secondary" type="button">
+            <i aria-hidden="true" class="bi bi-chevron-right"></i>
+          </button>
+        </ng-container>
+        <button (click)="reload()" class="btn btn-sm btn-outline-secondary" title="Read the list again" type="button">
+          <i aria-hidden="true" class="bi bi-arrow-clockwise"></i>
+        </button>
+        <button (click)="create.emit()" class="btn btn-sm btn-primary" type="button">
+          <i aria-hidden="true" class="bi bi-plus-lg me-1"></i>New report
+        </button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div *ngIf="loaded && !reports.length && !loading && !error" class="results-empty">{{ emptyNote }}</div>
+      <table *ngIf="reports.length" class="table table-sm table-hover align-middle report-table">
+        <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col">Type</th>
+          <th scope="col">Account</th>
+          <th scope="col">Benchmark</th>
+          <th scope="col">Profile</th>
+          <th scope="col">Dates</th>
+          <th scope="col">Period</th>
+          <th *ngIf="showOwner" scope="col">Owner</th>
+          <th scope="col">Shared with</th>
+          <th scope="col">Changed</th>
+          <th class="actions" scope="col"><span class="visually-hidden">Actions</span></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr *ngFor="let r of reports; trackBy: trackReport">
+          <td class="name-cell">
+            <div class="fw-semibold">{{ r.name }}</div>
+            <div *ngIf="r.description" class="text-body-secondary text-truncate description" [title]="r.description">{{ r.description }}</div>
+          </td>
+          <td>{{ typeLabels[r.reportType] }}</td>
+          <td [class.text-body-secondary]="r.criteria?.accountId == null">{{ accountText(r) }}</td>
+          <td [class.text-body-secondary]="r.criteria?.benchmarkId == null">{{ benchmarkText(r) }}</td>
+          <td>{{ r.criteria?.profileName }}</td>
+          <td>{{ datesText(r) }}</td>
+          <td>{{ periodText(r) }}</td>
+          <td *ngIf="showOwner">{{ r.ownerName }}</td>
+          <td>{{ sharingText(r) }}</td>
+          <td class="text-nowrap"><span [title]="r.updatedBy ? 'by ' + r.updatedBy : ''">{{ r.updatedAt | date: 'yyyy-MM-dd HH:mm' }}</span></td>
+          <td class="actions text-nowrap">
+            <ng-container *ngIf="deleting?.reportId !== r.reportId; else confirmDeleteTpl">
+              <button (click)="onRun(r)" [attr.aria-label]="'Run ' + r.name" class="btn btn-sm btn-outline-primary" title="Open in its screen and retrieve" type="button">
+                <i aria-hidden="true" class="bi bi-play-fill me-1"></i>Run
+              </button>
+              <div class="dropdown d-inline-block">
+                <button [attr.aria-label]="'More for ' + r.name" aria-expanded="false" class="btn btn-sm btn-link row-menu" data-bs-toggle="dropdown"
+                        data-bs-popper-config='{"strategy":"fixed"}' type="button">
+                  <i aria-hidden="true" class="bi bi-three-dots"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                  <li><button (click)="onRunFor(r)" class="dropdown-item" type="button"><i aria-hidden="true" class="bi bi-play me-2"></i>Run for…</button></li>
+                  <li *ngIf="canEdit(r)"><button (click)="onEdit(r)" class="dropdown-item" type="button"><i aria-hidden="true" class="bi bi-pencil me-2"></i>Edit</button></li>
+                  <li><button (click)="onCopy(r)" class="dropdown-item" type="button"><i aria-hidden="true" class="bi bi-files me-2"></i>{{ r.mine ? 'Copy' : 'Copy to my reports' }}</button></li>
+                  <li *ngIf="canEdit(r)"><button (click)="deleting = r" class="dropdown-item text-danger" type="button"><i aria-hidden="true" class="bi bi-trash me-2"></i>Delete</button></li>
+                </ul>
+              </div>
+            </ng-container>
+            <ng-template #confirmDeleteTpl>
+              <span class="me-2">Delete{{ r.mine ? '' : ' ' + r.ownerName + '’s report' }}?</span>
+              <button (click)="confirmDelete()" class="btn btn-sm btn-danger" type="button">Delete</button>
+              <button (click)="deleting = null" class="btn btn-sm btn-link" type="button">Keep</button>
+            </ng-template>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
