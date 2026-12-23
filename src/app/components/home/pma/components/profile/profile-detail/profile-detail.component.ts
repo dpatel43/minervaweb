@@ -13,7 +13,7 @@ import {debounceTime, distinctUntilChanged, finalize} from 'rxjs/operators';
 import {FormCheck, FormValidators} from '../../../../common/form-validation/form-validation';
 import {AlertService} from '../../../../../../services/alert.service';
 import {
-  ClassificationOption, LEAF_ALIAS, levelLabel, PROFILE_DESCRIPTION_MAX_LENGTH, PROFILE_NAME_MAX_LENGTH, PROFILE_TYPES,
+  ClassificationOption, groupLevels, LEAF_ALIAS, LevelGroup, outOfOrder, placeLevel, profileLevelLabel, PROFILE_DESCRIPTION_MAX_LENGTH, PROFILE_NAME_MAX_LENGTH, PROFILE_TYPES,
   ProfileAccount, ProfileAccountsChange, ProfileDetail, ProfileFieldOption, ProfileRow, ROOT_ALIAS
 } from '../../../data/profile';
 import {ProfileService} from '../../../services/profile.service';
@@ -188,9 +188,29 @@ export class ProfileDetailComponent implements OnInit, OnDestroy {
     return this.classifications.filter(c => c.alias !== ROOT_ALIAS && c.alias !== LEAF_ALIAS && !this.levelIds.includes(c.classificationId));
   }
 
+  /** The levels that can be added, grouped: security attributes, then each scheme's levels top first */
+  get addableGroups(): LevelGroup[] {
+    return groupLevels(this.addableLevels);
+  }
+
   levelName(classificationId: number): string {
-    const c = this.classifications.find(o => o.classificationId === classificationId);
-    return c ? levelLabel(c.alias, c.name) : String(classificationId);
+    const c = this.option(classificationId);
+    return c ? profileLevelLabel(c) : String(classificationId);
+  }
+
+  /** Moving a level past another level of its scheme would put the scheme out of order (the server refuses it) */
+  canMove(index: number, delta: number): boolean {
+    const middle = this.middleLevelIds;
+    const to = index + delta;
+    if (to < 0 || to >= middle.length) {
+      return false;
+    }
+    const [upper, lower] = delta < 0 ? [middle[index], middle[to]] : [middle[to], middle[index]];
+    return !outOfOrder(this.option(upper), this.option(lower));
+  }
+
+  private option(classificationId: number): ClassificationOption | undefined {
+    return this.classifications.find(o => o.classificationId === classificationId);
   }
 
   rootName(): string {
@@ -212,7 +232,11 @@ export class ProfileDetailComponent implements OnInit, OnDestroy {
     if (!id || this.levelsLocked) {
       return;
     }
-    const middle = [...this.middleLevelIds, id];
+    const added = this.option(id);
+    const middle = [...this.middleLevelIds];
+    // a scheme's level goes above the deeper levels of its scheme already in the profile
+    const at = added ? placeLevel(middle.map(m => this.option(m) ?? {classificationId: m, alias: '', name: ''}), added) : middle.length;
+    middle.splice(at, 0, id);
     this.setMiddleLevels(middle);
   }
 

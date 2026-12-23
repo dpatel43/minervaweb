@@ -91,6 +91,52 @@ export interface ClassificationCodeImportResult {
   unchanged: number;
 }
 
+/**
+ * A security's code in one scheme (the Security screen): every active scheme, GICS first, plus an inactive one the
+ * security is mapped in. codeId null = not mapped. A save sends schemeId and codeId only.
+ */
+export interface SecurityClassification {
+  schemeId: number;
+  schemeName: string;
+  schemeActive: boolean;
+  codeId: number | null;
+  code: string | null;
+  name: string | null;
+  levelName: string | null;
+  codeActive: boolean;
+  ancestors: ClassificationCodeRef[];
+}
+
+/** A code picked in the Security screen's picker: what it shows */
+export interface CodePick {
+  codeId: number;
+  code: string;
+  name: string;
+  levelName: string | null;
+  active: boolean;
+  ancestors: ClassificationCodeRef[];
+}
+
+export function pickOf(code: ClassificationCode): CodePick {
+  return {codeId: code.codeId, code: code.code, name: code.name, levelName: code.levelName, active: code.active, ancestors: code.ancestors};
+}
+
+/** A security's mapping as the picker shows it; null when it has none */
+export function pickOfMapping(mapping: SecurityClassification): CodePick | null {
+  return mapping.codeId == null ? null : {
+    codeId: mapping.codeId, code: mapping.code ?? '', name: mapping.name ?? '', levelName: mapping.levelName,
+    active: mapping.codeActive, ancestors: mapping.ancestors ?? []
+  };
+}
+
+/** The rows a new security starts with: every active scheme, GICS (system) first, then by name, none mapped */
+export function emptyMappings(schemes: ClassificationSchemeItem[]): SecurityClassification[] {
+  return schemes.filter(s => s.active)
+    .sort((a, b) => Number(b.system) - Number(a.system) || a.name.localeCompare(b.name) || a.schemeId - b.schemeId)
+    .map(s => ({schemeId: s.schemeId, schemeName: s.name, schemeActive: true, codeId: null, code: null, name: null, levelName: null,
+      codeActive: true, ancestors: []}));
+}
+
 /** As the server checks them (ClassificationSchemeDomainService) */
 export const SCHEME_ALIAS_PATTERN = /^[A-Z][A-Z0-9_]{1,19}$/;
 export const LEVEL_ALIAS_PATTERN = /^[A-Z][A-Z0-9_]{1,39}$/;

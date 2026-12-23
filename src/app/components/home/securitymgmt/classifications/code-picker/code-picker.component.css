@@ -1,0 +1,41 @@
+:host {
+  display: block;
+}
+
+.picked {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 1.6em;
+  min-width: 0;
+}
+
+.picked-name, .path, .result-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.code {
+  font-family: var(--bs-font-monospace);
+}
+
+.clear {
+  color: var(--app-muted);
+}
+
+.search {
+  position: relative;
+  margin-top: 2px;
+}
+
+.results {
+  position: absolute;
+  z-index: 10;
+  left: 0;
+  right: 0;
+  max-height: 260px;
+  overflow: auto;
+  margin-top: 2px;
+}

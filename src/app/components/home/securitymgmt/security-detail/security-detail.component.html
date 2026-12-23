@@ -75,13 +75,6 @@
       <div class="card-body">
         <div class="row g-3">
           <div class="col-12 col-md-4">
-            <label class="form-label" for="sectorCode">GICS sector</label>
-            <select class="form-select" formControlName="sectorCode" id="sectorCode">
-              <option value="">Not classified</option>
-              <option *ngFor="let s of sectors" [value]="s.code">{{ s.code }} · {{ s.name }}</option>
-            </select>
-          </div>
-          <div class="col-12 col-md-4">
             <label class="form-label required" for="securityCountry">Country</label>
             <app-minerva-auto-complete [cacheName]="'countryCache'" [invalid]="check.invalid('country')" formControlName="country"
                                        inputId="securityCountry" placeholder="Search country">
@@ -96,8 +89,21 @@
             <div *ngIf="check.error('currency') as message" class="small field-error" role="alert">{{ message }}</div>
           </div>
         </div>
-        <div class="form-text mt-2">Performance results group by sector, country and asset class (from the type: a bond is
-          Fixed Income) when they are calculated, so a change shows in them after the next calculation.</div>
+        <div *ngIf="mappings.length" class="row g-3 mt-0" formGroupName="classifications">
+          <div *ngFor="let m of mappings" class="col-12 col-md-6">
+            <label [attr.for]="'securityClassification' + m.schemeId" class="form-label">{{ m.schemeName }}
+              <span *ngIf="!m.schemeActive" class="text-body-secondary fw-normal">(inactive: kept as it is)</span></label>
+            <app-classification-code-picker [formControlName]="mappingKey(m)" [inputId]="'securityClassification' + m.schemeId"
+                                            [schemeId]="m.schemeId" [schemeName]="m.schemeName"></app-classification-code-picker>
+          </div>
+        </div>
+        <div *ngIf="classificationsChanged" class="alert alert-light border py-2 small mt-3 mb-0" role="status">
+          <i aria-hidden="true" class="bi bi-info-circle me-1"></i>Stored performance results keep the old grouping until the
+          accounts holding this security are recalculated.
+        </div>
+        <div class="form-text mt-2">Performance results group by these classifications, country and asset class (from the
+          type: a bond is Fixed Income) when they are calculated, so a change shows in them after the next calculation.
+          Pick a code at any level: exactly that code is saved.</div>
       </div>
     </div>
 

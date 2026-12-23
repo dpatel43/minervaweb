@@ -13,8 +13,11 @@ import {apiTestingProviders} from '../../../../testing/test-providers';
 import {HomeModule} from '../../home.module';
 import {AlertService} from '../../../../services/alert.service';
 import {SecurityDetail} from '../data/security';
+import {SecurityClassification} from '../data/classification';
+import {ClassificationService} from '../services/classification.service';
 import {SecurityService} from '../services/security.service';
 import {SecurityDetailComponent} from './security-detail.component';
+import {ClassificationCodePickerComponent} from '../classifications/code-picker/code-picker.component';
 
 describe('SecurityDetailComponent', () => {
   let component: SecurityDetailComponent;
@@ -31,10 +34,23 @@ describe('SecurityDetailComponent', () => {
       maturityDate: '2034-11-15'}
   };
 
+  const gics: SecurityClassification = {
+    schemeId: 1, schemeName: 'GICS', schemeActive: true, codeId: 30, code: '45301020', name: 'Semiconductors',
+    levelName: 'GICS Sub-Industry', codeActive: true,
+    ancestors: [{codeId: 3, code: '45', name: 'Information Technology'}, {codeId: 10, code: '4530', name: 'Semiconductors & Semiconductor Equipment'}]
+  };
+  const sicNone: SecurityClassification = {
+    schemeId: 10, schemeName: 'SIC', schemeActive: true, codeId: null, code: null, name: null, levelName: null, codeActive: true,
+    ancestors: []
+  };
+  const oldScheme: SecurityClassification = {...sicNone, schemeId: 11, schemeName: 'Old Sectors', schemeActive: false, codeId: 900,
+    code: '9', name: 'Old'};
+
   const amd: SecurityDetail = {
     securityId: 103537, ticker: 'AMD', securityName: 'Advanced Micro Devices', securityTypeId: 1, sectorCode: '45',
     sectorName: 'Information Technology', countryId: 1, countryName: 'United States Of America', currencyId: 1,
-    currencyName: 'US Dollar', active: true, createDate: '2026-11-23T02:54:03', lastModifiedDate: '2026-11-23T02:54:03'
+    currencyName: 'US Dollar', active: true, createDate: '2026-11-23T02:54:03', lastModifiedDate: '2026-11-23T02:54:03',
+    classifications: [gics, sicNone, oldScheme]
   };
 
   const create = (securityId: number) => {
@@ -46,7 +62,7 @@ describe('SecurityDetailComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [SecurityDetailComponent],
+      declarations: [SecurityDetailComponent, ClassificationCodePickerComponent],
       imports: [MineraCommonModule, HomeModule],
       providers: [...apiTestingProviders, provideNoopAnimations()]
     }).compileComponents();
@@ -63,7 +79,12 @@ describe('SecurityDetailComponent', () => {
     coupons = spyOn(service, 'findCoupons').and.returnValue(of([
       {accrualStart: '2024-11-15', paymentDate: '2025-05-15', amount: 2.125},
       {accrualStart: '2034-05-15', paymentDate: '2034-11-15', amount: 2.125}]));
-    spyOn(service, 'findSectors').and.returnValue(of([{code: '45', name: 'Information Technology'}, {code: '40', name: 'Financials'}]));
+    spyOn(TestBed.inject(ClassificationService), 'findSchemes').and.returnValue(of([
+      {schemeId: 10, alias: 'SIC', name: 'SIC', description: null, active: true, system: false, levelCount: 2, codeCount: 5, mappedSecurityCount: 0},
+      {schemeId: 11, alias: 'OLD', name: 'Old Sectors', description: null, active: false, system: false, levelCount: 1, codeCount: 1,
+        mappedSecurityCount: 1},
+      {schemeId: 1, alias: 'GICS', name: 'GICS', description: null, active: true, system: true, levelCount: 4, codeCount: 273,
+        mappedSecurityCount: 663}]));
   });
 
   it('starts a new security as an active Common Stock with no sector and an editable ticker', () => {
@@ -72,7 +93,10 @@ describe('SecurityDetailComponent', () => {
     expect(find).not.toHaveBeenCalled();
     expect(component.title).toBe('New security');
     expect(component.form.get('ticker')!.enabled).toBeTrue();
-    expect(component.form.getRawValue()).toEqual(jasmine.objectContaining({securityTypeId: 1, sectorCode: '', country: null, active: true}));
+    expect(component.form.getRawValue()).toEqual(jasmine.objectContaining({securityTypeId: 1, country: null, active: true}));
+    // every active scheme, GICS first, none mapped
+    expect(component.mappings.map(m => m.schemeName)).toEqual(['GICS', 'SIC']);
+    expect(component.form.getRawValue().classifications).toEqual({s1: null, s10: null});
     expect(component.typeOptions.map(t => t.name)).toEqual(['Common Stock', 'Bond']);
     expect(component.canSave).toBeFalse();
   });
@@ -84,7 +108,9 @@ describe('SecurityDetailComponent', () => {
     expect(component.title).toBe('AMD · Advanced Micro Devices');
     expect(component.form.get('ticker')!.disabled).toBeTrue();
     expect(component.form.value.country).toEqual({id: 1, displayValue: 'United States Of America'});
-    expect(component.form.value.sectorCode).toBe('45');
+    expect(component.form.getRawValue().classifications.s1.code).toBe('45301020');
+    expect(component.form.get('classifications.s11')!.disabled).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain('45 Information Technology › 4530 Semiconductors & Semiconductor Equipment');
     const id: HTMLInputElement = fixture.nativeElement.querySelector('#securityRecordId');
     expect(id.value).toBe('103537');
     expect(id.readOnly).toBeTrue();
@@ -115,28 +141,38 @@ describe('SecurityDetailComponent', () => {
 
   it('creates the security, then shows it as saved with the ticker locked', () => {
     create(0);
-    component.form.patchValue({ticker: 'NEWCO.L', securityName: ' New Co ', sectorCode: '40',
+    component.form.patchValue({ticker: 'NEWCO.L', securityName: ' New Co ', classifications: {s10: {codeId: 111, code: '20', name: 'Food',
+        levelName: 'Major Group', active: true, ancestors: []}},
       country: {id: 1, displayValue: 'United States Of America'}, currency: {id: 1, displayValue: 'US Dollar'}});
     component.form.markAsDirty();
 
     component.save();
 
     expect(save).toHaveBeenCalledOnceWith(jasmine.objectContaining({securityId: 0, ticker: 'NEWCO.L', securityName: 'New Co',
-      securityTypeId: 1, sectorCode: '40', countryId: 1, currencyId: 1, active: true, lastModifiedDate: null}));
+      securityTypeId: 1, sectorCode: null, countryId: 1, currencyId: 1, active: true, lastModifiedDate: null}));
+    expect(save.calls.mostRecent().args[0].classifications.map((c: SecurityClassification) => [c.schemeId, c.codeId]))
+      .toEqual([[1, null], [10, 111]]);
     expect(component.security?.securityId).toBe(300001);
     expect(component.form.get('ticker')!.disabled).toBeTrue();
     expect(component.savedNote).toBe('Security created');
   });
 
-  it('sends no sector when it is cleared, with the loaded last-modified time', () => {
+  it('sends a cleared code as none, leaves an inactive scheme out and notes the recalculation', () => {
     create(103537);
-    component.form.patchValue({sectorCode: ''});
+    expect(component.classificationsChanged).toBeFalse();
+    component.form.get('classifications.s1')!.setValue(null);
+    component.form.get('classifications')!.markAsDirty();
     component.form.markAsDirty();
+    fixture.detectChanges();
 
+    expect(component.classificationsChanged).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain('keep the old grouping until');
     component.save();
 
-    expect(save).toHaveBeenCalledOnceWith(jasmine.objectContaining({securityId: 103537, ticker: 'AMD', sectorCode: null,
+    expect(save).toHaveBeenCalledOnceWith(jasmine.objectContaining({securityId: 103537, ticker: 'AMD',
       lastModifiedDate: '2026-11-23T02:54:03'}));
+    expect(save.calls.mostRecent().args[0].classifications.map((c: SecurityClassification) => [c.schemeId, c.codeId]))
+      .toEqual([[1, null], [10, null]]);
   });
 
   it('keeps the edits when the save is refused', () => {
