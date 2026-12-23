@@ -50,6 +50,57 @@ export interface ClassificationOption {
   /** ACCOUNT (always the first level), SECURITY (always the last) or a middle level such as GICS */
   alias: string;
   name: string;
+  /** ROOT, LEAF, ATTRIBUTE (a column of the security, e.g. Country) or MAPPED (a level of a scheme such as GICS) */
+  sourceType?: string | null;
+  /** A MAPPED level's scheme and its place in it (1 = top) */
+  schemeId?: number | null;
+  schemeName?: string | null;
+  levelNo?: number | null;
+}
+
+/** The picker's groups: the security attributes, then each scheme's levels top first, as the API orders them */
+export interface LevelGroup {
+  label: string;
+  options: ClassificationOption[];
+}
+
+export function groupLevels(options: ClassificationOption[]): LevelGroup[] {
+  const groups: LevelGroup[] = [];
+  const groupOf = (label: string) => {
+    let group = groups.find(g => g.label === label);
+    if (!group) {
+      group = {label, options: []};
+      groups.push(group);
+    }
+    return group;
+  };
+  for (const option of options) {
+    if (option.sourceType === 'MAPPED' && option.schemeName) {
+      groupOf(option.schemeName).options.push(option);
+    } else {
+      groupOf(option.sourceType === 'ATTRIBUTE' ? 'Security attributes' : 'Other').options.push(option);
+    }
+  }
+  return groups;
+}
+
+/** Two levels of one scheme in the wrong order: a profile must go down a scheme's levels top first */
+export function outOfOrder(upper: ClassificationOption | undefined, lower: ClassificationOption | undefined): boolean {
+  return !!upper?.schemeId && upper.schemeId === lower?.schemeId && (upper.levelNo ?? 0) > (lower.levelNo ?? 0);
+}
+
+/**
+ * Where a new level goes among the middle levels: a scheme's level right above the first deeper level of its scheme
+ * already there, so the scheme stays top first; anything else at the end
+ */
+export function placeLevel(middle: ClassificationOption[], added: ClassificationOption): number {
+  if (added.schemeId) {
+    const deeper = middle.findIndex(m => m.schemeId === added.schemeId && (m.levelNo ?? 0) > (added.levelNo ?? 0));
+    if (deeper >= 0) {
+      return deeper;
+    }
+  }
+  return middle.length;
 }
 
 export interface ProfileFieldOption {
@@ -122,4 +173,11 @@ export function levelLabel(alias: string, name?: string | null): string {
     return 'GICS sector';
   }
   return name || alias.charAt(0) + alias.slice(1).toLowerCase();
+}
+
+/** A level as a profile lists it: a scheme's level carries the scheme's name, e.g. "SIC · Division" ("GICS Sector" as is) */
+export function profileLevelLabel(option: ClassificationOption): string {
+  const name = levelLabel(option.alias, option.name);
+  return option.sourceType === 'MAPPED' && option.schemeName && !name.toLowerCase().startsWith(option.schemeName.toLowerCase())
+    ? `${option.schemeName} · ${name}` : name;
 }

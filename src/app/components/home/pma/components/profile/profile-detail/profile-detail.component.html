@@ -81,10 +81,12 @@
                 <span class="level-index">{{ i + 2 }}</span>
                 <span class="level-name">{{ levelName(id) }}</span>
                 <div *ngIf="!levelsLocked" class="ms-auto btn-group btn-group-sm">
-                  <button (click)="moveLevel(i, -1)" [disabled]="i === 0" [attr.aria-label]="'Move ' + levelName(id) + ' up'"
-                          class="btn btn-outline-secondary" title="Move up" type="button"><i aria-hidden="true" class="bi bi-arrow-up"></i></button>
-                  <button (click)="moveLevel(i, 1)" [disabled]="last" [attr.aria-label]="'Move ' + levelName(id) + ' down'"
-                          class="btn btn-outline-secondary" title="Move down" type="button"><i aria-hidden="true" class="bi bi-arrow-down"></i></button>
+                  <button (click)="moveLevel(i, -1)" [disabled]="!canMove(i, -1)" [attr.aria-label]="'Move ' + levelName(id) + ' up'"
+                          [title]="i > 0 && !canMove(i, -1) ? 'A classification\'s levels go top first' : 'Move up'"
+                          class="btn btn-outline-secondary" type="button"><i aria-hidden="true" class="bi bi-arrow-up"></i></button>
+                  <button (click)="moveLevel(i, 1)" [disabled]="!canMove(i, 1)" [attr.aria-label]="'Move ' + levelName(id) + ' down'"
+                          [title]="!last && !canMove(i, 1) ? 'A classification\'s levels go top first' : 'Move down'"
+                          class="btn btn-outline-secondary" type="button"><i aria-hidden="true" class="bi bi-arrow-down"></i></button>
                   <button (click)="removeLevel(i)" [attr.aria-label]="'Remove ' + levelName(id)" class="btn btn-outline-secondary"
                           title="Remove" type="button"><i aria-hidden="true" class="bi bi-x-lg"></i></button>
                 </div>
@@ -100,7 +102,9 @@
               <select #levelSelect (change)="addLevel(levelSelect.value); levelSelect.value = ''" class="form-select form-select-sm add-level"
                       id="addLevel">
                 <option value="">Choose…</option>
-                <option *ngFor="let c of addableLevels" [value]="c.classificationId">{{ levelName(c.classificationId) }}</option>
+                <optgroup *ngFor="let g of addableGroups" [label]="g.label">
+                  <option *ngFor="let c of g.options" [value]="c.classificationId">{{ c.name }}</option>
+                </optgroup>
               </select>
             </div>
             <div *ngIf="profile?.hasResults && !setupLocked" class="form-text mt-2" role="note">

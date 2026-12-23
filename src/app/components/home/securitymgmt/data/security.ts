@@ -5,6 +5,8 @@
  *
  */
 
+import {SecurityClassification} from './classification';
+
 /** One row of the security list (GET /api/securities) */
 export interface SecurityRow {
   securityId: number;
@@ -83,6 +85,11 @@ export interface SecurityDetail {
   lastModifiedDate?: string | null;
   /** A bond's terms: required for type Bond, null for every other type */
   bond?: BondTerms | null;
+  /**
+   * The security's code in each classification scheme. Sent: exactly these codes are set (sectorCode is then ignored);
+   * schemes left out keep theirs.
+   */
+  classifications?: SecurityClassification[] | null;
 }
 
 /** The security type whose securities have bond terms */

@@ -13,10 +13,14 @@ import {finalize} from 'rxjs/operators';
 import {FormCheck, FormValidators} from '../../common/form-validation/form-validation';
 import {AlertService} from '../../../../services/alert.service';
 import {
-  BOND_TYPE_ALIAS, BondTerms, Coupon, COUPON_FREQUENCIES, DAY_COUNTS, SECURITY_NAME_MAX_LENGTH, SectorOption, SecurityDetail,
+  BOND_TYPE_ALIAS, BondTerms, Coupon, COUPON_FREQUENCIES, DAY_COUNTS, SECURITY_NAME_MAX_LENGTH, SecurityDetail,
   SecurityTypeOption, TICKER_PATTERN
 } from '../data/security';
+import {
+  ClassificationSchemeItem, CodePick, emptyMappings, pickOfMapping, SecurityClassification
+} from '../data/classification';
 import {SecurityService} from '../services/security.service';
+import {ClassificationService} from '../services/classification.service';
 
 const tickerFormat = (control: AbstractControl): ValidationErrors | null =>
   control.value && !TICKER_PATTERN.test(control.value) ? {tickerFormat: true} : null;
@@ -60,7 +64,10 @@ export class SecurityDetailComponent implements OnInit, OnDestroy {
   readonly check: FormCheck;
 
   securityTypes: SecurityTypeOption[] = [];
-  sectors: SectorOption[] = [];
+  /** One row per classification scheme the security can be mapped in (the form's classifications group, by scheme) */
+  mappings: SecurityClassification[] = [];
+  /** The active schemes, for a new security's rows */
+  private schemes: ClassificationSchemeItem[] = [];
   readonly frequencies = COUPON_FREQUENCIES;
   readonly dayCounts = DAY_COUNTS;
   /** The saved bond's coupons, worked out by the API; empty for any other security */
@@ -80,12 +87,13 @@ export class SecurityDetailComponent implements OnInit, OnDestroy {
   private readonly subscriptions = new Subscription();
 
   constructor(formBuilder: FormBuilder, private securityService: SecurityService, private alerts: AlertService,
-              @Inject(LOCALE_ID) private locale: string) {
+              private classificationService: ClassificationService, @Inject(LOCALE_ID) private locale: string) {
     this.form = formBuilder.group({
       ticker: new UntypedFormControl('', [Validators.required, tickerFormat]),
       securityName: new UntypedFormControl('', [Validators.required, Validators.maxLength(SECURITY_NAME_MAX_LENGTH)]),
       securityTypeId: new UntypedFormControl('', [Validators.required]),
-      sectorCode: new UntypedFormControl(''),
+      // a control per scheme ('s' + schemeId): the CodePick, or null for none
+      classifications: formBuilder.group({}),
       country: new UntypedFormControl(null, [Validators.required, FormValidators.picked]),
       currency: new UntypedFormControl(null, [Validators.required, FormValidators.picked]),
       active: new UntypedFormControl(true),
@@ -123,7 +131,16 @@ export class SecurityDetailComponent implements OnInit, OnDestroy {
       },
       error: () => undefined
     }));
-    this.subscriptions.add(this.securityService.findSectors().subscribe({next: s => this.sectors = s ?? [], error: () => undefined}));
+    this.subscriptions.add(this.classificationService.findSchemes().subscribe({
+      next: schemes => {
+        this.schemes = schemes ?? [];
+        // a new security's rows come from the schemes; a loaded one brings its own
+        if (!this.security && !this.form.get('classifications')!.dirty) {
+          this.showMappings(emptyMappings(this.schemes));
+        }
+      },
+      error: () => undefined
+    }));
     if (this.securityId) {
       this.load();
     } else {
@@ -219,7 +236,6 @@ export class SecurityDetailComponent implements OnInit, OnDestroy {
       ticker: security?.ticker ?? '',
       securityName: security?.securityName ?? '',
       securityTypeId: security?.securityTypeId ?? this.typeOptions[0]?.securityTypeId ?? '',
-      sectorCode: security?.sectorCode ?? '',
       country: security?.countryId ? {id: security.countryId, displayValue: security.countryName ?? String(security.countryId)} : null,
       currency: security?.currencyId ? {id: security.currencyId, displayValue: security.currencyName ?? String(security.currencyId)} : null,
       active: security?.active ?? true,
@@ -232,6 +248,7 @@ export class SecurityDetailComponent implements OnInit, OnDestroy {
         maturityDate: security?.bond?.maturityDate ? localDate(security.bond.maturityDate) : null
       }
     });
+    this.showMappings(security?.classifications ?? emptyMappings(this.schemes));
     this.enableBond();
     this.loadCoupons();
     const ticker = this.form.get('ticker')!;
@@ -241,6 +258,25 @@ export class SecurityDetailComponent implements OnInit, OnDestroy {
       ticker.enable({emitEvent: false});
     }
     this.check.submitted = false;
+  }
+
+  /** A picker per scheme; an inactive scheme's code shows but can't change */
+  private showMappings(mappings: SecurityClassification[]): void {
+    this.mappings = mappings;
+    const group = new FormGroup<Record<string, UntypedFormControl>>({});
+    for (const mapping of mappings) {
+      group.addControl(this.mappingKey(mapping), new UntypedFormControl({value: pickOfMapping(mapping), disabled: !mapping.schemeActive}));
+    }
+    this.form.setControl('classifications', group, {emitEvent: false});
+  }
+
+  mappingKey(mapping: SecurityClassification): string {
+    return 's' + mapping.schemeId;
+  }
+
+  /** A saved security's classifications were changed: its stored results keep the old grouping until recalculated */
+  get classificationsChanged(): boolean {
+    return !!this.security && !!this.form.get('classifications')?.dirty;
   }
 
   /** The saved bond's coupons; none for any other security */
@@ -275,12 +311,18 @@ export class SecurityDetailComponent implements OnInit, OnDestroy {
       ticker: (v.ticker ?? '').trim(),
       securityName: (v.securityName ?? '').trim(),
       securityTypeId: Number(v.securityTypeId),
-      sectorCode: v.sectorCode || null,
+      // ignored by the API when classifications are sent
+      sectorCode: null,
       countryId: v.country?.id ?? 0,
       currencyId: v.currency?.id ?? 0,
       active: !!v.active,
       lastModifiedDate: this.security?.lastModifiedDate ?? null,
-      bond: this.isBond ? this.toBond(v.bond) : null
+      bond: this.isBond ? this.toBond(v.bond) : null,
+      // exactly these codes; an inactive scheme isn't sent, so it keeps its code
+      classifications: this.mappings.filter(m => m.schemeActive).map(m => {
+        const pick: CodePick | null = v.classifications?.[this.mappingKey(m)] ?? null;
+        return {...m, codeId: pick?.codeId ?? null};
+      })
     };
   }
 
