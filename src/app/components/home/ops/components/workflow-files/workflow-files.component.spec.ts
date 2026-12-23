@@ -11,7 +11,7 @@ import {HttpErrorResponse} from '@angular/common/http';
 import {of, throwError} from 'rxjs';
 import {MineraCommonModule} from '../../../../common/minera-common.module';
 import {apiTestingProviders} from '../../../../../testing/test-providers';
-import {WorkflowFile, WorkflowRun} from '../../data/workflow';
+import {WorkflowFile, WorkflowFileType, WorkflowRun} from '../../data/workflow';
 import {WF_TYPES, wfRun} from '../../data/workflow.spec';
 import {WorkflowService} from '../../services/workflow.service';
 import {batchOf, fileKind, WorkflowFilesComponent} from './workflow-files.component';
@@ -55,7 +55,18 @@ describe('WorkflowFilesComponent', () => {
     expect(fileKind('positions.csv', pma)).toBeNull();
     expect(fileKind('trades_1.csv', pma)).toBeNull();
     expect(fileKind('trades_1.csv', WF_TYPES[1].fileTypes)).toBe('Trades');
-    expect(batchOf('positions_daily_20261216.csv')).toBe('daily_20261216');
+    expect(batchOf('positions_daily_20261216.csv', pma)).toBe('daily_20261216');
+    expect(batchOf('prices_20261216.csv', pma)).toBe('');
+    const withUnderscores: WorkflowFileType[] = [
+      {...pma[0], label: 'Securities', filePattern: 'securities_<batch>.csv'},
+      {...pma[0], label: 'Corporate actions', filePattern: 'corporate_actions_<batch>.csv'},
+      {...pma[0], label: 'Security', filePattern: 'security_<batch>.csv'},
+      {...pma[0], label: 'Security classifications', filePattern: 'security_classifications_<batch>.csv'}];
+    expect(fileKind('corporate_actions_20261216.csv', withUnderscores)).toBe('Corporate actions');
+    expect(batchOf('corporate_actions_20261216.csv', withUnderscores)).toBe('20261216');
+    expect(fileKind('Security_Classifications_7.csv', withUnderscores)).toBe('Security classifications');
+    expect(batchOf('security_classifications_7.csv', withUnderscores)).toBe('7');
+    expect(fileKind('security_daily_7.csv', withUnderscores)).toBe('Security');
   });
 
   it('takes the batch name from the first file and skips a file chosen twice', () => {

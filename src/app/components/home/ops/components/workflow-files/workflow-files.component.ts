@@ -18,14 +18,25 @@ import {WorkflowService} from '../../services/workflow.service';
 
 /** What a chosen file holds, by its name's prefix among the workflow type's file kinds, before it is sent; null: none */
 export function fileKind(name: string, fileTypes: WorkflowFileType[]): string | null {
-  const match = /^([a-z]+)_.+\.csv$/i.exec(name.trim());
-  return match ? fileTypes.find(type => filePrefix(type) === match[1].toLowerCase())?.label ?? null : null;
+  return kindOf(name, fileTypes)?.label ?? null;
 }
 
-/** The batch a file name says it belongs to: positions_20261216.csv → 20261216 */
-export function batchOf(name: string): string {
-  const match = /^[a-z]+_(.+)\.csv$/i.exec(name.trim());
-  return match ? match[1] : '';
+/**
+ * The kind a file name is of: prefix_batch.csv, any letter case; the longest prefix that fits, as the server picks, so
+ * security_classifications_1.csv isn't taken for a "security" kind. Prefixes may hold underscores (corporate_actions).
+ */
+function kindOf(name: string, fileTypes: WorkflowFileType[]): WorkflowFileType | null {
+  const lower = name.trim().toLowerCase();
+  return fileTypes.filter(type => lower.endsWith('.csv') && lower.startsWith(filePrefix(type) + '_')
+      && lower.length > filePrefix(type).length + 5)
+    .reduce<WorkflowFileType | null>((best, type) => !best || filePrefix(type).length > filePrefix(best).length ? type : best, null);
+}
+
+/** The batch a file name says it belongs to: positions_20261216.csv → 20261216; '' for a name of no kind */
+export function batchOf(name: string, fileTypes: WorkflowFileType[]): string {
+  const kind = kindOf(name, fileTypes);
+  const trimmed = name.trim();
+  return kind ? trimmed.substring(filePrefix(kind).length + 1, trimmed.length - 4) : '';
 }
 
 /**
@@ -242,7 +253,7 @@ export class WorkflowFilesComponent implements OnInit, OnChanges, OnDestroy {
       }
     }
     if (!this.batchName && this.chosen.length) {
-      this.batchName = batchOf(this.chosen[0].name);
+      this.batchName = batchOf(this.chosen[0].name, this.fileTypes);
     }
     this.uploadError = null;
   }
