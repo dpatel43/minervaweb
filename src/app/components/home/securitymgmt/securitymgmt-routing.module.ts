@@ -9,12 +9,14 @@ import {NgModule} from '@angular/core';
 import {RouterModule, Routes} from '@angular/router';
 import {SecuritymgmtComponent} from './securitymgmt.component';
 import {SecurityComponent} from './security/security.component';
+import {ClassificationsComponent} from './classifications/classifications.component';
 
 const routes: Routes = [
   {
     path: '', component: SecuritymgmtComponent,
     children: [
-      {path: 'security', component: SecurityComponent}
+      {path: 'security', component: SecurityComponent},
+      {path: 'classifications', component: ClassificationsComponent}
     ]
   }
 ];
