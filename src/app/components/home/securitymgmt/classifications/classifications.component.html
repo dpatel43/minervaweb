@@ -1,0 +1,80 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<app-classification-editor (back)="close()" *ngIf="openId !== null" [schemeId]="openId"></app-classification-editor>
+
+<div *ngIf="openId === null" class="report-page">
+  <form [formGroup]="form" class="card filter-bar">
+    <div class="card-body">
+      <div class="row g-2 align-items-start">
+        <div class="col-auto filter-field">
+          <label class="form-label" for="clsText">Name, alias or description</label>
+          <input class="form-control" formControlName="text" id="clsText" placeholder="Any classification" type="search">
+        </div>
+        <div class="col-auto">
+          <label aria-hidden="true" class="form-label invisible d-block">Inactive</label>
+          <div class="form-check form-switch inactive-switch">
+            <input class="form-check-input" formControlName="showInactive" id="clsInactive" role="switch" type="checkbox">
+            <label class="form-check-label" for="clsInactive">Show inactive ({{ inactiveCount }})</label>
+          </div>
+        </div>
+        <div class="col-auto">
+          <label aria-hidden="true" class="form-label invisible d-block">Reset</label>
+          <button (click)="onReset()" class="btn btn-link" type="button">Reset</button>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <div class="card results-card">
+    <div class="card-header results-toolbar table-toolbar">
+      <span class="text-body-secondary row-count">{{ rowCountNote }}</span>
+      <span *ngIf="loading" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+      <span *ngIf="filterNotes.length" [title]="filterNotes.join(', ')" class="text-body-secondary filter-note">{{ filterNotes.join(' · ') }}</span>
+      <span *ngIf="error" class="text-danger" role="alert">{{ error }}</span>
+      <div class="table-toolbar-actions">
+        <button (click)="open(0)" *ngIf="canEdit" class="btn btn-sm btn-primary" type="button">
+          <i aria-hidden="true" class="bi bi-plus-lg me-1"></i>New classification
+        </button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div *ngIf="loaded && !rows.length && !loading && !error" class="results-empty">{{ emptyNote }}</div>
+      <table (matSortChange)="onSort($event)" *ngIf="rows.length" [class.loading]="loading" [dataSource]="rows"
+             [matSortActive]="sort.active" [matSortDirection]="sort.direction" [style.minWidth.px]="totalWidth"
+             class="grid-lines resizable-table" mat-table matSort>
+        <colgroup>
+          <col *ngFor="let c of columns" [style.width.px]="c.fill ? null : c.width">
+        </colgroup>
+        <ng-container *ngFor="let c of columns" [matColumnDef]="c.key">
+          <th *matHeaderCellDef [attr.title]="c.kind === 'lock' ? 'Shipped with the product' : null" [class.count]="c.kind === 'count'"
+              [class.lock-col]="c.kind === 'lock'" [disabled]="c.kind === 'lock'" mat-header-cell mat-sort-header>
+            <span [class.visually-hidden]="c.kind === 'lock'">{{ c.label }}</span>
+          </th>
+          <td *matCellDef="let row" [class.code]="c.kind === 'code'" [class.count]="c.kind === 'count'"
+              [class.lock-col]="c.kind === 'lock'" mat-cell>
+            <ng-container [ngSwitch]="c.kind">
+              <ng-container *ngSwitchCase="'lock'">
+                <i *ngIf="row.system" aria-label="Shipped with the product" class="bi bi-lock-fill" role="img"
+                   title="Shipped with the product: it can't be changed here"></i>
+              </ng-container>
+              <ng-container *ngSwitchCase="'count'">{{ count(value(row, c.key)) }}</ng-container>
+              <ng-container *ngSwitchCase="'status'">{{ row.active ? 'Active' : 'Inactive' }}</ng-container>
+              <ng-container *ngSwitchDefault>
+                <span *ngIf="value(row, c.key) != null; else none" [title]="$any(value(row, c.key))" class="cell-text">{{ value(row, c.key) }}</span>
+              </ng-container>
+            </ng-container>
+          </td>
+        </ng-container>
+        <tr *matHeaderRowDef="displayedColumns; sticky: true" mat-header-row></tr>
+        <tr (click)="open(row.schemeId)" (keydown.enter)="open(row.schemeId)" *matRowDef="let row; columns: displayedColumns"
+            [attr.aria-label]="'Open ' + row.name" [class.inactive]="!row.active" class="scheme-row" mat-row tabindex="0"></tr>
+      </table>
+      <ng-template #none><span class="text-body-secondary">–</span></ng-template>
+    </div>
+  </div>
+</div>

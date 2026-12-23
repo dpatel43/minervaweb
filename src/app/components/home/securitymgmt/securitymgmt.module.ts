@@ -13,9 +13,12 @@ import {SecuritymgmtComponent} from './securitymgmt.component';
 import {SecurityComponent} from './security/security.component';
 import {SecurityListComponent} from './security-list/security-list.component';
 import {SecurityDetailComponent} from './security-detail/security-detail.component';
+import {ClassificationsComponent} from './classifications/classifications.component';
+import {ClassificationEditorComponent} from './classifications/classification-editor/classification-editor.component';
 
 @NgModule({
-  declarations: [SecuritymgmtComponent, SecurityComponent, SecurityListComponent, SecurityDetailComponent],
+  declarations: [SecuritymgmtComponent, SecurityComponent, SecurityListComponent, SecurityDetailComponent, ClassificationsComponent,
+    ClassificationEditorComponent],
   imports: [
     MineraCommonModule,
     // the country and currency autocompletes

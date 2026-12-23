@@ -1,0 +1,151 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+}
+
+.report-page {
+  gap: 8px;
+}
+
+.code, .code-input {
+  font-family: var(--bs-font-monospace);
+}
+
+.code-input {
+  text-transform: uppercase;
+}
+
+.code-input::placeholder {
+  font-family: var(--bs-font-sans-serif);
+  text-transform: none;
+}
+
+.levels-table {
+  width: auto;
+  min-width: 560px;
+}
+
+.levels-table .num {
+  text-align: right;
+  width: 40px;
+}
+
+.rename-group {
+  min-width: 260px;
+}
+
+.code-search {
+  width: 220px;
+}
+
+.codes-card {
+  min-height: 320px;
+}
+
+.import-error {
+  white-space: pre-wrap;
+}
+
+.codes-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.codes-split.with-panel {
+  grid-template-columns: minmax(0, 1fr) 340px;
+}
+
+.codes-list {
+  max-height: 60vh;
+  overflow: auto;
+  border: 1px solid var(--app-border);
+  border-radius: 4px;
+}
+
+.code-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 24px;
+  padding: 1px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--app-border);
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+.code-row:last-child {
+  border-bottom: 0;
+}
+
+.code-row:hover {
+  background-color: var(--app-header-bg);
+}
+
+.code-row.selected {
+  background-color: var(--bs-primary-bg-subtle);
+}
+
+.code-row.inactive .code-name, .code-row.inactive .code {
+  color: var(--app-muted);
+}
+
+.tree-toggle {
+  width: 18px;
+  flex: none;
+  color: var(--app-muted);
+}
+
+.code-open {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+.code-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-row .code-path {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.add-child {
+  visibility: hidden;
+}
+
+.code-row:hover .add-child, .code-row.selected .add-child, .add-child:focus-visible {
+  visibility: visible;
+}
+
+.parent-options {
+  max-height: 200px;
+  overflow: auto;
+  margin-top: 2px;
+}
+
+.parent-value {
+  min-height: 1.5em;
+}

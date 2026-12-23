@@ -1,0 +1,287 @@
+<!--
+  ~ /* Copyright (C) Minerva Systems, Inc - All Rights Reserved
+  ~  * Unauthorized copying of this file, via any medium is strictly prohibited
+  ~  * Proprietary and confidential.
+  ~  */
+  -->
+
+<div class="report-page">
+  <div class="detail-toolbar">
+    <button (click)="goBack()" class="btn btn-sm btn-outline-secondary" type="button">
+      <i aria-hidden="true" class="bi bi-arrow-left me-1"></i>Classifications
+    </button>
+    <span class="detail-title">{{ loading ? '' : title }}</span>
+    <span *ngIf="scheme?.system" class="badge bg-body-secondary text-body border">Built in</span>
+    <span *ngIf="scheme && !scheme.active" class="badge text-bg-secondary">Inactive</span>
+    <span *ngIf="!scheme?.system && !canEdit" class="text-body-secondary small">· view only: your ACL group may not change classifications</span>
+    <span *ngIf="saved && !dirty" class="text-success small"><i aria-hidden="true" class="bi bi-check-lg"></i> Saved</span>
+    <div *ngIf="!readOnly && !loading" class="ms-auto d-flex gap-2">
+      <button (click)="discard()" *ngIf="!isNew" [disabled]="!dirty || saving" class="btn btn-sm btn-outline-secondary" type="button">Discard</button>
+      <button (click)="save()" [disabled]="saving || (!dirty && !isNew)" class="btn btn-sm btn-primary" type="button">
+        <span *ngIf="saving" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>{{ isNew ? 'Create classification' : 'Save' }}
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="loadError" class="alert alert-danger py-2" role="alert">{{ loadError }}</div>
+  <div *ngIf="saveError" class="alert alert-danger py-2 d-flex align-items-center gap-2" role="alert">
+    <span>{{ saveError }}</span>
+    <button (click)="load()" *ngIf="staleVersion" class="btn btn-sm btn-outline-danger ms-auto" type="button">Load their version</button>
+  </div>
+  <div *ngIf="scheme?.system" class="alert alert-light border py-2 small mb-0">
+    Shipped with the application and loaded from its source, so it can't be changed here.
+  </div>
+
+  <ng-container *ngIf="!loading && !loadError">
+    <!-- Header -->
+    <div class="card">
+      <div class="card-header">Classification</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="clsEditName">Name <span *ngIf="!readOnly" class="text-danger">*</span></label>
+            <input (ngModelChange)="changed()" [(ngModel)]="form.name" [class.is-invalid]="nameError" [class.readonly-value]="readOnly"
+                   [maxlength]="nameMax" [readonly]="readOnly" class="form-control form-control-sm" id="clsEditName"
+                   placeholder="e.g. Standard Industrial Classification">
+            <div class="invalid-feedback">{{ nameError }}</div>
+          </div>
+          <div class="col-12 col-md-2">
+            <label class="form-label" for="clsEditAlias">Alias <span *ngIf="isNew" class="text-danger">*</span></label>
+            <input (ngModelChange)="changed()" [(ngModel)]="form.alias" [class.is-invalid]="aliasError" [class.readonly-value]="!isNew"
+                   [readonly]="!isNew || readOnly" autocomplete="off" class="form-control form-control-sm code-input" id="clsEditAlias"
+                   maxlength="20" placeholder="e.g. SIC">
+            <div class="invalid-feedback">{{ aliasError }}</div>
+            <div *ngIf="isNew" class="form-text">Set once: it can't change later.</div>
+          </div>
+          <div class="col-12 col-md-3">
+            <label class="form-label" for="clsEditSource">Source</label>
+            <input (ngModelChange)="changed()" [(ngModel)]="form.source" [class.readonly-value]="readOnly" [maxlength]="textMax"
+                   [readonly]="readOnly" class="form-control form-control-sm" id="clsEditSource" placeholder="Where the codes come from">
+          </div>
+          <div class="col-12 col-md-3">
+            <span class="form-label d-block">Status</span>
+            <div class="form-check form-switch">
+              <input (ngModelChange)="changed()" [(ngModel)]="form.active" [disabled]="readOnly" class="form-check-input" id="clsEditActive"
+                     role="switch" type="checkbox">
+              <label class="form-check-label" for="clsEditActive">{{ form.active
+                ? 'Active: its levels can go in profiles'
+                : 'Inactive: not offered for new profiles' }}</label>
+            </div>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="clsEditDescription">Description</label>
+            <textarea (ngModelChange)="changed()" [(ngModel)]="form.description" [class.readonly-value]="readOnly" [maxlength]="textMax"
+                      [readonly]="readOnly" class="form-control form-control-sm" id="clsEditDescription" rows="2"></textarea>
+          </div>
+          <div *ngIf="scheme" class="col-12 text-body-secondary small">
+            {{ count(scheme.mappedSecurityCount) }} securities mapped.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="isNew" class="text-body-secondary small">Create the classification first; then add its levels and codes.</div>
+
+    <ng-container *ngIf="scheme">
+      <!-- Levels -->
+      <div class="card">
+        <div class="card-header d-flex align-items-center gap-2">
+          <span>Levels</span>
+          <span class="text-body-secondary small">top first; a profile groups by them in this order</span>
+          <span *ngIf="levelBusy" aria-label="Saving" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+        </div>
+        <div class="card-body">
+          <div *ngIf="levelError" class="alert alert-danger py-2" role="alert">{{ levelError }}</div>
+          <div *ngIf="levelsLocked && !readOnly" class="form-text mt-0 mb-2">
+            Levels are in use (codes or profiles), so they keep their order. New levels go at the bottom; names can still change.
+          </div>
+          <table class="table table-sm align-middle levels-table mb-2">
+            <thead>
+            <tr>
+              <th class="num">No.</th>
+              <th>Name</th>
+              <th>Alias</th>
+              <th>Used by</th>
+              <th *ngIf="!readOnly"><span class="visually-hidden">Actions</span></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr *ngFor="let level of levels; let i = index">
+              <td class="num">{{ level.levelNo }}</td>
+              <td>
+                <ng-container *ngIf="renamingId !== level.levelId; else renaming">{{ level.name }}</ng-container>
+                <ng-template #renaming>
+                  <div class="input-group input-group-sm rename-group">
+                    <input (keydown.enter)="saveRename(level)" (keydown.escape)="renamingId = null" [(ngModel)]="renameText"
+                           [attr.aria-label]="'New name for ' + level.name" [maxlength]="nameMax" class="form-control">
+                    <button (click)="saveRename(level)" class="btn btn-outline-primary" type="button">Save</button>
+                    <button (click)="renamingId = null" class="btn btn-outline-secondary" type="button">Cancel</button>
+                  </div>
+                </ng-template>
+              </td>
+              <td class="code">{{ level.alias }}</td>
+              <td class="text-body-secondary">{{ levelUse(level) || '–' }}</td>
+              <td *ngIf="!readOnly" class="text-end text-nowrap">
+                <button (click)="moveLevel(i, -1)" [disabled]="levelBusy || levelsLocked || i === 0" aria-label="Move up"
+                        class="btn btn-sm btn-link px-1" title="Move up" type="button"><i class="bi bi-arrow-up"></i></button>
+                <button (click)="moveLevel(i, 1)" [disabled]="levelBusy || levelsLocked || i === levels.length - 1" aria-label="Move down"
+                        class="btn btn-sm btn-link px-1" title="Move down" type="button"><i class="bi bi-arrow-down"></i></button>
+                <button (click)="startRename(level)" [disabled]="levelBusy" aria-label="Rename" class="btn btn-sm btn-link px-1"
+                        title="Rename" type="button"><i class="bi bi-pencil"></i></button>
+                <button (click)="removeLevel(level)" [disabled]="levelBusy || level.inUse" aria-label="Remove"
+                        [title]="level.inUse ? 'In use: it has codes or a profile uses it' : 'Remove'"
+                        class="btn btn-sm btn-link px-1 text-danger" type="button"><i class="bi bi-trash"></i></button>
+              </td>
+            </tr>
+            <tr *ngIf="!levels.length">
+              <td class="text-body-secondary" colspan="5">No levels yet.</td>
+            </tr>
+            </tbody>
+          </table>
+          <div *ngIf="!readOnly" class="row g-2 align-items-start">
+            <div class="col-auto">
+              <input [(ngModel)]="newLevelName" [maxlength]="nameMax" aria-label="New level name" class="form-control form-control-sm"
+                     placeholder="New level name, e.g. Division">
+            </div>
+            <div class="col-auto">
+              <input [(ngModel)]="newLevelAlias" [class.is-invalid]="newLevelAliasProblem" aria-label="New level alias"
+                     class="form-control form-control-sm code-input" maxlength="40" placeholder="Alias, e.g. SIC_DIVISION">
+              <div class="invalid-feedback">{{ newLevelAliasProblem }}</div>
+            </div>
+            <div class="col-auto">
+              <button (click)="addLevel()" [disabled]="levelBusy" class="btn btn-sm btn-outline-primary" type="button">
+                <i aria-hidden="true" class="bi bi-plus-lg me-1"></i>Add level
+              </button>
+            </div>
+            <div class="col-12 form-text mt-0">The alias is set once: profiles and stored results carry it.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Codes -->
+      <div class="card codes-card">
+        <div class="card-header d-flex align-items-center gap-2 flex-wrap">
+          <span>Codes</span>
+          <input (ngModelChange)="onSearch($event)" [ngModel]="searchText" aria-label="Search codes"
+                 class="form-control form-control-sm code-search" placeholder="Search code or name" type="search">
+          <span *ngIf="treeLoading || searching" aria-label="Loading" class="spinner-border spinner-border-sm text-secondary" role="status"></span>
+          <span *ngIf="importNote" class="text-success small"><i aria-hidden="true" class="bi bi-check-lg"></i> {{ importNote }}</span>
+          <div *ngIf="!readOnly" class="ms-auto d-flex gap-2">
+            <button (click)="newTopCode()" [disabled]="!topLevel" class="btn btn-sm btn-primary" type="button">
+              <i aria-hidden="true" class="bi bi-plus-lg me-1"></i>New {{ topLevel?.name ?? 'code' }}
+            </button>
+            <button (click)="file.click()" [disabled]="importing || !levels.length" class="btn btn-sm btn-outline-secondary"
+                    title="CSV with columns LEVEL, CODE, NAME, PARENT_CODE (optional SORT_ORDER, ACTIVE)" type="button">
+              <span *ngIf="importing" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>
+              <i *ngIf="!importing" aria-hidden="true" class="bi bi-upload me-1"></i>Import CSV
+            </button>
+            <input #file (change)="onImportFile(file)" accept=".csv,text/csv" class="d-none" type="file">
+          </div>
+        </div>
+        <div class="card-body codes-body">
+          <div *ngIf="codeError" class="alert alert-danger py-2" role="alert">{{ codeError }}</div>
+          <div *ngIf="importError" class="alert alert-danger py-2 import-error" role="alert">{{ importError }}</div>
+          <div class="codes-split" [class.with-panel]="edit">
+            <div class="codes-list">
+              <!-- Search results -->
+              <ng-container *ngIf="searchResults; else tree">
+                <div *ngIf="!searchResults.length && !searching" class="results-empty">No codes match "{{ searchText }}".</div>
+                <button (click)="openCode(c)" *ngFor="let c of searchResults" [class.inactive]="!c.active"
+                        [class.selected]="edit?.codeId === c.codeId" class="code-row search-row" type="button">
+                  <span class="code">{{ c.code }}</span>
+                  <span class="code-name">{{ c.name }}</span>
+                  <span class="text-body-secondary small code-path">{{ c.levelName }}<ng-container *ngIf="c.ancestors.length"> · {{ ancestorPath(c) }}</ng-container></span>
+                </button>
+              </ng-container>
+              <!-- Tree -->
+              <ng-template #tree>
+                <div *ngIf="!rows.length && !treeLoading" class="results-empty">
+                  No codes yet.<ng-container *ngIf="!readOnly && levels.length"> Add them one by one, or import a CSV.</ng-container>
+                </div>
+                <div *ngFor="let row of rows; trackBy: trackRow" [class.inactive]="!row.code.active"
+                     [class.selected]="edit?.codeId === row.code.codeId" class="code-row" [style.paddingLeft.px]="6 + row.depth * 18">
+                  <button (click)="toggle(row)" [attr.aria-expanded]="row.code.childCount ? row.expanded : null"
+                          [attr.aria-label]="(row.expanded ? 'Close ' : 'Open ') + row.code.code" [class.invisible]="!row.code.childCount"
+                          class="btn btn-sm btn-link tree-toggle p-0" type="button">
+                    <span *ngIf="row.loading" aria-hidden="true" class="spinner-border spinner-border-sm"></span>
+                    <i *ngIf="!row.loading" [class.bi-chevron-down]="row.expanded" [class.bi-chevron-right]="!row.expanded" aria-hidden="true" class="bi"></i>
+                  </button>
+                  <button (click)="openCode(row.code)" class="code-open" type="button">
+                    <span class="code">{{ row.code.code }}</span>
+                    <span class="code-name">{{ row.code.name }}</span>
+                    <span *ngIf="row.code.childCount" class="text-body-secondary small">{{ count(row.code.childCount) }}</span>
+                    <span *ngIf="!row.code.active" class="badge text-bg-secondary">Retired</span>
+                  </button>
+                  <button (click)="newChildCode(row.code)" *ngIf="!readOnly && levelBelow(row.code) && row.code.active"
+                          [attr.aria-label]="'Add a code under ' + row.code.code" [title]="'Add a ' + levelBelow(row.code)?.name + ' under ' + row.code.code"
+                          class="btn btn-sm btn-link add-child px-1" type="button"><i class="bi bi-plus-lg"></i></button>
+                </div>
+              </ng-template>
+            </div>
+
+            <!-- Code panel -->
+            <aside *ngIf="edit" class="code-panel card">
+              <div class="card-header d-flex align-items-center">
+                <span>{{ edit.codeId == null ? 'New ' + (editLevel?.name ?? 'code') : (edit.original?.code + ' · ' + editLevel?.name) }}</span>
+                <button (click)="closeEdit()" aria-label="Close" class="btn-close ms-auto" type="button"></button>
+              </div>
+              <div class="card-body d-flex flex-column gap-2">
+                <div>
+                  <label class="form-label" for="clsCode">Code <span *ngIf="edit.codeId == null" class="text-danger">*</span></label>
+                  <input [(ngModel)]="edit.code" [class.readonly-value]="edit.codeId != null" [maxlength]="codeMax"
+                         [readonly]="edit.codeId != null || readOnly" autocomplete="off" class="form-control form-control-sm code" id="clsCode">
+                  <div *ngIf="edit.codeId == null" class="form-text">Set once: securities and results carry it.</div>
+                </div>
+                <div>
+                  <label class="form-label" for="clsCodeName">Name <span *ngIf="!readOnly" class="text-danger">*</span></label>
+                  <input [(ngModel)]="edit.name" [class.readonly-value]="readOnly" [maxlength]="codeNameMax" [readonly]="readOnly"
+                         class="form-control form-control-sm" id="clsCodeName">
+                </div>
+                <div *ngIf="(editLevel?.levelNo ?? 1) > 1">
+                  <label class="form-label" for="clsParent">Under ({{ levelName((editLevel?.levelNo ?? 2) - 1) }})</label>
+                  <div class="parent-value">
+                    <span *ngIf="edit.parent; else noParent"><span class="code">{{ edit.parent.code }}</span> {{ edit.parent.name }}</span>
+                    <ng-template #noParent><span class="text-body-secondary">None picked</span></ng-template>
+                  </div>
+                  <ng-container *ngIf="!readOnly">
+                    <input (ngModelChange)="onParentSearch($event)" [ngModel]="parentText" autocomplete="off"
+                           class="form-control form-control-sm mt-1" id="clsParent" placeholder="Search to move it under another code" type="search">
+                    <div *ngIf="parentOptions.length" class="list-group parent-options">
+                      <button (click)="pickParent(p)" *ngFor="let p of parentOptions" class="list-group-item list-group-item-action py-1" type="button">
+                        <span class="code">{{ p.code }}</span> {{ p.name }}
+                      </button>
+                    </div>
+                    <div *ngIf="edit.codeId != null" class="form-text">A code can move only while no security is mapped at or below it.</div>
+                  </ng-container>
+                </div>
+                <div class="row g-2">
+                  <div class="col-6">
+                    <label class="form-label" for="clsSort">Sort order</label>
+                    <input [(ngModel)]="edit.sortOrder" [class.readonly-value]="readOnly" [readonly]="readOnly"
+                           class="form-control form-control-sm" id="clsSort" type="number">
+                  </div>
+                  <div class="col-6">
+                    <span class="form-label d-block">Status</span>
+                    <div class="form-check form-switch">
+                      <input [(ngModel)]="edit.active" [disabled]="readOnly" class="form-check-input" id="clsCodeActive" role="switch" type="checkbox">
+                      <label class="form-check-label" for="clsCodeActive">{{ edit.active ? 'Active' : 'Retired' }}</label>
+                    </div>
+                  </div>
+                </div>
+                <div class="form-text mt-0">A retired code keeps its mapped securities but can't be newly assigned.</div>
+                <div *ngIf="codeSaveError" class="alert alert-danger py-2 mb-0" role="alert">{{ codeSaveError }}</div>
+                <div *ngIf="!readOnly" class="d-flex gap-2">
+                  <button (click)="saveCode()" [disabled]="codeSaving" class="btn btn-sm btn-primary" type="button">
+                    <span *ngIf="codeSaving" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>{{ edit.codeId == null ? 'Add code' : 'Save code' }}
+                  </button>
+                  <button (click)="newChildCode(edit.original!)" *ngIf="edit.original && edit.original.active && levelBelow(edit.original)"
+                          class="btn btn-sm btn-outline-secondary" type="button">Add {{ levelBelow(edit.original)?.name }} under it</button>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </ng-container>
+  </ng-container>
+</div>
