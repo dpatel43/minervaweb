@@ -3,12 +3,28 @@
     <div class="card-header">Run performance calculation</div>
     <div class="card-body">
       <div class="row g-2 align-items-start">
-        <div class="col-auto filter-field">
+        <div class="col-auto">
+          <span class="form-label d-block" id="run-for-label">Run for</span>
+          <div aria-labelledby="run-for-label" class="btn-group run-for" role="group">
+            <input class="btn-check" formControlName="runFor" id="run-for-accounts" type="radio" value="ACCOUNTS">
+            <label class="btn btn-outline-primary" for="run-for-accounts">Accounts</label>
+            <input class="btn-check" formControlName="runFor" id="run-for-profile" type="radio" value="PROFILE">
+            <label class="btn btn-outline-primary" for="run-for-profile">Profile</label>
+          </div>
+        </div>
+        <div *ngIf="runningFor === 'ACCOUNTS'" class="col-auto filter-field">
           <label class="form-label required" for="account">Accounts</label>
           <app-minerva-auto-complete [cacheName]="'accountCache'" [invalid]="check.invalid('accounts')"
                                      formControlName="accountPick" inputId="account" placeholder="Search and pick accounts">
           </app-minerva-auto-complete>
           <div *ngIf="check.error('accounts') as message" class="small field-error" role="alert">{{ message }}</div>
+        </div>
+        <div *ngIf="runningFor === 'PROFILE'" class="col-auto filter-field">
+          <label class="form-label required" for="profile">Profile</label>
+          <app-minerva-auto-complete [cacheName]="'processorProfileCache'" [invalid]="check.invalid('profile')"
+                                     formControlName="profile" inputId="profile" placeholder="Search for a profile">
+          </app-minerva-auto-complete>
+          <div *ngIf="check.error('profile') as message" class="small field-error" role="alert">{{ message }}</div>
         </div>
         <div class="col-auto filter-field-sm">
           <label class="form-label required" for="run">Period</label>
@@ -60,6 +76,9 @@
         <button (click)="clearAccounts()" class="btn btn-link btn-sm p-0 clear-accounts" type="button">Clear all</button>
       </div>
       <div *ngIf="pickRefused" class="small field-error" role="alert">{{ pickRefused }}</div>
+      <div *ngIf="runningFor === 'PROFILE'" class="small text-body-secondary profile-note">
+        <i aria-hidden="true" class="bi bi-info-circle me-1"></i>{{ profileNote }}
+      </div>
     </div>
   </form>
 
@@ -127,19 +146,36 @@
               <td class="text-nowrap">{{ groupPeriodLabel(row.group) }}</td>
               <td class="text-nowrap">{{ row.group.startDate | date:'MM/dd/yyyy' }} – {{ row.group.endDate | date:'MM/dd/yyyy' }}</td>
               <td class="status-col">
-                <div class="job-progress">
-                  <div [attr.aria-valuenow]="groupPercent(row.group)" aria-label="Jobs finished" aria-valuemax="100"
-                       aria-valuemin="0" class="progress" role="progressbar">
-                    <div [class.bg-danger]="groupHasProblems(row.group)" [style.width.%]="groupPercent(row.group)"
-                         class="progress-bar"></div>
+                <div *ngIf="row.group.status === 'CREATING'; else jobCounts" class="job-progress creating">
+                  <div [attr.aria-valuenow]="creatingPercent(row.group)" aria-label="Accounts gone through"
+                       aria-valuemax="100" aria-valuemin="0" class="progress" role="progressbar">
+                    <div [style.width.%]="creatingPercent(row.group)" class="progress-bar progress-bar-striped"></div>
                   </div>
-                  <span class="text-nowrap">{{ groupCountsLabel(row.group) }}</span>
+                  <span class="text-nowrap">{{ creatingLabel(row.group) }}</span>
                 </div>
+                <ng-template #jobCounts>
+                  <div class="job-progress">
+                    <div [attr.aria-valuenow]="groupPercent(row.group)" aria-label="Jobs finished" aria-valuemax="100"
+                         aria-valuemin="0" class="progress" role="progressbar">
+                      <div [class.bg-danger]="groupHasProblems(row.group)" [style.width.%]="groupPercent(row.group)"
+                           class="progress-bar"></div>
+                    </div>
+                    <span class="text-nowrap">{{ groupCountsLabel(row.group) }}</span>
+                  </div>
+                </ng-template>
+                <div *ngIf="row.group.status === 'CANCELLING'" class="group-state text-body-secondary">
+                  <span aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>Cancelling…
+                </div>
+                <div *ngIf="row.group.status === 'FAILED'" class="group-state">
+                  <span class="badge text-bg-danger">Stopped creating jobs</span>
+                  <div class="job-error">{{ row.group.errorMessage }}</div>
+                </div>
+                <div *ngIf="skippedNoteLabel(row.group) as note" class="job-note skipped-note">{{ note }}</div>
               </td>
               <td class="text-nowrap">{{ row.group.createdAt | date:'MM/dd HH:mm:ss' }}</td>
               <td class="num"></td>
               <td class="text-end text-nowrap">
-                <button (click)="cancelGroup(row.group)" *ngIf="isGroupActive(row.group)"
+                <button (click)="cancelGroup(row.group)" *ngIf="isGroupActive(row.group) && row.group.status !== 'CANCELLING'"
                         [disabled]="busyGroups.has(row.group.groupId)" class="btn btn-sm btn-outline-secondary cancel-all"
                         type="button">
                   <i aria-hidden="true" class="bi bi-x-lg me-1"></i>Cancel all
@@ -147,12 +183,35 @@
               </td>
             </tr>
             <ng-container *ngIf="isExpanded(row.group)">
+              <tr class="group-job group-filter-row">
+                <td colspan="8">
+                  <div aria-label="Show jobs of status" class="btn-group btn-group-sm job-filter" role="group">
+                    <button (click)="filterGroup(row.group, filter.value)" *ngFor="let filter of jobFilters"
+                            [attr.aria-pressed]="groupFilter(row.group) === filter.value"
+                            [class.active]="groupFilter(row.group) === filter.value"
+                            class="btn btn-outline-secondary" type="button">{{ filter.label }}</button>
+                  </div>
+                  <span class="text-body-secondary ms-2 shown-count">
+                    {{ groupJobs.get(row.group.groupId).length | number }} of {{ groupFilteredCount(row.group) | number }} jobs
+                  </span>
+                </td>
+              </tr>
               <tr *ngIf="!groupJobs.get(row.group.groupId).length" class="group-job">
-                <td colspan="8" class="text-body-secondary">Loading the jobs…</td>
+                <td colspan="8" class="text-body-secondary">
+                  {{ isGroupLoading(row.group) ? 'Loading the jobs…' : 'No jobs' + (row.group.status === 'CREATING' ? ' yet' : '') }}
+                </td>
               </tr>
               <ng-container *ngFor="let job of groupJobs.get(row.group.groupId); trackBy: trackJob">
                 <ng-container *ngTemplateOutlet="jobRow; context: {$implicit: job, inGroup: true}"></ng-container>
               </ng-container>
+              <tr *ngIf="groupJobs.get(row.group.groupId).length && hasMoreJobs(row.group)" class="group-job">
+                <td colspan="8">
+                  <button (click)="showMore(row.group)" [disabled]="isGroupLoading(row.group)"
+                          class="btn btn-link btn-sm p-0 show-more" type="button">
+                    <span *ngIf="isGroupLoading(row.group)" aria-hidden="true" class="spinner-border spinner-border-sm me-1"></span>Show more
+                  </button>
+                </td>
+              </tr>
             </ng-container>
           </ng-container>
           <ng-template #singleJob>

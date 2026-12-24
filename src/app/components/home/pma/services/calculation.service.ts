@@ -7,8 +7,8 @@
 
 import {Injectable} from '@angular/core';
 import {CalculationGroupRequest, CalculationRequest} from "../data/calculation-request";
-import {CalculationGroup} from "../data/calculation-group";
-import {CalculationJob} from "../data/calculation-job";
+import {CalculationGroup, GROUP_PAGE_SIZE} from "../data/calculation-group";
+import {CalculationJob, CalculationJobStatus} from "../data/calculation-job";
 import {HttpService} from "../../../../services/http.service";
 import {ownErrorHandling} from "../../../../services/api-error";
 import {HttpParams} from "@angular/common/http";
@@ -47,9 +47,14 @@ export class CalculationService {
     return this.httpService.get(`${JOBS}/groups`, new HttpParams().set('limit', limit), ownErrorHandling());
   }
 
-  /** A group with its jobs */
-  public group(groupId: number): Observable<CalculationGroup> {
-    return this.httpService.get(`${JOBS}/groups/${groupId}`, undefined, ownErrorHandling());
+  /** A group with its counts and one page of its jobs, of one status when given */
+  public group(groupId: number, status: CalculationJobStatus = null, page = 0,
+               size = GROUP_PAGE_SIZE): Observable<CalculationGroup> {
+    let params = new HttpParams().set('page', page).set('size', size);
+    if (status) {
+      params = params.set('status', status);
+    }
+    return this.httpService.get(`${JOBS}/groups/${groupId}`, params, ownErrorHandling());
   }
 
   public cancelGroup(groupId: number): Observable<CalculationGroup> {
