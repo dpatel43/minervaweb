@@ -21,7 +21,7 @@
         </div>
         <div *ngIf="runningFor === 'PROFILE'" class="col-auto filter-field">
           <label class="form-label required" for="profile">Profile</label>
-          <app-minerva-auto-complete [cacheName]="'processorProfileCache'" [invalid]="check.invalid('profile')"
+          <app-minerva-auto-complete [cacheName]="'profileCache'" [invalid]="check.invalid('profile')"
                                      formControlName="profile" inputId="profile" placeholder="Search for a profile">
           </app-minerva-auto-complete>
           <div *ngIf="check.error('profile') as message" class="small field-error" role="alert">{{ message }}</div>
@@ -77,7 +77,8 @@
       </div>
       <div *ngIf="pickRefused" class="small field-error" role="alert">{{ pickRefused }}</div>
       <div *ngIf="runningFor === 'PROFILE'" class="small text-body-secondary profile-note">
-        <i aria-hidden="true" class="bi bi-info-circle me-1"></i>{{ profileNote }}
+        <i aria-hidden="true" class="bi bi-info-circle me-1"></i>Calculates this profile only, for every account in it, from the security returns already calculated.
+        Run the accounts first if they have none for these dates.
       </div>
     </div>
   </form>
