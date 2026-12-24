@@ -7,7 +7,8 @@
 
 .processor-card,
 .processor-result {
-  max-width: 720px;
+  /* room for Run for, the picker, Period, both dates and Run on one line */
+  max-width: 900px;
 }
 
 .processor-result {
@@ -154,4 +155,30 @@
   .refresh-runs .bi.spin {
     animation: none;
   }
+}
+
+.run-for .btn {
+  white-space: nowrap;
+}
+
+.profile-note {
+  margin-top: .5rem;
+}
+
+.group-state {
+  margin-top: .25rem;
+  font-size: .8125rem;
+}
+
+.skipped-note {
+  max-width: 28rem;
+}
+
+.group-filter-row td {
+  padding-top: .375rem;
+  padding-bottom: .375rem;
+}
+
+.shown-count {
+  font-size: .8125rem;
 }

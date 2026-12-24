@@ -1,10 +1,14 @@
 /** Which results a processor run calculates: daily returns, or monthly results built from the stored daily ones. */
 export type CalculationPeriod = 'DAY' | 'MONTH';
 
-/** A Processor run for several accounts: each gets its own jobs, of the same periods and dates */
+/**
+ * A Processor run for chosen accounts or for one profile (not both): each account gets its own jobs, of the same
+ * periods and dates. A profile's run calculates all of its accounts, for that profile only.
+ */
 export class CalculationGroupRequest {
   /** At most MAX_GROUP_ACCOUNTS */
-  accountIds: number[];
+  accountIds?: number[];
+  profileId?: number;
   /** DAY, MONTH or both: with both, each account's MONTH job waits for its DAY job */
   periods: CalculationPeriod[];
   startDate: Date;

@@ -130,7 +130,7 @@ describe('ProcessorComponent', () => {
     recent.and.returnValue(of([job({jobId: 99, status: 'DONE', createdAt: '2026-12-01T09:00:00Z'})]));
     create();
     const spy = spyOn(service, 'submitGroup').and.returnValue(of(group({
-      accountsRequested: 3, accountsSkipped: 1,
+      accountsRequested: 3, accountsSkipped: 1, statusCounts: {QUEUED: 1, WAITING: 1},
       jobs: [job({jobId: 1, groupId: 70}), job({jobId: 2, groupId: 70, period: 'MONTH', status: 'WAITING', waitsForJobIds: [1]})],
       skipped: [{accountId: 3, accountName: 'S&P 500', activeJobId: 7, reason: 'already has a Daily run running (job 7, 2026-01-01 to 2026-11-13)'}]
     })));
@@ -147,15 +147,16 @@ describe('ProcessorComponent', () => {
     expect(fixture.nativeElement.querySelector('.alert-warning').textContent)
       .toContain('S&P 500 already has a Daily run running (job 7');
     const rows = fixture.nativeElement.querySelectorAll('tbody tr');
-    // the run, its two jobs (open, as just submitted) and the older single job
-    expect(rows.length).toBe(4);
+    // the run, its status filter and two jobs (open, as just submitted) and the older single job
+    expect(rows.length).toBe(5);
     expect(rows[0].classList).toContain('latest-job');
     expect(rows[0].textContent).toContain('2 accounts · 1 skipped');
     expect(rows[0].textContent).toContain('Daily + Monthly');
-    expect(rows[0].textContent).toContain('2 queued · 2 waiting');
-    expect(rows[2].textContent).toContain('Waiting');
-    expect(rows[2].textContent).toContain('Waits for job 1');
-    expect(rows[3].textContent).toContain('99');
+    expect(rows[0].textContent).toContain('1 queued · 1 waiting');
+    expect(rows[1].textContent).toContain('2 of 2 jobs');
+    expect(rows[3].textContent).toContain('Waiting');
+    expect(rows[3].textContent).toContain('Waits for job 1');
+    expect(rows[4].textContent).toContain('99');
     component.ngOnDestroy();
     discardPeriodicTasks();
   }));
@@ -185,13 +186,18 @@ describe('ProcessorComponent', () => {
     })));
     fixture.nativeElement.querySelector('.group-toggle').click();
     fixture.detectChanges();
-    expect(load).toHaveBeenCalledWith(70);
-    expect(fixture.nativeElement.querySelectorAll('tbody tr.group-job').length).toBe(2);
+    expect(load).toHaveBeenCalledWith(70, null, 0);
+    // the filter row and the two jobs
+    expect(fixture.nativeElement.querySelectorAll('tbody tr.group-job').length).toBe(3);
+    expect(text()).toContain('2 of 2 jobs');
 
-    const cancel = spyOn(service, 'cancelGroup').and.returnValue(of(group({
+    const cancelled = group({
       statusCounts: {DONE: 1, CANCELLED: 1},
       jobs: [job({jobId: 1, groupId: 70, status: 'DONE'}), job({jobId: 2, groupId: 70, status: 'CANCELLED'})]
-    })));
+    });
+    const cancel = spyOn(service, 'cancelGroup').and.returnValue(of(cancelled));
+    groups.and.returnValue(of([{...cancelled, jobs: undefined}]));
+    load.and.returnValue(of(cancelled));
     fixture.nativeElement.querySelector('.cancel-all').click();
     fixture.detectChanges();
     expect(cancel).toHaveBeenCalledWith(70);
@@ -304,5 +310,121 @@ describe('ProcessorComponent', () => {
     expect(component.duration(at(192))).toBe('3m 12s');
     expect(component.duration(at(3900))).toBe('1h 05m');
     expect(component.duration(job())).toBe('');
+  });
+
+  describe('a profile run', () => {
+
+    function runForProfile() {
+      component.userForm.get('runFor').setValue('PROFILE');
+      fixture.detectChanges();
+    }
+
+    it('switches the picker and sends only the profile', fakeAsync(() => {
+      create();
+      pick(1);
+      tick();
+      runForProfile();
+      expect(component.accounts).toEqual([]);
+      expect(fixture.nativeElement.querySelector('#account')).toBeNull();
+      expect(fixture.nativeElement.querySelector('#profile')).not.toBeNull();
+      expect(text()).toContain('Runs every account in the profile, for this profile only');
+
+      const spy = spyOn(service, 'submitGroup').and.returnValue(of(group({
+        profileId: 2, profileName: 'Country', status: 'CREATING', accountsRequested: 12345, accountsDone: 0,
+        statusCounts: {}
+      })));
+      component.userForm.patchValue({range: {start: new Date(2026, 10, 1), end: new Date(2026, 10, 20)}});
+      component.onSubmit();
+      expect(spy).not.toHaveBeenCalled();
+      expect(component.check.error('profile')).toBe('Pick a profile');
+
+      component.userForm.get('profile').setValue({id: 2, displayValue: 'Country'});
+      fixture.detectChanges();
+      expect(text()).toContain("needs the accounts' default-profile Daily returns");
+      component.onSubmit();
+      fixture.detectChanges();
+      const request = spy.calls.mostRecent().args[0];
+      expect(request.profileId).toBe(2);
+      expect(request.accountIds).toBeUndefined();
+
+      component.userForm.get('profile').setValue({id: 1, displayValue: 'Account Security', tag: 'Default'});
+      fixture.detectChanges();
+      expect(text()).toContain('it saves their security returns');
+      component.userForm.get('profile').setValue({id: 2, displayValue: 'Country'});
+
+      // its jobs are still being made: the row shows how far, and isn't opened
+      const row = fixture.nativeElement.querySelector('tbody tr');
+      expect(row.textContent).toContain('Profile: Country · 12,345 accounts');
+      expect(row.textContent).toContain('Creating jobs 0 of 12,345 accounts');
+      expect(fixture.nativeElement.querySelector('tr.group-job')).toBeNull();
+      expect(component.anyActive).toBeTrue();
+
+      // back to accounts: the profile is dropped and accounts are checked again
+      component.userForm.get('runFor').setValue('ACCOUNTS');
+      expect(component.userForm.value.profile).toBeNull();
+      component.onSubmit();
+      expect(component.check.error('accounts')).toBe('Pick at least one account');
+      component.ngOnDestroy();
+      discardPeriodicTasks();
+    }));
+
+    it('shows the skipped note, cancelling and a stop in job creation', () => {
+      groups.and.returnValue(of([
+        group({groupId: 72, profileId: 2, profileName: 'Country', status: 'CANCELLING', accountsRequested: 15,
+          accountsDone: 15, statusCounts: {DONE: 3, RUNNING: 1}}),
+        group({groupId: 71, profileId: 1, profileName: 'Default', status: 'FAILED', accountsRequested: 5000,
+          accountsDone: 3000, statusCounts: {DONE: 10},
+          errorMessage: 'Stopped after account 400123: something went wrong on the server.'}),
+        group({groupId: 70, profileId: 2, profileName: 'Country', status: 'CREATED', accountsRequested: 15,
+          accountsDone: 15, accountsSkipped: 2, statusCounts: {DONE: 13},
+          skippedNote: 'S&P 500 already has a Daily run running (job 7, 2026-01-01 to 2026-11-13).'})
+      ]));
+      create();
+      const rows = fixture.nativeElement.querySelectorAll('tbody tr.group-row');
+      expect(rows[0].textContent).toContain('Cancelling…');
+      expect(rows[0].querySelector('.cancel-all')).toBeNull();
+      expect(rows[1].textContent).toContain('Stopped creating jobs');
+      expect(rows[1].textContent).toContain('Stopped after account 400123');
+      expect(rows[1].textContent).toContain('10 done');
+      expect(rows[2].textContent).toContain('2 skipped, latest: S&P 500 already has a Daily run running');
+      component.ngOnDestroy();
+    });
+
+    it('pages an expanded group and narrows it to a status', () => {
+      const counts = {DONE: 3, FAILED: 1};
+      groups.and.returnValue(of([group({profileId: 2, profileName: 'Country', status: 'CREATED',
+        accountsRequested: 4, accountsDone: 4, statusCounts: counts})]));
+      create();
+      const load = spyOn(service, 'group').and.callFake((id: number, status: string, page: number) => of(group({
+        profileId: 2, status: 'CREATED', statusCounts: counts,
+        jobs: status === 'FAILED' ? [job({jobId: 4, groupId: 70, status: 'FAILED', errorMessage: 'No returns'})]
+          : page === 0 ? [job({jobId: 1, groupId: 70, status: 'DONE'}), job({jobId: 2, groupId: 70, status: 'DONE'})]
+            : [job({jobId: 3, groupId: 70, status: 'DONE'}), job({jobId: 4, groupId: 70, status: 'FAILED'})]
+      })));
+      fixture.nativeElement.querySelector('.group-toggle').click();
+      fixture.detectChanges();
+      expect(text()).toContain('2 of 4 jobs');
+
+      fixture.nativeElement.querySelector('.show-more').click();
+      fixture.detectChanges();
+      expect(load).toHaveBeenCalledWith(70, null, 1);
+      expect(text()).toContain('4 of 4 jobs');
+      expect(fixture.nativeElement.querySelector('.show-more')).toBeNull();
+
+      // a refresh reads both pages shown
+      load.calls.reset();
+      component.refresh();
+      expect(load.calls.allArgs()).toEqual([[70, null, 0], [70, null, 1]]);
+
+      const failed = [...fixture.nativeElement.querySelectorAll('.job-filter button')]
+        .find((b: HTMLElement) => b.textContent.trim() === 'Failed') as HTMLElement;
+      failed.click();
+      fixture.detectChanges();
+      expect(load).toHaveBeenCalledWith(70, 'FAILED', 0);
+      expect(text()).toContain('1 of 1 jobs');
+      expect(text()).toContain('No returns');
+      expect(failed.getAttribute('aria-pressed')).toBe('true');
+      component.ngOnDestroy();
+    });
   });
 });

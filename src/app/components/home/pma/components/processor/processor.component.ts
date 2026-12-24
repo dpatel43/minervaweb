@@ -12,7 +12,7 @@ import {CalculationGroup, groupJobCount, isGroupActive, SkippedAccount} from "..
 import {CalculationService} from "../../services/calculation.service";
 import {AbstractControl, UntypedFormControl, UntypedFormGroup, ValidationErrors, Validators} from "@angular/forms";
 import {FormCheck, FormValidators, today} from "../../../common/form-validation/form-validation";
-import {catchError, finalize, switchMap} from "rxjs/operators";
+import {catchError, finalize, map, switchMap} from "rxjs/operators";
 import {EMPTY, forkJoin, Observable, of, Subscription, timer} from "rxjs";
 import {apiErrorMessage} from "../../../../../services/api-error";
 import {CacheResult} from "../../../../../models/cache-result";
@@ -23,6 +23,21 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 /** What a run calculates: Daily, Monthly, or Daily and then Monthly (each account's Monthly waits for its Daily) */
 type RunChoice = 'DAY' | 'MONTH' | 'DAY_MONTH';
+
+/** What a run is for: chosen accounts, or every account of one profile (that profile only) */
+export type RunFor = 'ACCOUNTS' | 'PROFILE';
+
+/** The statuses an expanded group's jobs can be narrowed to; null is all of them */
+export const JOB_FILTERS: { value: CalculationJobStatus, label: string }[] = [
+  {value: null, label: 'All'}, {value: 'FAILED', label: 'Failed'}, {value: 'RUNNING', label: 'Running'},
+  {value: 'WAITING', label: 'Waiting'}, {value: 'CANCELLED', label: 'Cancelled'}
+];
+
+/** An expanded group: the status its jobs are narrowed to and how many pages of them are shown */
+interface GroupView {
+  status: CalculationJobStatus;
+  pages: number;
+}
 
 /** A row of Recent runs: a multi-account run, or a job of a single-account one */
 export type RunRow = { kind: 'group', group: CalculationGroup, createdAt: string }
@@ -44,7 +59,9 @@ function accountCount(control: AbstractControl): ValidationErrors | null {
 }
 
 /**
- * Submits Processor runs for one or more accounts and follows them. Each run is a group on the backend: every
+ * Submits Processor runs for chosen accounts, or for every account of one profile, and follows them. A profile's run
+ * calculates that profile only, and its jobs are created in the background, so its row shows how far that got
+ * before it shows the jobs' counts; an expanded group shows its jobs a page at a time, narrowed to a status if wanted. Each run is a group on the backend: every
  * account gets its own jobs, calculated a calendar month at a time; with Daily + Monthly an account's Monthly job
  * waits for its Daily job, and a fund of funds or blend waits for its members' or Indexes' Daily jobs. Recent runs
  * shows a group as one row with its counts, its jobs below it when expanded, and single-account jobs of older runs
@@ -65,8 +82,12 @@ export class ProcessorComponent implements OnInit, OnDestroy {
     {value: 'DAY_MONTH', label: 'Daily + Monthly'}
   ];
   readonly maxAccounts = MAX_GROUP_ACCOUNTS;
+  readonly jobFilters = JOB_FILTERS;
 
   userForm = new UntypedFormGroup({
+    runFor: new UntypedFormControl('ACCOUNTS'),
+    /** Only when running for a profile */
+    profile: new UntypedFormControl(null),
     /** The search box: a pick is moved into accounts and the box cleared */
     accountPick: new UntypedFormControl(null),
     accounts: new UntypedFormControl([], accountCount),
@@ -80,7 +101,8 @@ export class ProcessorComponent implements OnInit, OnDestroy {
   /** The input form's error messages */
   readonly check = new FormCheck(this.userForm, [
     ['noAccounts', 'Pick at least one account'],
-    ['tooManyAccounts', `At most ${MAX_GROUP_ACCOUNTS} accounts`]
+    ['tooManyAccounts', `At most ${MAX_GROUP_ACCOUNTS} accounts`],
+    ['noProfile', 'Pick a profile']
   ]);
   /** The latest date the pickers offer */
   readonly maxDate = today();
@@ -99,6 +121,10 @@ export class ProcessorComponent implements OnInit, OnDestroy {
   jobs: CalculationJob[] = [];
   /** The expanded groups and their jobs, loaded when expanded and refreshed with the list */
   readonly groupJobs = new Map<number, CalculationJob[]>();
+  /** The expanded groups' filter and pages shown */
+  readonly groupViews = new Map<number, GroupView>();
+  /** Expanded groups whose jobs are being read after opening, filtering or Show more */
+  readonly groupLoading = new Set<number>();
   rows: RunRow[] = [];
   loaded = false;
   /** Why the runs couldn't be refreshed; cleared by the next refresh that works */
@@ -117,12 +143,15 @@ export class ProcessorComponent implements OnInit, OnDestroy {
   private poll: Subscription;
   private load: Subscription;
   private picks: Subscription;
+  private runFor: Subscription;
 
   constructor(private calculationService: CalculationService) {
   }
 
   ngOnInit(): void {
     this.picks = this.userForm.get('accountPick').valueChanges.subscribe(value => this.onPick(value));
+    this.runFor = this.userForm.get('runFor').valueChanges.subscribe((runFor: RunFor) => this.onRunFor(runFor));
+    this.onRunFor('ACCOUNTS');
     this.refresh();
   }
 
@@ -130,6 +159,43 @@ export class ProcessorComponent implements OnInit, OnDestroy {
     this.stopPolling();
     this.load?.unsubscribe();
     this.picks?.unsubscribe();
+    this.runFor?.unsubscribe();
+  }
+
+  get runningFor(): RunFor {
+    return this.userForm.get('runFor').value;
+  }
+
+  /** Only the chosen kind is checked and sent: switching clears what was picked for the other */
+  private onRunFor(runFor: RunFor) {
+    const accounts = this.userForm.get('accounts');
+    const profile = this.userForm.get('profile');
+    this.pickRefused = null;
+    if (runFor === 'PROFILE') {
+      accounts.setValidators(null);
+      accounts.setValue([]);
+      profile.setValidators(control => control.value?.id == null ? {noProfile: true} : null);
+    } else {
+      profile.setValidators(null);
+      profile.setValue(null);
+      accounts.setValidators(accountCount);
+    }
+    accounts.markAsUntouched();
+    profile.markAsUntouched();
+    accounts.updateValueAndValidity();
+    profile.updateValueAndValidity();
+  }
+
+  /** What a profile run will do; a Default profile is tagged so by the picker's lookup */
+  get profileNote(): string {
+    const profile: CacheResult<number> = this.userForm.value.profile;
+    if (profile?.id != null && profile.tag === 'Default') {
+      return 'Runs every account in the profile, for this profile only: it saves their security returns, which '
+        + 'their classification profiles are built from.';
+    }
+    const daily = this.userForm.value.run !== 'MONTH';
+    return 'Runs every account in the profile, for this profile only.'
+      + (daily ? ' A classification profile\'s Daily run needs the accounts\' default-profile Daily returns for these dates.' : '');
   }
 
   get accounts(): CacheResult<number>[] {
@@ -179,7 +245,11 @@ export class ProcessorComponent implements OnInit, OnDestroy {
     }
     const run: RunChoice = this.userForm.value.run;
     const request = new CalculationGroupRequest();
-    request.accountIds = this.accounts.map(a => a.id);
+    if (this.runningFor === 'PROFILE') {
+      request.profileId = this.userForm.value.profile.id;
+    } else {
+      request.accountIds = this.accounts.map(a => a.id);
+    }
     request.periods = run === 'DAY_MONTH' ? ['DAY', 'MONTH'] : [run];
     request.startDate = this.userForm.value.range.start;
     request.endDate = this.userForm.value.range.end;
@@ -194,7 +264,11 @@ export class ProcessorComponent implements OnInit, OnDestroy {
           this.latestGroupId = group.groupId;
           this.latestJobId = null;
           this.skipped = group.skipped ?? [];
-          this.groupJobs.set(group.groupId, group.jobs ?? []);
+          if (group.profileId == null) {
+            // a profile's jobs are still being created: its row shows how far that is
+            this.groupJobs.set(group.groupId, group.jobs ?? []);
+            this.groupViews.set(group.groupId, {status: null, pages: 1});
+          }
           this.groups = [{...group, jobs: undefined, skipped: undefined},
             ...this.groups.filter(g => g.groupId !== group.groupId)];
           this.buildRows();
@@ -221,11 +295,9 @@ export class ProcessorComponent implements OnInit, OnDestroy {
       .subscribe({
         next: updated => {
           this.groups = this.groups.map(g => g.groupId === updated.groupId ? {...updated, jobs: undefined} : g);
-          if (this.groupJobs.has(updated.groupId)) {
-            this.groupJobs.set(updated.groupId, updated.jobs ?? []);
-          }
           this.buildRows();
-          this.updatePolling();
+          // the expanded jobs are read again, a page at a time, with any filter
+          this.refresh();
         },
         error: error => {
           this.actionError = apiErrorMessage(error);
@@ -238,17 +310,70 @@ export class ProcessorComponent implements OnInit, OnDestroy {
     return this.groupJobs.has(group.groupId);
   }
 
-  /** Shows or hides a group's jobs; they are read when it opens */
+  /** Shows or hides a group's jobs; the first page of them is read when it opens */
   toggle(group: CalculationGroup) {
     if (this.isExpanded(group)) {
       this.groupJobs.delete(group.groupId);
+      this.groupViews.delete(group.groupId);
       return;
     }
-    this.groupJobs.set(group.groupId, []);
-    this.calculationService.group(group.groupId).subscribe({
+    this.openGroup(group.groupId, null);
+  }
+
+  /** Narrows an expanded group's jobs to one status, or all with null, from the first page */
+  filterGroup(group: CalculationGroup, status: CalculationJobStatus) {
+    this.openGroup(group.groupId, status);
+  }
+
+  private openGroup(groupId: number, status: CalculationJobStatus) {
+    this.groupJobs.set(groupId, []);
+    this.groupViews.set(groupId, {status, pages: 1});
+    this.readJobs(groupId, this.readGroup(groupId));
+  }
+
+  /** Adds the next page of an expanded group's jobs */
+  showMore(group: CalculationGroup) {
+    const view = this.groupViews.get(group.groupId);
+    const shown = this.groupJobs.get(group.groupId);
+    this.readJobs(group.groupId, this.calculationService.group(group.groupId, view.status, view.pages).pipe(
+      map(page => {
+        view.pages++;
+        return {...page, jobs: [...shown, ...(page.jobs ?? []).filter(j => !shown.some(s => s.jobId === j.jobId))]};
+      })));
+  }
+
+  private readJobs(groupId: number, read: Observable<CalculationGroup>) {
+    this.groupLoading.add(groupId);
+    read.pipe(finalize(() => this.groupLoading.delete(groupId))).subscribe({
       next: loaded => this.showGroup(loaded),
       error: error => this.refreshError = apiErrorMessage(error)
     });
+  }
+
+  /** An expanded group with the pages of its jobs shown so far, of its filter's status */
+  private readGroup(groupId: number): Observable<CalculationGroup> {
+    const view = this.groupViews.get(groupId) ?? {status: null, pages: 1};
+    const pages = Array.from({length: view.pages}, (_, page) => this.calculationService.group(groupId, view.status, page));
+    return forkJoin(pages).pipe(map(read => ({...read[read.length - 1], jobs: ([] as CalculationJob[]).concat(...read.map(page => page.jobs ?? []))})));
+  }
+
+  /** The status an expanded group's jobs are narrowed to, null for all */
+  groupFilter(group: CalculationGroup): CalculationJobStatus {
+    return this.groupViews.get(group.groupId)?.status ?? null;
+  }
+
+  isGroupLoading(group: CalculationGroup): boolean {
+    return this.groupLoading.has(group.groupId);
+  }
+
+  /** How many jobs the expanded group has of its filter's status */
+  groupFilteredCount(group: CalculationGroup): number {
+    const status = this.groupFilter(group);
+    return status ? group.statusCounts?.[status] ?? 0 : groupJobCount(group);
+  }
+
+  hasMoreJobs(group: CalculationGroup): boolean {
+    return (this.groupJobs.get(group.groupId)?.length ?? 0) < this.groupFilteredCount(group);
   }
 
   isActive(job: CalculationJob): boolean {
@@ -272,10 +397,33 @@ export class ProcessorComponent implements OnInit, OnDestroy {
     return group.periods.map(p => p === 'DAY' ? 'Daily' : p === 'MONTH' ? 'Monthly' : p).join(' + ');
   }
 
-  /** "4 accounts", "1 account · 1 skipped" */
+  /** "4 accounts", "1 account · 1 skipped", "Profile: Country · 12,345 accounts" */
   groupAccountsLabel(group: CalculationGroup): string {
+    if (group.profileId != null) {
+      const count = group.accountsRequested;
+      return `Profile: ${group.profileName ?? group.profileId} · ${count.toLocaleString('en-US')} account${count === 1 ? '' : 's'}`;
+    }
     const run = group.accountsRequested - group.accountsSkipped;
     return `${run} account${run === 1 ? '' : 's'}` + (group.accountsSkipped ? ` · ${group.accountsSkipped} skipped` : '');
+  }
+
+  /** "Creating jobs 3,000 of 12,345 accounts" */
+  creatingLabel(group: CalculationGroup): string {
+    return `Creating jobs ${(group.accountsDone ?? 0).toLocaleString('en-US')} of ${group.accountsRequested.toLocaleString('en-US')} accounts`;
+  }
+
+  /** Share of a profile's accounts the job creation went through, 0-100 */
+  creatingPercent(group: CalculationGroup): number {
+    return group.accountsRequested ? Math.round(100 * (group.accountsDone ?? 0) / group.accountsRequested) : 0;
+  }
+
+  /** "12 skipped, latest: S&P 500 already has a Daily run running (…)." for a profile's run, which keeps only these */
+  skippedNoteLabel(group: CalculationGroup): string {
+    if (group.profileId == null || !group.accountsSkipped) {
+      return null;
+    }
+    const count = `${group.accountsSkipped.toLocaleString('en-US')} skipped`;
+    return group.skippedNote ? `${count}, latest: ${group.skippedNote}` : count;
   }
 
   /** "5 done · 1 running · 2 waiting" */
@@ -376,7 +524,7 @@ export class ProcessorComponent implements OnInit, OnDestroy {
 
   /** The recent groups, single-account jobs and the expanded groups' jobs, in one go */
   private readAll(): Observable<{ groups: CalculationGroup[], jobs: CalculationJob[], expanded: CalculationGroup[] }> {
-    const expanded = [...this.groupJobs.keys()].map(id => this.calculationService.group(id));
+    const expanded = [...this.groupJobs.keys()].map(id => this.readGroup(id));
     return forkJoin({
       groups: this.calculationService.recentGroups(),
       jobs: this.calculationService.recentJobs(20, true),
@@ -387,7 +535,8 @@ export class ProcessorComponent implements OnInit, OnDestroy {
   private show(loaded: { groups: CalculationGroup[], jobs: CalculationJob[], expanded: CalculationGroup[] }) {
     this.groups = loaded.groups;
     this.jobs = loaded.jobs;
-    loaded.expanded.forEach(group => this.showGroup(group));
+    // a group opened, filtered or extended meanwhile has a newer read of its own out
+    loaded.expanded.filter(group => !this.groupLoading.has(group.groupId)).forEach(group => this.showGroup(group));
     this.loaded = true;
     this.refreshError = null;
     this.now = Date.now();
