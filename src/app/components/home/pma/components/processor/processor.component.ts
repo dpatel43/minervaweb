@@ -186,18 +186,6 @@ export class ProcessorComponent implements OnInit, OnDestroy {
     profile.updateValueAndValidity();
   }
 
-  /** What a profile run will do; a Default profile is tagged so by the picker's lookup */
-  get profileNote(): string {
-    const profile: CacheResult<number> = this.userForm.value.profile;
-    if (profile?.id != null && profile.tag === 'Default') {
-      return 'Runs every account in the profile, for this profile only: it saves their security returns, which '
-        + 'their classification profiles are built from.';
-    }
-    const daily = this.userForm.value.run !== 'MONTH';
-    return 'Runs every account in the profile, for this profile only.'
-      + (daily ? ' A classification profile\'s Daily run needs the accounts\' default-profile Daily returns for these dates.' : '');
-  }
-
   get accounts(): CacheResult<number>[] {
     return this.userForm.get('accounts').value ?? [];
   }

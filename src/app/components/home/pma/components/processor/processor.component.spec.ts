@@ -327,7 +327,7 @@ describe('ProcessorComponent', () => {
       expect(component.accounts).toEqual([]);
       expect(fixture.nativeElement.querySelector('#account')).toBeNull();
       expect(fixture.nativeElement.querySelector('#profile')).not.toBeNull();
-      expect(text()).toContain('Runs every account in the profile, for this profile only');
+      expect(text()).toContain('Calculates this profile only, for every account in it, from the security returns already calculated');
 
       const spy = spyOn(service, 'submitGroup').and.returnValue(of(group({
         profileId: 2, profileName: 'Country', status: 'CREATING', accountsRequested: 12345, accountsDone: 0,
@@ -339,18 +339,12 @@ describe('ProcessorComponent', () => {
       expect(component.check.error('profile')).toBe('Pick a profile');
 
       component.userForm.get('profile').setValue({id: 2, displayValue: 'Country'});
-      fixture.detectChanges();
-      expect(text()).toContain("needs the accounts' default-profile Daily returns");
       component.onSubmit();
       fixture.detectChanges();
       const request = spy.calls.mostRecent().args[0];
       expect(request.profileId).toBe(2);
       expect(request.accountIds).toBeUndefined();
 
-      component.userForm.get('profile').setValue({id: 1, displayValue: 'Account Security', tag: 'Default'});
-      fixture.detectChanges();
-      expect(text()).toContain('it saves their security returns');
-      component.userForm.get('profile').setValue({id: 2, displayValue: 'Country'});
 
       // its jobs are still being made: the row shows how far, and isn't opened
       const row = fixture.nativeElement.querySelector('tbody tr');
