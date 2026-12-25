@@ -18,7 +18,7 @@ import {WorkflowSettingsComponent} from './workflow-settings.component';
 
 const settings = (overrides: Partial<WorkflowSettings> = {}): WorkflowSettings => ({
   workflowType: 'PMA', pollEnabled: false, pollIntervalMinutes: 15, sftpHost: '', sftpPort: 22, sftpFolder: '/inbound', failureRule: 'CONTINUE',
-  monthRuns: 'WORKFLOW', credentialsConfigured: false, sftpUser: null, lastPollAt: null,
+  monthRuns: 'WORKFLOW', dataQuality: 'WORKFLOW', credentialsConfigured: false, sftpUser: null, lastPollAt: null,
   fileTypes: [{order: 1, entity: 'SECURITIES', label: 'Securities', filePattern: 'securities_<batch>.csv', requiredColumns: ['TICKER'],
     optionalColumns: [], rule: 'By ticker'}], ...overrides
 });
@@ -114,6 +114,15 @@ describe('WorkflowSettingsComponent', () => {
 
   it('keeps the account rules for PMA', () => {
     expect(fixture.nativeElement.textContent).toContain('If some accounts fail');
+    expect(fixture.nativeElement.querySelector('#wfDqWorkflow').checked).toBeTrue();
+  });
+
+  it('turns the data quality checks off', () => {
+    const save = spyOn(service, 'saveSettings').and.callFake((type, s) => of({...settings(), ...s}));
+    component.form!.dataQuality = 'MANUAL';
+    expect(component.dirty).toBeTrue();
+    component.save();
+    expect(save.calls.mostRecent().args[1].dataQuality).toBe('MANUAL');
   });
 
   it('asks for a workflow under All', () => {

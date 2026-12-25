@@ -170,6 +170,8 @@ export interface WorkflowSettings {
   sftpFolder: string;
   failureRule: 'CONTINUE' | 'STOP';
   monthRuns: 'WORKFLOW' | 'MANUAL';
+  /** PMA: check the recalculated accounts with the data quality rules in the run, or leave it to the Data Quality screen */
+  dataQuality: 'WORKFLOW' | 'MANUAL';
   /** Read only: the deployment gives the FTP user and its password or key */
   credentialsConfigured?: boolean;
   sftpUser?: string | null;

@@ -100,6 +100,18 @@
                 <label class="form-check-label" for="wfMonthManual">Leave them to the month-end run (composites are then skipped too)</label>
               </div>
             </fieldset>
+            <fieldset *ngIf="isPma">
+              <legend class="form-label">Data quality checks</legend>
+              <div class="form-check">
+                <input [(ngModel)]="form.dataQuality" class="form-check-input" id="wfDqWorkflow" name="dataQuality" type="radio" value="WORKFLOW">
+                <label class="form-check-label" for="wfDqWorkflow">Check the recalculated accounts in the workflow, once their returns are stored</label>
+              </div>
+              <div class="form-check">
+                <input [(ngModel)]="form.dataQuality" class="form-check-input" id="wfDqManual" name="dataQuality" type="radio" value="MANUAL">
+                <label class="form-check-label" for="wfDqManual">Leave them to the Data Quality screen</label>
+              </div>
+              <div class="form-text">Breaks don't fail a run; a check that can't run does.</div>
+            </fieldset>
           </section>
         </div>
       </div>

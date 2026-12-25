@@ -57,3 +57,7 @@
     transform: rotate(360deg);
   }
 }
+
+.run-scope {
+  font-size: 0.8em;
+}

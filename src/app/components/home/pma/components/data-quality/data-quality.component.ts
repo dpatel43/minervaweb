@@ -13,7 +13,7 @@ import {finalize} from 'rxjs/operators';
 import {apiErrorMessage} from '../../../../../services/api-error';
 import {FormCheck, FormValidators, today} from '../../../common/form-validation/form-validation';
 import {
-  BREAK_STATUSES, BreakAccount, BreakStatus, DataQualityRun, DataQualitySummary, DataQualityTrendPoint, frequencyName, levelName,
+  BREAK_STATUSES, BreakAccount, BreakStatus, DataQualityRun, DataQualitySummary, DataQualityTrendPoint, frequencyName, levelName, runScope,
   RULE_FREQUENCIES, RuleFrequency, RuleSummary, RuleValue
 } from '../../data/data-quality';
 import {DataQualityRuleService} from '../../services/data-quality-rule.service';
@@ -52,6 +52,7 @@ export class DataQualityComponent implements OnInit, OnDestroy {
   readonly frequencies = RULE_FREQUENCIES;
   readonly statuses = BREAK_STATUSES;
   readonly levelName = levelName;
+  readonly scopeLabel = runScope;
   readonly maxDate = today();
   readonly form: FormGroup;
   readonly check: FormCheck;
