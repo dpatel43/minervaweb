@@ -9,7 +9,7 @@ import {Component, EventEmitter, OnDestroy, OnInit, Output} from '@angular/core'
 import {EMPTY, Observable, Subscription, timer} from 'rxjs';
 import {catchError, finalize, switchMap} from 'rxjs/operators';
 import {apiErrorMessage} from '../../../../../../services/api-error';
-import {DataQualityRun, frequencyName, isActiveRun} from '../../../data/data-quality';
+import {DataQualityRun, frequencyName, isActiveRun, runScope} from '../../../data/data-quality';
 import {DataQualityService} from '../../../services/data-quality.service';
 
 export const DQ_POLL_MS = 2000;
@@ -36,6 +36,7 @@ export class DqRunsComponent implements OnInit, OnDestroy {
 
   readonly busyRuns = new Set<number>();
   readonly frequencyName = frequencyName;
+  readonly scopeLabel = runScope;
   runs: DataQualityRun[] = [];
   loaded = false;
   refreshing = false;

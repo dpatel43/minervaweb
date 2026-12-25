@@ -326,11 +326,24 @@ export interface DataQualityRun {
   attempts: number;
   errorMessage: string | null;
   traceId?: string | null;
+  /** Set when the run checks only some accounts (an inbound workflow run's): how many */
+  accountsScoped?: number | null;
+  /** The inbound workflow run that made it, if one did */
+  workflowRunId?: number | null;
   requestedBy: string | null;
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
   updatedAt: string | null;
+}
+
+/** Who a run checked when it wasn't every account: e.g. "Workflow run 1042 · 2 accounts"; null for a full run */
+export function runScope(run: DataQualityRun | null | undefined): string | null {
+  if (run?.accountsScoped == null) {
+    return null;
+  }
+  const accounts = `${run.accountsScoped.toLocaleString()} account${run.accountsScoped === 1 ? '' : 's'}`;
+  return run.workflowRunId != null ? `Workflow run ${run.workflowRunId} · ${accounts}` : accounts;
 }
 
 export function isActiveRun(run: DataQualityRun | null | undefined): boolean {

@@ -90,7 +90,7 @@ export class WorkflowSettingsComponent implements OnInit, OnChanges {
 
   get dirty(): boolean {
     return !!this.form && !!this.stored && (['pollEnabled', 'pollIntervalMinutes', 'sftpHost', 'sftpPort', 'sftpFolder', 'failureRule',
-      'monthRuns'] as (keyof WorkflowSettings)[]).some(key => this.form![key] !== this.stored![key]);
+      'monthRuns', 'dataQuality'] as (keyof WorkflowSettings)[]).some(key => this.form![key] !== this.stored![key]);
   }
 
   load(): void {

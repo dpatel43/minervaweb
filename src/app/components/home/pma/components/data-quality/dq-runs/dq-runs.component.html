@@ -37,6 +37,7 @@
           <button (click)="show.emit(run)" [title]="'Show ' + periodLabel(run)" class="btn btn-link btn-sm p-0 run-date" type="button">
             {{ periodLabel(run) }}</button>
           <span class="text-body-secondary"> {{ frequencyName(run.frequency) }}</span>
+          <div *ngIf="scopeLabel(run) as scope" class="run-scope text-body-secondary">{{ scope }}</div>
         </td>
         <td [ngSwitch]="run.status" class="status-col">
           <span *ngSwitchCase="'QUEUED'" class="badge text-bg-secondary">Queued</span>

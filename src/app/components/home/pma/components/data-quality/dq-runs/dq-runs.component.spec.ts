@@ -57,6 +57,14 @@ describe('DqRunsComponent', () => {
     expect(component.periodLabel(component.runs[0])).toBe('10/30/2026');
     expect(component.periodLabel(component.runs[1])).toBe('October 2026');
     expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(2);
+    expect(fixture.nativeElement.querySelector('.run-scope')).toBeNull();
+  });
+
+  it('says which workflow run a run was for and how many accounts it checked', () => {
+    recent.and.returnValue(of([dqRun({accountsScoped: 1234, workflowRunId: 1042}), dqRun({runId: 2, accountsScoped: 1})]));
+    create();
+    const scopes = Array.from(fixture.nativeElement.querySelectorAll('.run-scope')).map((e: any) => e.textContent.trim());
+    expect(scopes).toEqual(['Workflow run 1042 · 1,234 accounts', '1 account']);
   });
 
   it('polls only while a run is active, and says when one it watched ends', fakeAsync(() => {
