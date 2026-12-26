@@ -163,6 +163,36 @@ text {
   fill: var(--chart-negative);
 }
 
+/* The benchmark: the same sign colours, outlined with a light tint, so the portfolio stays the solid one */
+.bar.bench {
+  fill: var(--chart-positive);
+  fill-opacity: .16;
+  stroke: var(--chart-positive);
+  stroke-width: 1.25;
+}
+
+.bar.bench.negative {
+  fill: var(--chart-negative);
+  stroke: var(--chart-negative);
+}
+
+.value.bench {
+  font-weight: 400;
+}
+
+.chart-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .hit {
   fill: transparent;
 }
@@ -224,4 +254,23 @@ text {
 
 .chart-tooltip span {
   color: var(--app-muted);
+}
+
+.chart-tooltip .tip-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.chart-tooltip .tip-line strong {
+  display: inline;
+}
+
+.chart-tooltip .tip-line strong.negative {
+  color: var(--app-negative);
+}
+
+.chart-tooltip .tip-line + span {
+  display: block;
+  margin-top: 2px;
 }

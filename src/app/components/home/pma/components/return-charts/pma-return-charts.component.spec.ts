@@ -130,6 +130,67 @@ describe('PmaReturnChartsComponent', () => {
     });
   });
 
+  describe('with a benchmark', () => {
+    const withBench = (name: string, values: Record<string, number>, bench: Record<string, number>,
+                       children: ReturnNode[] = []): ReturnNode => {
+      const n = node(name, values, children);
+      n.pmaExportRow.benchmarkValues = Object.fromEntries(Object.entries(bench).map(([k, v]) => [k, {BaseTotalRor: v}]));
+      return n;
+    };
+    const stocks = withBench('Equity', {'1D': 0.01, MTD: 0.02, YTD: 0.05}, {'1D': 0.012, MTD: -0.01, YTD: 0.04});
+    const bonds = withBench('Fixed Income', {'1D': 0.001, MTD: 0.002, YTD: 0.01}, {}); // the benchmark doesn't hold it
+    const portfolio = withBench('Total', {'1D': 0.008, MTD: 0.015, YTD: 0.04}, {'1D': 0.009, MTD: -0.08, YTD: 0.03},
+      [bonds, stocks]);
+
+    it('draws the benchmark\'s column beside each period\'s, outlined, with the legend', () => {
+      render(portfolio);
+      expect(component.withBenchmark).toBeTrue();
+      expect(component.columns.map(c => c.bench)).toEqual([0.009, -0.08, 0.03]);
+      expect(fixture.nativeElement.querySelectorAll('g.column path.bar.bench').length).toBe(3);
+      expect(fixture.nativeElement.querySelectorAll('g.column path.bar.bench.negative').length).toBe(1);
+      expect(fixture.nativeElement.querySelector('.chart-legend').textContent).toContain('Benchmark');
+      // the axis takes in the benchmark's values too
+      expect(component.ticks[0].label).toContain('0.1');
+    });
+
+    it('gives each period\'s tooltip both returns and the difference', () => {
+      render(portfolio);
+      const ytd = component.columns[2];
+      expect(ytd.tip.map(l => l.name)).toEqual(['Portfolio', 'Benchmark', 'Difference']);
+      expect(ytd.tip[2].display).toBe('0.010');
+      expect(ytd.aria).toBe('Portfolio 0.040, Benchmark 0.030, Difference 0.010');
+    });
+
+    it('puts the benchmark\'s bar under each segment\'s, still ranked by the portfolio', () => {
+      render(portfolio);
+      expect(component.segments.map(s => s.name)).toEqual(['Equity', 'Fixed Income']);
+      expect(component.segments.map(s => s.bench)).toEqual([0.04, null]);
+      expect(fixture.nativeElement.querySelectorAll('g.segment path.bar.bench').length).toBe(1);
+      expect(fixture.nativeElement.querySelectorAll('g.segment text.value.bench').length).toBe(1);
+      expect(component.segments[1].tip.map(l => l.name)).toEqual(['Portfolio', 'Benchmark']);
+      expect(component.segments[1].tip[1].display).toBe('No value');
+    });
+
+    it('charts a row the benchmark doesn\'t hold against its siblings\' benchmark returns', () => {
+      render(bonds, portfolio);
+      expect(component.withBenchmark).toBeTrue();
+      expect(component.columns.every(c => c.bench === null && !c.benchPath)).toBeTrue();
+      // one column, centred in its band, as without a benchmark
+      const bar = fixture.nativeElement.querySelector('g.column path.bar') as SVGPathElement;
+      const box = bar.getBBox();
+      const c = component.columns[0];
+      expect(box.x + box.width / 2).toBeCloseTo(c.bandX + c.bandWidth / 2, 0);
+    });
+
+    it('looks as before without benchmark values', () => {
+      render(total);
+      expect(component.withBenchmark).toBeFalse();
+      expect(fixture.nativeElement.querySelector('.chart-legend')).toBeNull();
+      expect(fixture.nativeElement.querySelectorAll('path.bar.bench').length).toBe(0);
+      expect(component.columns[0].tip).toEqual([{display: '(0.025)', negative: true}]);
+    });
+  });
+
   it('shows an empty state for a leaf without a parent', () => {
     render(cash, null);
     expect(component.segments.length).toBe(0);

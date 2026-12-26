@@ -239,6 +239,18 @@ describe('PmaHistoryComponent', () => {
       component.onChartPeriodChange('2026-09-30');
       expect(component.selectedKey).toBe('2026-09-30|2');
     });
+
+    it('gives the charts the benchmark\'s return of every period too', () => {
+      const withBench = (end: string, total: number, bench: number) =>
+        periodTree(end, total, 0.02, -0.001).map(r => ({...r, benchmarkValues: r.id === 0 ? {BaseTotalRor: bench} : {}}));
+      (component as any).convertResponse({
+        exportRows: {'2026-08-31': withBench('2026-08-31', 0.01, 0.008), '2026-09-30': withBench('2026-09-30', -0.02, -0.015)}
+      });
+      const bench = component.selectedRow.pmaExportRow.benchmarkValues;
+      expect(bench['2026-08-31'].BaseTotalRor).toBe(0.008);
+      expect(bench['2026-09-30'].BaseTotalRor).toBe(-0.015);
+      expect(component.selectedRow.children[0].pmaExportRow.benchmarkValues['2026-08-31'].BaseTotalRor).toBeUndefined();
+    });
   });
 
   describe('export', () => {
