@@ -163,17 +163,10 @@ text {
   fill: var(--chart-negative);
 }
 
-/* The benchmark: the same sign colours, outlined with a light tint, so the portfolio stays the solid one */
-.bar.bench {
-  fill: var(--chart-positive);
-  fill-opacity: .16;
-  stroke: var(--chart-positive);
-  stroke-width: 1.25;
-}
-
+/* The benchmark: a neutral solid grey beside the portfolio, so only the portfolio carries the sign colours */
+.bar.bench,
 .bar.bench.negative {
-  fill: var(--chart-negative);
-  stroke: var(--chart-negative);
+  fill: var(--chart-benchmark);
 }
 
 .value.bench {

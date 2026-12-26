@@ -60,6 +60,7 @@
   --chart-negative: var(--app-negative);
   --chart-grid: #e7ebf0;
   --chart-baseline: #b9c2ce;
+  --chart-benchmark: #858f9c;
   --series-portfolio: #2a78d6;
   --series-benchmark: #eb6834;
 
@@ -187,6 +188,7 @@
   --chart-positive: #338ced;
   --chart-grid: #2a323e;
   --chart-baseline: #566173;
+  --chart-benchmark: #6f7a89;
   --series-portfolio: #338ced;
   --series-benchmark: #e76624;
 
