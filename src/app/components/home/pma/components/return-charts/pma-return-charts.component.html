@@ -8,6 +8,13 @@
 <div class="charts-toolbar">
   <i aria-hidden="true" class="bi bi-bar-chart-line"></i>
   <span [title]="row?.name" class="charts-toolbar-title">Charts for <strong>{{ row?.name }}</strong></span>
+  <!-- two series: solid is the portfolio, outlined the benchmark, both in the sign colours -->
+  <span *ngIf="withBenchmark && !collapsed" class="chart-legend">
+    <span class="legend-item"><svg aria-hidden="true" height="10" width="12"><rect class="bar" height="9" rx="1.5" width="11" x="0.5"
+                                                                                 y="0.5"></rect></svg>Portfolio</span>
+    <span class="legend-item"><svg aria-hidden="true" height="10" width="12"><rect class="bar bench" height="9" rx="1.5" width="11"
+                                                                                 x="0.5" y="0.5"></rect></svg>Benchmark</span>
+  </span>
   <button (click)="toggleCollapsed()" [attr.aria-expanded]="!collapsed" class="btn btn-sm btn-outline-secondary charts-toggle"
           type="button">
     <i [class.bi-chevron-down]="collapsed" [class.bi-chevron-up]="!collapsed" aria-hidden="true" class="bi"></i>
@@ -35,15 +42,16 @@
     <line [attr.x1]="plotLeft" [attr.x2]="plotRight" [attr.y1]="zeroY" [attr.y2]="zeroY" class="baseline"></line>
 
     <g *ngFor="let c of columns" (blur)="hideTooltip()" (click)="selectPeriod(c.key)"
-       (focus)="showTooltip($event, c.label, c.display)" (keydown.enter)="selectPeriod(c.key)"
+       (focus)="showTooltip($event, c.label, c.tip)" (keydown.enter)="selectPeriod(c.key)"
        (keydown.space)="selectPeriod(c.key); $event.preventDefault()" (mouseleave)="hideTooltip()"
-       (mousemove)="showTooltip($event, c.label, c.display)"
-       [attr.aria-label]="c.label + ': ' + c.display + (c.key === period ? ', compared below' : '. Select to compare segments for this period')"
+       (mousemove)="showTooltip($event, c.label, c.tip)"
+       [attr.aria-label]="c.label + ': ' + c.aria + (c.key === period ? ', compared below' : '. Select to compare segments for this period')"
        [attr.aria-pressed]="c.key === period" [class.selected]="c.key === period" class="column" role="button"
        tabindex="0">
       <!-- the whole band is the hit target, bigger than the mark -->
       <rect [attr.height]="periodHeight - 4" [attr.width]="c.bandWidth" [attr.x]="c.bandX" class="hit" y="2"></rect>
       <path *ngIf="c.path" [attr.d]="c.path" [class.negative]="c.negative" class="bar"></path>
+      <path *ngIf="c.benchPath" [attr.d]="c.benchPath" [class.negative]="c.benchNegative" class="bar bench"></path>
       <text *ngIf="c.showLabel" [attr.x]="c.bandX + c.bandWidth / 2" [attr.y]="c.labelY" [class.negative]="c.negative"
             class="value" text-anchor="middle">{{ c.display }}</text>
       <ng-container *ngIf="c.showPeriod">
@@ -79,15 +87,21 @@
        class="chart-svg" role="group">
     <line [attr.x1]="segmentZeroX" [attr.x2]="segmentZeroX" [attr.y2]="segmentHeight - 2" class="baseline"
           y1="2"></line>
-    <g *ngFor="let s of segments" (blur)="hideTooltip()" (focus)="showTooltip($event, s.name, s.display)"
-       (mouseleave)="hideTooltip()" (mousemove)="showTooltip($event, s.name, s.display)"
-       [attr.aria-label]="s.name + ': ' + s.display" [class.emphasised]="s.emphasised" class="segment" role="img"
+    <g *ngFor="let s of segments" (blur)="hideTooltip()" (focus)="showTooltip($event, s.name, s.tip)"
+       (mouseleave)="hideTooltip()" (mousemove)="showTooltip($event, s.name, s.tip)"
+       [attr.aria-label]="s.name + ': ' + s.aria" [class.emphasised]="s.emphasised" class="segment" role="img"
        tabindex="0">
-      <rect [attr.width]="width" [attr.y]="s.y - 6" class="hit" height="26" x="0"></rect>
-      <text [attr.y]="s.y + 10.5" class="segment-name" x="0">{{ s.shortName }}<title>{{ s.name }}</title></text>
+      <rect [attr.height]="segmentRowHeight" [attr.width]="width" [attr.y]="s.rowY" class="hit" x="0"></rect>
+      <text [attr.y]="s.nameY" class="segment-name" x="0">{{ s.shortName }}<title>{{ s.name }}</title></text>
       <path *ngIf="s.path" [attr.d]="s.path" [class.negative]="s.negative" class="bar"></path>
-      <text [attr.text-anchor]="s.labelAnchor" [attr.x]="s.labelX" [attr.y]="s.y + 10.5" [class.negative]="s.negative"
+      <text [attr.text-anchor]="s.labelAnchor" [attr.x]="s.labelX" [attr.y]="s.labelY" [class.negative]="s.negative"
             class="value">{{ s.display }}</text>
+      <ng-container *ngIf="withBenchmark">
+        <path *ngIf="s.benchPath" [attr.d]="s.benchPath" [class.negative]="s.benchNegative" class="bar bench"></path>
+        <!-- no value: no bar and no label; the tooltip says so -->
+        <text *ngIf="s.bench !== null" [attr.text-anchor]="s.benchLabelAnchor" [attr.x]="s.benchLabelX" [attr.y]="s.benchLabelY"
+              [class.negative]="s.benchNegative" class="value bench">{{ s.benchDisplay }}</text>
+      </ng-container>
     </g>
   </svg>
   </div>
@@ -101,6 +115,11 @@
 </div>
 
 <div *ngIf="tooltip" [style.left.px]="tooltip.x" [style.top.px]="tooltip.y" class="chart-tooltip" role="presentation">
-  <strong>{{ tooltip.value }}</strong>
+  <ng-container *ngFor="let line of tooltip.lines">
+    <strong *ngIf="!line.name">{{ line.display }}</strong>
+    <div *ngIf="line.name" class="tip-line">
+      <span class="tip-name">{{ line.name }}</span><strong [class.negative]="line.negative">{{ line.display }}</strong>
+    </div>
+  </ng-container>
   <span>{{ tooltip.label }}</span>
 </div>

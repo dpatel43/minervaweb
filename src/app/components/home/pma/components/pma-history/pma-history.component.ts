@@ -845,10 +845,13 @@ export class PmaHistoryComponent {
     const build = (n: PmaHistoryRowView): ReturnNode => {
       const id = n.pmaExportRow?.id;
       const accountValues: Record<string, { BaseTotalRor: number }> = {};
+      const benchmarkValues: Record<string, { BaseTotalRor: number }> = {};
       for (const p of periodKeys) {
-        accountValues[p] = {BaseTotalRor: (byKey.get(`${p}|${id}`)?.pmaExportRow?.accountValues as any)?.BaseTotalRor};
+        const row = byKey.get(`${p}|${id}`)?.pmaExportRow;
+        accountValues[p] = {BaseTotalRor: (row?.accountValues as any)?.BaseTotalRor};
+        benchmarkValues[p] = {BaseTotalRor: (row?.benchmarkValues as any)?.BaseTotalRor};
       }
-      return {name: n.name, pmaExportRow: {id, accountValues}, children: (n.children ?? []).map(build)};
+      return {name: n.name, pmaExportRow: {id, accountValues, benchmarkValues}, children: (n.children ?? []).map(build)};
     };
     this.chartTree = shape ? [build(shape)] : [];
     this.chartPeriods = this.periodLabels(periodKeys, rowsMap);
