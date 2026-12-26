@@ -153,6 +153,28 @@ describe('PmaReturnChartsComponent', () => {
       expect(component.ticks[0].label).toContain('0.1');
     });
 
+    it('puts a value label past the further column of the pair, clear of the benchmark\'s', () => {
+      render(portfolio);
+      // 1D: portfolio 0.008 is the minimum; the benchmark 0.009 is taller, so the label goes above it
+      const oneDay = component.columns[0];
+      expect(oneDay.showLabel).toBeTrue();
+      const benchTop = Math.min(...oneDay.benchPath.match(/-?\d+(\.\d+)?/g).map(Number).filter((_, i) => i % 2 === 1));
+      expect(oneDay.labelY).toBeCloseTo(benchTop - 5, 5);
+      // YTD: the maximum, with a lower benchmark: the label stays on the portfolio's column
+      const ytd = component.columns[2];
+      const top = Math.min(...ytd.path.match(/-?\d+(\.\d+)?/g).map(Number).filter((_, i) => i % 2 === 1));
+      expect(ytd.labelY).toBeCloseTo(top - 5, 5);
+    });
+
+    it('puts a negative value label under a deeper benchmark column', () => {
+      const deep = withBench('Total', {'1D': -0.015, MTD: 0.02, YTD: 0.01}, {'1D': -0.018, MTD: 0.01, YTD: 0.01});
+      render(deep);
+      const c = component.columns[0];
+      expect(c.showLabel).toBeTrue();
+      const benchBottom = Math.max(...c.benchPath.match(/-?\d+(\.\d+)?/g).map(Number).filter((_, i) => i % 2 === 1));
+      expect(c.labelY).toBeCloseTo(benchBottom + 12, 5);
+    });
+
     it('gives each period\'s tooltip both returns and the difference', () => {
       render(portfolio);
       const ytd = component.columns[2];

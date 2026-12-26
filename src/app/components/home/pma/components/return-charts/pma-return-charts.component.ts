@@ -371,6 +371,9 @@ export class PmaReturnChartsComponent implements OnInit, OnChanges, OnDestroy {
       const negative = v !== null && v < 0;
       const end = v === null ? this.zeroY : y(v);
       const tip = this.tipLines(v, b);
+      // the value label goes past whichever column of the pair reaches further, never on the benchmark's
+      const benchEnd = b === null ? this.zeroY : y(b);
+      const outer = negative ? Math.max(end, benchEnd) : Math.min(end, benchEnd);
       return {
         key: p.key,
         label: p.label,
@@ -382,10 +385,10 @@ export class PmaReturnChartsComponent implements OnInit, OnChanges, OnDestroy {
         bandWidth: band,
         path: v === null ? '' : verticalBar(x, barWidth, this.zeroY, end),
         negative,
-        labelY: negative ? end + 12 : end - 5,
+        labelY: negative ? outer + 12 : outer - 5,
         showLabel: v !== null && v !== 0 && (v === max || v === min),
         bench: b,
-        benchPath: b === null ? '' : verticalBar(x + barWidth + PAIR_GAP, barWidth, this.zeroY, y(b)),
+        benchPath: b === null ? '' : verticalBar(x + barWidth + PAIR_GAP, barWidth, this.zeroY, benchEnd),
         benchNegative: b !== null && b < 0,
         tip,
         aria: this.ariaText(tip)
