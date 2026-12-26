@@ -8,7 +8,7 @@
 <div class="charts-toolbar">
   <i aria-hidden="true" class="bi bi-bar-chart-line"></i>
   <span [title]="row?.name" class="charts-toolbar-title">Charts for <strong>{{ row?.name }}</strong></span>
-  <!-- two series: solid is the portfolio, outlined the benchmark, both in the sign colours -->
+  <!-- two series: the portfolio in the sign colours, the benchmark in neutral grey -->
   <span *ngIf="withBenchmark && !collapsed" class="chart-legend">
     <span class="legend-item"><svg aria-hidden="true" height="10" width="12"><rect class="bar" height="9" rx="1.5" width="11" x="0.5"
                                                                                  y="0.5"></rect></svg>Portfolio</span>

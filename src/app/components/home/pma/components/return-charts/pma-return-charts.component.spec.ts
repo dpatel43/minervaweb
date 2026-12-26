@@ -142,7 +142,7 @@ describe('PmaReturnChartsComponent', () => {
     const portfolio = withBench('Total', {'1D': 0.008, MTD: 0.015, YTD: 0.04}, {'1D': 0.009, MTD: -0.08, YTD: 0.03},
       [bonds, stocks]);
 
-    it('draws the benchmark\'s column beside each period\'s, outlined, with the legend', () => {
+    it('draws the benchmark\'s column beside each period\'s, in grey, with the legend', () => {
       render(portfolio);
       expect(component.withBenchmark).toBeTrue();
       expect(component.columns.map(c => c.bench)).toEqual([0.009, -0.08, 0.03]);

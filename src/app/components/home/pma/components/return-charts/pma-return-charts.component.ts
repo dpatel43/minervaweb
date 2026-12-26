@@ -112,7 +112,7 @@ const SEGMENT_PAIR_GAP = 4; // between a segment's two bars, room for their valu
  *  2. Returns of the row's sub-segments for one period (ranked bars).
  * Positive and negative returns use a validated blue/red diverging pair.
  * With a benchmark, each period and segment also gets the benchmark's return: the
- * portfolio solid, the benchmark outlined in the same sign colours, side by side.
+ * portfolio in the sign colours, the benchmark in neutral grey, side by side.
  * The table itself is the charts' table view.
  * The charts sit side by side when the panel has room for two, otherwise stacked.
  * The strip can be collapsed to give the table the room; that choice is remembered.
